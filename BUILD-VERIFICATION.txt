@@ -1,0 +1,13 @@
+GMC Engine 1.0 host verification
+================================
+Build: successful (GNU C++ 14.2, C++23, Linux x86-64)
+CTest: 1/1 passed
+CLI smoke test: passed
+  - project rename
+  - entity create/list/move
+  - procedural cube generation and validation
+  - scene save/load
+  - statistics and clean exit
+
+Not verified: Android APK, physical Android renderer, Windows EXE, Linux GUI.
+The supplied executable is Linux x86-64 only.

@@ -1,0 +1,91 @@
+cmake_minimum_required(VERSION 3.25)
+project(GMC_Engine VERSION 1.0.0 LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(GMC_BUILD_TESTS "Build GMC automated tests" ON)
+option(GMC_BUILD_DESKTOP_EDITOR "Build GMC desktop CLI preview" ON)
+option(GMC_ENABLE_VULKAN "Enable optional Vulkan device probe on Android" ON)
+
+add_library(gmc_core Engine/Core/src/Log.cpp Engine/Core/src/Engine.cpp)
+target_include_directories(gmc_core PUBLIC Engine/Core/include)
+target_compile_features(gmc_core PUBLIC cxx_std_23)
+
+add_library(gmc_graphics Engine/Graphics/src/Renderer.cpp)
+target_include_directories(gmc_graphics PUBLIC Engine/Graphics/include)
+target_link_libraries(gmc_graphics PUBLIC gmc_core)
+
+add_library(gmc_math INTERFACE)
+target_include_directories(gmc_math INTERFACE Engine/Math/include)
+target_compile_features(gmc_math INTERFACE cxx_std_20)
+
+add_library(gmc_ecs INTERFACE)
+target_include_directories(gmc_ecs INTERFACE Engine/ECS/include)
+target_compile_features(gmc_ecs INTERFACE cxx_std_20)
+
+add_library(gmc_scene INTERFACE)
+target_include_directories(gmc_scene INTERFACE Engine/Scene/include)
+target_link_libraries(gmc_scene INTERFACE gmc_ecs gmc_math)
+
+add_library(gmc_physics INTERFACE)
+target_include_directories(gmc_physics INTERFACE Engine/Physics/include)
+target_link_libraries(gmc_physics INTERFACE gmc_math)
+
+add_library(gmc_jobs INTERFACE)
+target_include_directories(gmc_jobs INTERFACE Engine/Jobs/include)
+target_compile_features(gmc_jobs INTERFACE cxx_std_20)
+find_package(Threads REQUIRED)
+target_link_libraries(gmc_jobs INTERFACE Threads::Threads)
+
+add_library(gmc_assets INTERFACE)
+target_include_directories(gmc_assets INTERFACE Engine/Assets/include)
+
+add_library(gmc_input INTERFACE)
+target_include_directories(gmc_input INTERFACE Engine/Input/include)
+
+if(ANDROID)
+    if(NOT DEFINED CMAKE_ANDROID_NDK)
+        message(FATAL_ERROR "Android build requires Android NDK")
+    endif()
+    set(NATIVE_APP_GLUE_DIR "${CMAKE_ANDROID_NDK}/sources/android/native_app_glue")
+    if(NOT EXISTS "${NATIVE_APP_GLUE_DIR}/android_native_app_glue.c")
+        message(FATAL_ERROR "Native App Glue not found: ${NATIVE_APP_GLUE_DIR}")
+    endif()
+    add_library(gmc_android SHARED
+        app/src/main/cpp/android_main.cpp
+        Engine/Platform/Android/AndroidEglRenderer.cpp
+        Engine/Graphics/src/VulkanDeviceProbe.cpp
+        "${NATIVE_APP_GLUE_DIR}/android_native_app_glue.c")
+    target_include_directories(gmc_android PRIVATE
+        Engine/Core/include Engine/Graphics/include Engine/Platform/Android
+        Engine/Math/include Engine/ECS/include Engine/Scene/include
+        Engine/Physics/include Engine/Jobs/include Engine/Assets/include Engine/Input/include
+        "${NATIVE_APP_GLUE_DIR}")
+    target_compile_definitions(gmc_android PRIVATE GMC_ANDROID=1)
+    target_compile_features(gmc_android PRIVATE cxx_std_23)
+    find_library(ANDROID_LIB android REQUIRED)
+    find_library(LOG_LIB log REQUIRED)
+    find_library(EGL_LIB EGL REQUIRED)
+    find_library(GLES_LIB GLESv3 REQUIRED)
+    target_link_libraries(gmc_android PRIVATE gmc_core gmc_graphics
+        ${ANDROID_LIB} ${LOG_LIB} ${EGL_LIB} ${GLES_LIB})
+    if(GMC_ENABLE_VULKAN)
+        find_library(VULKAN_LIB vulkan)
+        if(VULKAN_LIB)
+            target_compile_definitions(gmc_android PRIVATE GMC_HAS_VULKAN=1)
+            target_link_libraries(gmc_android PRIVATE ${VULKAN_LIB})
+        endif()
+    endif()
+else()
+    if(GMC_BUILD_DESKTOP_EDITOR)
+        add_executable(gmc_editor Editor/Desktop/main.cpp)
+        target_link_libraries(gmc_editor PRIVATE gmc_core gmc_graphics gmc_scene gmc_assets)
+    endif()
+    if(GMC_BUILD_TESTS)
+        enable_testing()
+        add_executable(gmc_engine_tests Tests/EngineTests.cpp)
+        target_link_libraries(gmc_engine_tests PRIVATE gmc_core gmc_graphics gmc_math gmc_ecs gmc_scene gmc_physics gmc_jobs gmc_assets gmc_input)
+        add_test(NAME gmc_engine_tests COMMAND gmc_engine_tests)
+    endif()
+endif()

@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.gmc.engine'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.gmc.engine'
+        minSdk 24
+        targetSdk 35
+        versionCode 10
+        versionName '1.0.0'
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild { cmake { cppFlags '-std=c++23 -Wall -Wextra' } }
+    }
+    externalNativeBuild { cmake { path file('../CMakeLists.txt'); version '3.25.1' } }
+}

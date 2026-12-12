@@ -1,0 +1,76 @@
+#include "gmc/core/Engine.hpp"
+#include "gmc/math/Math.hpp"
+#include "gmc/ecs/Registry.hpp"
+#include "gmc/scene/World.hpp"
+#include "gmc/physics/Collision.hpp"
+#include "gmc/jobs/JobSystem.hpp"
+#include "gmc/assets/AssetCatalog.hpp"
+#include "gmc/input/Input.hpp"
+#include "gmc/input/InputState.hpp"
+#include "gmc/graphics/Camera.hpp"
+#include "gmc/graphics/Mesh.hpp"
+#include "gmc/assets/AssetScanner.hpp"
+#include "gmc/physics/PhysicsWorld.hpp"
+#include "gmc/scene/SceneSerializer.hpp"
+#include "gmc/core/EventBus.hpp"
+#include <filesystem>
+#include <fstream>
+#include <atomic>
+#include <cassert>
+#include <cmath>
+#include <thread>
+struct Position{int x{},y{};};
+struct App: gmc::Application{int starts=0,updates=0,stops=0;void OnStart()override{++starts;}void OnUpdate(const gmc::FrameTime& f)override{++updates;assert(f.deltaSeconds>=0&&f.deltaSeconds<=0.25);}void OnStop()override{++stops;}};
+static bool near(float a,float b){return std::fabs(a-b)<1e-4f;}
+int main(){
+    App app;gmc::Engine engine(app);engine.Start();auto frame=engine.Tick();engine.Stop();
+    assert(app.starts==1&&app.updates==1&&app.stops==1&&frame.frameIndex==0);
+    using namespace gmc::math;
+    auto cross=Vec3::cross({1,0,0},{0,1,0});assert(near(cross.z,1));
+    auto q=Quaternion::axisAngle({0,0,1},radians(90));auto v=q.rotate({1,0,0});assert(near(v.x,0)&&near(v.y,1));
+    auto m=Mat4::translation({4,0,0})*Mat4::scale({2,2,2});assert(near(m.transformPoint({1,0,0}).x,6));
+    gmc::ecs::Registry registry;auto e=registry.Create();registry.Add<Position>(e,Position{3,4});
+    assert(registry.Get<Position>(e)->x==3);assert(registry.Destroy(e));assert(!registry.Valid(e));
+    auto e2=registry.Create();assert(e2.index==e.index&&e2.generation!=e.generation);
+    gmc::scene::World world("Test");auto entity=world.CreateEntity("Player");assert(world.Entities().Has<gmc::scene::Name>(entity));
+    gmc::physics::Aabb a{{0,0,0},{2,2,2}},b{{1,1,1},{3,3,3}},c{{3,3,3},{4,4,4}};
+    assert(a.Intersects(b));assert(!a.Intersects(c));
+    gmc::assets::AssetCatalog assets;auto id=assets.Register("assets/mesh.obj","mesh");assert(assets.Find(id));assert(assets.Size()==1);
+    gmc::input::EventQueue queue;queue.Push({gmc::input::EventType::TouchDown,0,0.5f,0.5f});gmc::input::Event ev{};assert(queue.Poll(ev)&&ev.type==gmc::input::EventType::TouchDown);
+    std::atomic<int> completed{0};{gmc::jobs::JobSystem jobs(2);for(int i=0;i<20;i++)jobs.Submit([&]{++completed;});jobs.WaitIdle();assert(completed==20);}
+    // Camera projection and view matrices.
+    gmc::graphics::Camera camera;auto vp=camera.ViewProjection(16.0f/9.0f);assert(std::isfinite(vp.data[0])&&vp.data[0]>0);
+    // Scene graph: parent transforms compose and cycles are rejected.
+    auto parent=world.CreateEntity("Parent"),child=world.CreateEntity("Child");
+    world.Entities().Get<gmc::scene::TransformComponent>(parent)->value.position={2,0,0};
+    world.Entities().Get<gmc::scene::TransformComponent>(child)->value.position={0,3,0};
+    assert(world.SetParent(child,parent));assert(!world.SetParent(parent,child));
+    auto worldPos=world.WorldMatrix(child).transformPoint({0,0,0});assert(near(worldPos.x,2)&&near(worldPos.y,3));
+    assert(world.ClearParent(child));
+    // Scene persistence round trip.
+    const std::string scenePath="gmc_test_scene.gmcscene";assert(gmc::scene::SceneSerializer::Save(world,scenePath));
+    gmc::scene::World loaded;assert(gmc::scene::SceneSerializer::Load(loaded,scenePath));
+    assert(loaded.GetName()==world.GetName()&&loaded.Entities().Size()==world.Entities().Size());std::filesystem::remove(scenePath);
+    // Physics integration and broadphase.
+    gmc::physics::PhysicsWorld physics;gmc::physics::BodyState body;body.position={0,2,0};body.body.useGravity=true;physics.AddBody(body);physics.Step(0.1f);
+    assert(physics.Bodies()[0].position.y<2.0f);
+    gmc::physics::BodyState overlapping;overlapping.position={0,1.5f,0};physics.AddBody(overlapping);assert(!physics.BroadphasePairs().empty());
+    // Input state transitions.
+    gmc::input::InputState input;input.Process({gmc::input::EventType::KeyDown,42,0,0});assert(input.IsKeyDown(42)&&input.WasKeyPressed(42));
+    input.BeginFrame();input.Process({gmc::input::EventType::KeyUp,42,0,0});assert(!input.IsKeyDown(42)&&input.WasKeyReleased(42));
+    // Procedural geometry generation and bounds.
+    auto cube=gmc::graphics::MeshFactory::Cube(2.0f);assert(cube.IsValid()&&cube.vertices.size()==24&&cube.indices.size()==36);
+    auto cubeBounds=cube.CalculateBounds();assert(near(cubeBounds.min.x,-1)&&near(cubeBounds.max.z,1));
+    auto plane=gmc::graphics::MeshFactory::Plane(10,6);assert(plane.IsValid()&&plane.indices.size()==6);
+    auto sphere=gmc::graphics::MeshFactory::UvSphere(1,12,8);assert(sphere.IsValid()&&sphere.vertices.size()==117);
+    // Asset directory discovery (metadata scan, not decoding/importing).
+    const auto assetDir=std::filesystem::temp_directory_path()/"gmc_asset_scan_test";std::filesystem::create_directories(assetDir);
+    {std::ofstream f(assetDir/"sample.obj");f<<"placeholder";}
+    gmc::assets::AssetCatalog scanned;auto scan=gmc::assets::AssetScanner::Scan(assetDir,scanned);assert(scan.discovered==1&&scanned.Size()==1);
+    assert(scanned.Find((assetDir/"sample.obj").generic_string())->type=="model");std::filesystem::remove_all(assetDir);
+    // Future-returning worker task.
+    {gmc::jobs::JobSystem jobs(1);auto future=jobs.SubmitTask([](int a,int b){return a+b;},19,23);assert(future.get()==42);}
+    // Typed event dispatch.
+    struct TestEvent{int value;};gmc::EventBus bus;int received=0;bus.Subscribe<TestEvent>([&](const TestEvent& e){received=e.value;});bus.Publish(TestEvent{73});assert(received==73);
+    return 0;
+}
