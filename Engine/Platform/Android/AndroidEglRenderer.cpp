@@ -239,6 +239,14 @@ void AndroidEglRenderer::DrawDemoTriangle() {
 
     glBindVertexArray(vao_);
     glDrawArrays(GL_TRIANGLES, 0, 3);
+    GLenum drawError = glGetError();
+    if (drawError != GL_NO_ERROR) {
+        char message[128]{};
+        std::snprintf(message, sizeof(message),
+                      "Triangle draw OpenGL error: 0x%04X",
+                      static_cast<unsigned int>(drawError));
+        Log::Write(LogLevel::Error, message);
+    }
     glBindVertexArray(0);
     glUseProgram(0);
 }
