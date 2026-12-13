@@ -1,5 +1,7 @@
 #include "AndroidEglRenderer.hpp"
 #include "gmc/core/Log.hpp"
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <GLES3/gl3.h>
 namespace gmc::platform::android {
 namespace {
