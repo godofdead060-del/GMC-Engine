@@ -30,8 +30,7 @@ void android_main(android_app* app){
     gmc::Log::Write(gmc::LogLevel::Info,"GMC Engine 1.0 starting.");
     while(!app->destroyRequested){
         int events=0;android_poll_source* source=nullptr;
-        const int timeout=state.ready?0:-1;
-        while(ALooper_pollOnce(timeout,nullptr,&events,reinterpret_cast<void**>(&source))>=0){
+        while(ALooper_pollOnce(state.ready?0:-1,nullptr,&events,reinterpret_cast<void**>(&source))>=0){
             if(source)source->process(app,source);if(app->destroyRequested)break;
         }
         if(state.ready&&!app->destroyRequested){state.engine->Tick();state.renderer.BeginFrame({0.025f,0.04f,0.075f,1.0f});state.renderer.EndFrame();}
