@@ -149,8 +149,13 @@ bool AndroidEglRenderer::CreateScenePipeline() {
 }
 
 bool AndroidEglRenderer::CreateShadowResources() {
-    static constexpr char vsSource[]="#version 300 es\\nlayout(location=0) in vec3 aPosition;uniform mat4 uLightMvp;void main(){gl_Position=uLightMvp*vec4(aPosition,1.0);}";
-    static constexpr char fsSource[]="#version 300 es\\nprecision highp float;out vec4 color;void main(){color=vec4(1.0);}";
+    static constexpr char vsSource[] =
+        "#version 300 es\n"
+        "layout(location=0) in vec3 aPosition; uniform mat4 uLightMvp; "
+        "void main(){ gl_Position = uLightMvp * vec4(aPosition, 1.0); }";
+    static constexpr char fsSource[] =
+        "#version 300 es\n"
+        "precision highp float; void main() {}";
     GLuint vs=CompileShader(GL_VERTEX_SHADER,vsSource),fs=CompileShader(GL_FRAGMENT_SHADER,fsSource);
     if(!vs||!fs){if(vs)glDeleteShader(vs);if(fs)glDeleteShader(fs);return false;}
     shadowProgram_=glCreateProgram();glAttachShader(shadowProgram_,vs);glAttachShader(shadowProgram_,fs);glLinkProgram(shadowProgram_);glDeleteShader(vs);glDeleteShader(fs);
