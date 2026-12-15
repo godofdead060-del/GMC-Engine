@@ -17,6 +17,7 @@ public:
     void SetCamera(math::Vec3 position, math::Vec3 target) noexcept;
     void SetSceneViewport(int x, int y, int width, int height) noexcept;
     void SetLighting(float ambient, float intensity, math::Vec3 direction) noexcept;
+    void SetEnvironmentLighting(math::Vec3 color,float intensity) noexcept;
     void SetShadowsEnabled(bool enabled) noexcept { shadowsEnabled_=enabled; }
     void ResetAssetCache() noexcept;
     void Shutdown() noexcept override;
@@ -35,6 +36,7 @@ private:
     int lightLocation_{-1};
     int colorLocation_{-1};
     int ambientLocation_{-1};
+    int environmentColorLocation_{-1},environmentIntensityLocation_{-1};
     int intensityLocation_{-1};
     int roughnessLocation_{-1};
     int metallicLocation_{-1};
@@ -54,6 +56,8 @@ private:
     math::Vec3 cameraTarget_{0.0f, 0.0f, 0.0f};
     math::Vec3 lightDirection_{-0.5f, -1.0f, -0.4f};
     float ambient_{0.22f};
+    math::Vec3 environmentColor_{0.28f,0.34f,0.45f};
+    float environmentIntensity_{0.35f};
     float lightIntensity_{0.78f};
     bool shadowsEnabled_{true};
     std::vector<graphics::RenderItem> submitted_;
