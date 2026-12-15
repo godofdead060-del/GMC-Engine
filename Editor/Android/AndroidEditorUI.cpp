@@ -306,7 +306,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             ImGui::BeginChild("MobileAssetsList",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
             namespace fs = std::filesystem;
             std::error_code fsError;
-            const fs::path projectRoot=fs::path(scenePath).parent_path().parent_path();
+            const fs::path projectRoot=fs::path(scenePath).parent_path();
             const fs::path assetsRoot=projectRoot/"Assets";
             fs::create_directories(assetsRoot,fsError);
             if(fsError){
