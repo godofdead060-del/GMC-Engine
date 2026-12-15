@@ -4,8 +4,13 @@
 #include "gmc/ecs/Registry.hpp"
 #include "gmc/math/Math.hpp"
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace gmc::editor::android {
+struct TransformHistoryEntry {
+    std::vector<std::pair<ecs::Entity, math::Transform>> values;
+};
 struct EditorState {
     ecs::Entity selected{};
     bool playing{false};
@@ -23,6 +28,10 @@ struct EditorState {
     bool resetRenderResources{false};
     math::Vec3 lightDirection{-0.5f, -1.0f, -0.4f};
     int mobilePanel{0};
+    bool multiSelect{false};
+    std::vector<ecs::Entity> selection{};
+    std::vector<TransformHistoryEntry> undoStack{};
+    std::vector<TransformHistoryEntry> redoStack{};
 };
 void DrawEditor(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath);
 }
