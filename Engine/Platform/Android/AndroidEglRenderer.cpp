@@ -1,5 +1,6 @@
 #include "AndroidEglRenderer.hpp"
 #include "gmc/core/Log.hpp"
+#include "gmc/core/Profiler.hpp"
 #include "gmc/math/Math.hpp"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -299,6 +300,7 @@ AndroidEglRenderer::GpuMesh* AndroidEglRenderer::UploadMesh(const graphics::Mesh
 }
 
 void AndroidEglRenderer::DrawScene() {
+    gmc::core::Profiler::Scope profile("Android.RenderScene");
     if(!program_||!vao_||submitted_.empty())return;
     using namespace gmc::math;
     const Mat4 view=Mat4::lookAt(cameraPosition_,cameraTarget_,{0,1,0});
