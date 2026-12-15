@@ -147,8 +147,9 @@ void HandleCommand(android_app* app, int32_t command) {
 void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWidth,float displayHeight) {
     using namespace gmc::math;
     const float rightPanel=std::clamp(displayWidth*0.25f,250.0f,330.0f);
-    const float vx=245.0f,vy=106.0f;
-    const float vw=displayWidth-vx-rightPanel,vh=displayHeight-58.0f-vy;
+    // Touch coordinates use a top-left origin; GL viewport y is bottom-left.
+    const float vx=245.0f,vy=58.0f;
+    const float vw=displayWidth-vx-rightPanel,vh=displayHeight-58.0f-106.0f;
     if(vw<=1.0f||vh<=1.0f)return;
     const float cp=std::cos(state.editor.orbitPitch);
     const Vec3 offset{std::sin(state.editor.orbitYaw)*cp*state.editor.orbitDistance,
