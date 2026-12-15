@@ -116,10 +116,15 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
 }
 void DrawViewportControls(EditorState& state,float w,float h){
     const float left=258.0f,right=std::clamp(w*0.25f,250.0f,330.0f);
-    ImGui::SetNextWindowPos({left,62},ImGuiCond_Always);ImGui::SetNextWindowSize({std::max(200.0f,w-left-right),190},ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.22f);
-    ImGui::Begin("Scene View / Camera",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse);
-    ImGui::TextDisabled("3D SCENE VIEWPORT  |  EDIT CAMERA");
+    ImGui::SetNextWindowPos({left,62},ImGuiCond_Once);
+    ImGui::SetNextWindowSize({std::max(220.0f,std::min(310.0f,w-left-right)),48},ImGuiCond_Once);
+    ImGui::SetNextWindowCollapsed(true,ImGuiCond_Once);
+    ImGui::SetNextWindowBgAlpha(0.88f);
+    // Keep the scene viewport clear by default. Camera and lighting controls are
+    // available on demand instead of permanently covering the 3D view.
+    ImGui::Begin("Camera & Lighting",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+    ImGui::TextDisabled("3D VIEWPORT CONTROLS");
+    ImGui::Separator();
     ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Orbit",&state.orbitYaw,-math::pi,math::pi);
     ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Elevation",&state.orbitPitch,-1.35f,1.35f);
     ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Distance",&state.orbitDistance,2.0f,30.0f);
