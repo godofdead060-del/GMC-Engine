@@ -50,7 +50,7 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
             if(state.snapshotSaved){state.playing=true;state.status="Play mode";}
             else state.status="Could not create play snapshot";
         } else {
-            if(state.snapshotSaved){if(scene::SceneSerializer::Load(world,scenePath+".play_snapshot"))state.status="Edit mode - runtime changes reverted";else state.status="Snapshot restore failed";}
+            if(state.snapshotSaved){if(scene::SceneSerializer::Load(world,scenePath+".play_snapshot")){const auto entities=world.Entities().Entities();state.selected=entities.empty()?ecs::Entity{}:entities.front();state.status="Edit mode - runtime changes reverted";}else state.status="Snapshot restore failed";}
             std::remove((scenePath+".play_snapshot").c_str());state.snapshotSaved=false;state.playing=false;
         }
     }
