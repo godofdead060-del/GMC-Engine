@@ -6,6 +6,7 @@
 #include "gmc/assets/AssetScanner.hpp"
 #include "gmc/assets/ObjImporter.hpp"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <filesystem>
 #include <string>
@@ -253,8 +254,15 @@ int main() {
                 "Scene saved to Project/Scenes/Main.gmcscene." : "ERROR: scene save failed.");
         }
         if (Button("Load", {492, 8, 66, 32})) {
-            console.emplace_back(gmc::scene::SceneSerializer::Load(world, scenePath) ?
-                "Scene loaded." : "ERROR: could not load scene.");
+            const bool loaded = gmc::scene::SceneSerializer::Load(world, scenePath);
+            if (loaded) {
+                for (auto& [entityIndex, model] : importedModels) {
+                    (void)entityIndex;
+                    UnloadModel(model);
+                }
+                importedModels.clear();
+            }
+            console.emplace_back(loaded ? "Scene loaded." : "ERROR: could not load scene.");
             selected = FindEntity(world, 0);
         }
         if (Button(playing ? "Stop" : "Play", {width - 170.0f, 8, 72, 32}, playing)) {
@@ -350,7 +358,7 @@ int main() {
                    {bottom.x + 132, bottom.y + 5, 104, 25})) showAssets = !showAssets;
         if (showAssets && showConsole) {
             Label("CONTENT", static_cast<int>(bottom.x + 12), static_cast<int>(bottom.y + 38), 11, Accent);
-            Label("Assets/   (drop your models, textures and audio here)", static_cast<int>(bottom.x + 12),
+            Label("Assets/   (drop .OBJ models here)", static_cast<int>(bottom.x + 12),
                   static_cast<int>(bottom.y + 58), 12, Muted);
             Label(TextFormat("%i indexed assets", static_cast<int>(assets.Size())),
                   static_cast<int>(bottom.x + 12), static_cast<int>(bottom.y + 82), 12, Text);
