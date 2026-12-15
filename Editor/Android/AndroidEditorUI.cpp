@@ -118,6 +118,7 @@ void DrawViewportControls(EditorState& state,float w,float h){
     ImGui::Separator();ImGui::TextDisabled("LIGHTING");
     ImGui::SliderFloat("Ambient",&state.ambientLight,0.0f,1.0f);
     ImGui::SliderFloat("Sun intensity",&state.directionalLight,0.0f,2.0f);
+    ImGui::Checkbox("Shadows",&state.shadowsEnabled);
     ImGui::DragFloat3("Light direction",&state.lightDirection.x,0.02f,-1.0f,1.0f);
     ImGui::End();
 }
