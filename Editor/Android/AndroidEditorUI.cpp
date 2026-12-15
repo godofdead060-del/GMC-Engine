@@ -40,6 +40,8 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::SameLine();
     if(ImGui::Button("+ Plane")&&!state.playing){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.status="Plane created";}
     ImGui::SameLine();
+    if(ImGui::Button("Import OBJ")&&!state.playing){state.requestModelImport=true;}
+    ImGui::SameLine();
     if(ImGui::Button(state.playing?"Stop":"Play")){state.playing=!state.playing;state.status=state.playing?"Play mode":"Edit mode";}
     ImGui::SameLine();
     if(ImGui::Button("Save")){state.status=scene::SceneSerializer::Save(world,scenePath)?"Scene saved":"Save failed";}
@@ -112,7 +114,7 @@ void DrawBottomPanel(float w,float h){
     const float right=std::clamp(w*0.25f,250.0f,330.0f);
     ImGui::SetNextWindowPos({245,h-106},ImGuiCond_Always);ImGui::SetNextWindowSize({std::max(220.0f,w-245.0f-right),106},ImGuiCond_Always);
     ImGui::Begin("Content Browser",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse);
-    ImGui::TextDisabled("CONTENT BROWSER");ImGui::Separator();ImGui::TextDisabled("Project assets browser and Android file import are still under development.");
+    ImGui::TextDisabled("CONTENT BROWSER");ImGui::Separator();ImGui::TextDisabled("Supported model format: Wavefront OBJ");
     ImGui::End();
 }
 }
