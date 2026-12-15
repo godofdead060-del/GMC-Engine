@@ -38,7 +38,7 @@ private:
     int metallicLocation_{-1};
     int textureLocation_{-1};
     int hasTextureLocation_{-1};
-    int lightSpaceLocation_{-1},shadowMapLocation_{-1},shadowsEnabledLocation_{-1};
+    int lightSpaceLocation_{-1},shadowMapLocation_{-1},shadowsEnabledLocation_{-1},cameraPositionLocation_{-1};
     unsigned int shadowProgram_{0},shadowFramebuffer_{0},shadowTexture_{0};
     int shadowLightMvpLocation_{-1};
     int shadowMapSize_{1024};
