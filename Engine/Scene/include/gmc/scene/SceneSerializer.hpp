@@ -12,8 +12,8 @@
 namespace gmc::scene {
 class SceneSerializer {
 public:
-    // Version 2 persists the scene graph as well as entity transforms.
-    // Version 1 remains readable for projects created by GMC Engine 1.0.
+    // Version 3 also persists mesh renderer settings and source asset paths.
+    // Versions 1 and 2 remain readable for existing GMC projects.
     static bool Save(const World& world, const std::string& path) {
         if (path.empty()) return false;
         std::ofstream out(path, std::ios::trunc);
@@ -29,7 +29,7 @@ public:
             }
         }
 
-        out << "GMC_SCENE 2\n" << std::quoted(world.GetName()) << '\n'
+        out << "GMC_SCENE 3\n" << std::quoted(world.GetName()) << '\n'
             << serializableCount << '\n';
 
         for (std::uint32_t i = 0; i < registry.Capacity(); ++i) {
@@ -46,13 +46,23 @@ public:
             }
 
             const auto& t = transform->value;
+            const auto* mesh = registry.Get<MeshRendererComponent>(entity);
+            if (mesh && (!std::isfinite(mesh->color.x) || !std::isfinite(mesh->color.y) ||
+                         !std::isfinite(mesh->color.z) || mesh->assetPath.size() > MaxAssetPath))
+                return false;
             out << entity.index << ' ' << entity.generation << ' '
                 << std::quoted(name->value) << ' '
                 << t.position.x << ' ' << t.position.y << ' ' << t.position.z << ' '
                 << t.rotation.x << ' ' << t.rotation.y << ' '
                 << t.rotation.z << ' ' << t.rotation.w << ' '
                 << t.scale.x << ' ' << t.scale.y << ' ' << t.scale.z << ' '
-                << parentIndex << '\n';
+                << parentIndex << ' ' << (mesh ? 1 : 0);
+            if (mesh) {
+                out << ' ' << mesh->color.x << ' ' << mesh->color.y << ' '
+                    << mesh->color.z << ' ' << (mesh->visible ? 1 : 0) << ' '
+                    << std::quoted(mesh->assetPath);
+            }
+            out << '\n';
         }
         out.flush();
         return static_cast<bool>(out);
@@ -68,7 +78,7 @@ public:
         std::string worldName;
         std::size_t count = 0;
         if (!(in >> magic >> version) || magic != "GMC_SCENE" ||
-            (version != 1 && version != 2) ||
+            (version != 1 && version != 2 && version != 3) ||
             !(in >> std::quoted(worldName) >> count) || count > MaxEntities) {
             return false;
         }
@@ -90,6 +100,10 @@ public:
             std::string entityName;
             math::Transform transform{};
             std::int64_t parentIndex = -1;
+            int hasMesh = 0;
+            int meshVisible = 1;
+            math::Vec3 meshColor{0.12f, 0.55f, 0.92f};
+            std::string assetPath;
 
             if (!(in >> sourceIndex >> sourceGeneration >> std::quoted(entityName)
                      >> transform.position.x >> transform.position.y >> transform.position.z
@@ -99,10 +113,23 @@ public:
                 return false;
             }
             if (version >= 2 && !(in >> parentIndex)) return false;
+            if (version >= 3) {
+                if (!(in >> hasMesh) || (hasMesh != 0 && hasMesh != 1)) return false;
+                if (hasMesh && !(in >> meshColor.x >> meshColor.y >> meshColor.z
+                                   >> meshVisible >> std::quoted(assetPath))) return false;
+                if (meshVisible != 0 && meshVisible != 1) return false;
+                if (assetPath.size() > MaxAssetPath ||
+                    !std::isfinite(meshColor.x) || !std::isfinite(meshColor.y) ||
+                    !std::isfinite(meshColor.z)) return false;
+            }
             if (!IsFinite(transform) || remapped.contains(sourceIndex)) return false;
 
             const ecs::Entity entity = fresh.CreateEntity(std::move(entityName));
             fresh.Entities().Get<TransformComponent>(entity)->value = transform;
+            if (hasMesh) {
+                fresh.Entities().Add<MeshRendererComponent>(
+                    entity, MeshRendererComponent{meshColor, meshVisible != 0, std::move(assetPath)});
+            }
             remapped.emplace(sourceIndex, entity);
             parents.push_back({entity, parentIndex});
         }
@@ -129,6 +156,7 @@ public:
 
 private:
     static constexpr std::size_t MaxEntities = 1'000'000;
+    static constexpr std::size_t MaxAssetPath = 4096;
 
     static bool IsFinite(const math::Transform& t) noexcept {
         return std::isfinite(t.position.x) && std::isfinite(t.position.y) &&
