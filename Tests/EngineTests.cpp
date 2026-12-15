@@ -19,6 +19,7 @@
 #include "gmc/core/EventBus.hpp"
 #include "gmc/core/Profiler.hpp"
 #include "gmc/animation/AnimationSystem.hpp"
+#include "gmc/audio/AudioMixer.hpp"
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -151,6 +152,20 @@ int main(){
     assert(profile.size()==1&&profile[0].name=="unit-test"&&profile[0].calls==2);
     assert(profile[0].totalMilliseconds>=0.0&&profile[0].AverageMilliseconds()>=0.0);
     gmc::core::Profiler::Reset();assert(gmc::core::Profiler::Snapshot().empty());
+    // PCM mixer handles mono-to-stereo conversion, pan, volume and voice lifetime.
+    {
+        auto clip=std::make_shared<gmc::audio::AudioClip>();
+        clip->sampleRate=48000;clip->channels=1;clip->samples={0.25f,0.5f,0.75f,1.0f};
+        gmc::audio::AudioMixer mixer(48000);
+        const auto voice=mixer.Play(clip,1.0f,-1.0f,false);
+        assert(mixer.IsPlaying(voice));
+        float output[8]{};
+        mixer.Mix(output,4);
+        assert(near(output[0],0.25f)&&near(output[1],0.0f));
+        assert(near(output[2],0.5f)&&near(output[3],0.0f));
+        assert(!mixer.IsPlaying(voice));
+        assert(!mixer.Stop(voice));
+    }
     // Runtime transform animation interpolates position, rotation and scale.
     {
         const auto animated=world.CreateEntity("Animated");
