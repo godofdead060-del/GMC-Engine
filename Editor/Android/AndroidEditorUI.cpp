@@ -42,6 +42,8 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::SameLine();
     if(ImGui::Button("Import OBJ")&&!state.playing){state.requestModelImport=true;}
     ImGui::SameLine();
+    if(ImGui::Button("Import Texture")&&!state.playing){state.requestTextureImport=true;}
+    ImGui::SameLine();
     if(ImGui::Button(state.playing?"Stop":"Play")){state.playing=!state.playing;state.status=state.playing?"Play mode":"Edit mode";}
     ImGui::SameLine();
     if(ImGui::Button("Save")){state.status=scene::SceneSerializer::Save(world,scenePath)?"Scene saved":"Save failed";}
@@ -87,7 +89,7 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
         ImGui::EndDisabled();
     }
     auto* mesh=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
-    if(mesh){ImGui::Spacing();ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::BeginDisabled(state.playing);ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);ImGui::EndDisabled();if(!mesh->assetPath.empty())ImGui::TextWrapped("Asset: %s",mesh->assetPath.c_str());}
+    if(mesh){ImGui::Spacing();ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::BeginDisabled(state.playing);ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);ImGui::EndDisabled();if(!mesh->assetPath.empty())ImGui::TextWrapped("Model: %s",mesh->assetPath.c_str());if(!mesh->texturePath.empty())ImGui::TextWrapped("Texture: %s",mesh->texturePath.c_str());}
     else ImGui::TextDisabled("No Mesh Renderer component");
     ImGui::BeginDisabled(state.playing);
     if(ImGui::Button("Delete Object",{ -1,38})){world.DestroyEntity(state.selected);state.selected={};state.status="Object deleted";}
