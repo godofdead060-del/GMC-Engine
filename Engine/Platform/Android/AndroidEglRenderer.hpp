@@ -15,6 +15,7 @@ public:
     void EndFrame() override;
     void PresentFrame();
     void SetCamera(math::Vec3 position, math::Vec3 target) noexcept;
+    void SetSceneViewport(int x, int y, int width, int height) noexcept;
     void SetLighting(float ambient, float intensity, math::Vec3 direction) noexcept;
     void SetShadowsEnabled(bool enabled) noexcept { shadowsEnabled_=enabled; }
     void ResetAssetCache() noexcept;
@@ -45,6 +46,10 @@ private:
     int shadowMapSize_{1024};
     int width_{1};
     int height_{1};
+    int viewportX_{0};
+    int viewportY_{0};
+    int viewportWidth_{1};
+    int viewportHeight_{1};
     math::Vec3 cameraPosition_{3.2f, 2.4f, 4.2f};
     math::Vec3 cameraTarget_{0.0f, 0.0f, 0.0f};
     math::Vec3 lightDirection_{-0.5f, -1.0f, -0.4f};
