@@ -146,10 +146,12 @@ void HandleCommand(android_app* app, int32_t command) {
 
 void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWidth,float displayHeight) {
     using namespace gmc::math;
-    const float rightPanel=std::clamp(displayWidth*0.25f,250.0f,330.0f);
+    const bool mobile=displayWidth<900.0f;
+    const float rightPanel=mobile?0.0f:std::clamp(displayWidth*0.25f,250.0f,330.0f);
     // Touch coordinates use a top-left origin; GL viewport y is bottom-left.
-    const float vx=245.0f,vy=58.0f;
-    const float vw=displayWidth-vx-rightPanel,vh=displayHeight-58.0f-106.0f;
+    const float vx=mobile?0.0f:245.0f,vy=mobile?64.0f:58.0f;
+    const float bottom=mobile?210.0f:106.0f;
+    const float vw=displayWidth-vx-rightPanel,vh=displayHeight-vy-bottom;
     if(vw<=1.0f||vh<=1.0f)return;
     const float cp=std::cos(state.editor.orbitPitch);
     const Vec3 offset{std::sin(state.editor.orbitYaw)*cp*state.editor.orbitDistance,
@@ -194,8 +196,12 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
         const float height=static_cast<float>(ANativeWindow_getHeight(app->window));
         if(action==AMOTION_EVENT_ACTION_DOWN){
             const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
-            const float rightPanel=std::clamp(width*0.25f,250.0f,330.0f);
-            state->cameraGesture=(x>245.0f&&x<width-rightPanel&&y>106.0f&&y<height-106.0f);
+            const bool mobile=width<900.0f;
+            const float rightPanel=mobile?0.0f:std::clamp(width*0.25f,250.0f,330.0f);
+            const float leftPanel=mobile?0.0f:245.0f;
+            const float topPanel=mobile?64.0f:106.0f;
+            const float bottomPanel=mobile?210.0f:106.0f;
+            state->cameraGesture=(x>leftPanel&&x<width-rightPanel&&y>topPanel&&y<height-bottomPanel);
             state->cameraGestureMoved=false;state->gestureStartX=x;state->gestureStartY=y;
             state->gestureX=x;state->gestureY=y;state->gesturePointers=1;state->pinchDistance=0;
         }else if(action==AMOTION_EVENT_ACTION_POINTER_DOWN||action==AMOTION_EVENT_ACTION_MOVE){
@@ -328,11 +334,15 @@ void android_main(android_app* app) {
             state.renderer.SetCamera(state.editor.cameraTarget + cameraOffset, state.editor.cameraTarget);
             state.renderer.SetLighting(state.editor.ambientLight, state.editor.directionalLight,
                                        state.editor.lightDirection);
-            const int panelRight = static_cast<int>(gmc::math::clamp(static_cast<float>(ANativeWindow_getWidth(app->window)) * 0.25f, 250.0f, 330.0f));
             const int displayWidth = ANativeWindow_getWidth(app->window);
             const int displayHeight = ANativeWindow_getHeight(app->window);
-            state.renderer.SetSceneViewport(245, 106, std::max(1, displayWidth - 245 - panelRight),
-                                            std::max(1, displayHeight - 58 - 106));
+            const bool mobile=displayWidth<900;
+            const int viewportLeft=mobile?0:245;
+            const int viewportTop=mobile?64:106;
+            const int panelRight=mobile?0:static_cast<int>(gmc::math::clamp(static_cast<float>(displayWidth)*0.25f,250.0f,330.0f));
+            const int bottomPanel=mobile?210:106;
+            state.renderer.SetSceneViewport(viewportLeft,viewportTop,std::max(1,displayWidth-viewportLeft-panelRight),
+                                            std::max(1,displayHeight-viewportTop-bottomPanel));
             state.renderer.SetShadowsEnabled(state.editor.shadowsEnabled);
             state.renderer.BeginFrame({0.025f, 0.04f, 0.075f, 1.0f});
             for (const auto entity : state.world.Entities().Entities()) {
