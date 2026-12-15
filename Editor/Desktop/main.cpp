@@ -105,6 +105,35 @@ Model CreateModelFromMeshData(const gmc::graphics::MeshData& data) {
     return LoadModelFromMesh(mesh);
 }
 
+void ReleaseImportedModels(std::unordered_map<std::uint32_t, Model>& models) {
+    for (auto& [entityIndex, model] : models) {
+        (void)entityIndex;
+        UnloadModel(model);
+    }
+    models.clear();
+}
+
+void RestoreImportedModels(World& world,
+                           std::unordered_map<std::uint32_t, Model>& models,
+                           std::vector<std::string>& console) {
+    for (const auto entity : world.Entities().Entities()) {
+        const auto* renderer = world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
+        if (!renderer || renderer->assetPath.empty()) continue;
+        gmc::graphics::MeshData data;
+        const auto result = gmc::assets::ObjImporter::Load(renderer->assetPath, data);
+        if (!result.success) {
+            console.emplace_back("Could not restore model: " + renderer->assetPath);
+            continue;
+        }
+        Model model = CreateModelFromMeshData(data);
+        if (model.meshCount == 0) {
+            console.emplace_back("Could not create GPU mesh: " + renderer->assetPath);
+            continue;
+        }
+        models.emplace(entity.index, model);
+    }
+}
+
 void DrawViewport(World& world, Rectangle area, Entity selected,
                   const std::unordered_map<std::uint32_t, Model>& importedModels) {
     DrawRectangleRec(area, Color{17, 21, 29, 255});
@@ -211,10 +240,36 @@ int main() {
                     console.emplace_back("OBJ import failed: model is too large or GPU allocation failed.");
                     continue;
                 }
+                std::error_code fsError;
+                std::filesystem::create_directories("Assets/Models", fsError);
+                if (fsError) {
+                    UnloadModel(model);
+                    console.emplace_back("Could not create Assets/Models directory.");
+                    continue;
+                }
+                std::filesystem::path storedPath = std::filesystem::path("Assets/Models") / assetPath.filename();
+                for (unsigned int suffix = 1;
+                     std::filesystem::exists(storedPath, fsError) &&
+                     storedPath.lexically_normal() != assetPath.lexically_normal(); ++suffix) {
+                    fsError.clear();
+                    storedPath = std::filesystem::path("Assets/Models") /
+                        (assetPath.stem().string() + "_" + std::to_string(suffix) + assetPath.extension().string());
+                }
+                if (storedPath.lexically_normal() != assetPath.lexically_normal()) {
+                    fsError.clear();
+                    std::filesystem::copy_file(assetPath, storedPath,
+                        std::filesystem::copy_options::none, fsError);
+                }
+                if (fsError) {
+                    UnloadModel(model);
+                    console.emplace_back("Could not copy model into project Assets/Models.");
+                    continue;
+                }
                 const auto entity = world.CreateEntity(assetPath.filename().string());
-                world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
+                auto* renderer = world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
+                renderer->assetPath = storedPath.generic_string();
                 importedModels.emplace(entity.index, model);
-                (void)assets.Register(assetPath.generic_string(), "model");
+                (void)assets.Register(storedPath.generic_string(), "model");
                 selected = entity;
                 console.emplace_back("Imported OBJ: " + assetPath.filename().string());
             }
@@ -256,11 +311,8 @@ int main() {
         if (Button("Load", {492, 8, 66, 32})) {
             const bool loaded = gmc::scene::SceneSerializer::Load(world, scenePath);
             if (loaded) {
-                for (auto& [entityIndex, model] : importedModels) {
-                    (void)entityIndex;
-                    UnloadModel(model);
-                }
-                importedModels.clear();
+                ReleaseImportedModels(importedModels);
+                RestoreImportedModels(world, importedModels, console);
             }
             console.emplace_back(loaded ? "Scene loaded." : "ERROR: could not load scene.");
             selected = FindEntity(world, 0);
@@ -383,10 +435,7 @@ int main() {
         EndDrawing();
     }
 
-    for (auto& [entityIndex, model] : importedModels) {
-        (void)entityIndex;
-        UnloadModel(model);
-    }
+    ReleaseImportedModels(importedModels);
     CloseWindow();
     return 0;
 }
