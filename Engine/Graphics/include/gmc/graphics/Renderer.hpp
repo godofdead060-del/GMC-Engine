@@ -1,6 +1,7 @@
 #pragma once
 #include "gmc/math/Math.hpp"
 #include "gmc/graphics/Mesh.hpp"
+#include "gmc/graphics/Texture.hpp"
 #include <cstdint>
 namespace gmc::graphics {
 enum class Backend : std::uint8_t { OpenGLES3,Vulkan };
@@ -9,6 +10,7 @@ struct RenderItem {
     math::Mat4 model{math::Mat4::identity()};
     math::Vec3 color{0.12f,0.55f,0.92f};
     const MeshData* mesh{nullptr};
+    const TextureData* albedoTexture{nullptr};
     float roughness{0.55f};
     float metallic{0.0f};
 };
