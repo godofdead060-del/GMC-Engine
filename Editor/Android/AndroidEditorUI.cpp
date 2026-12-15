@@ -45,8 +45,14 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     if(ImGui::Button("Import Texture")&&!state.playing){state.requestTextureImport=true;}
     ImGui::SameLine();
     if(ImGui::Button(state.playing?"Stop":"Play")){
-        if(!state.playing){state.editSnapshot=std::make_unique<scene::World>(world);state.playing=true;state.status="Play mode";}
-        else {if(state.editSnapshot)world=std::move(*state.editSnapshot);state.editSnapshot.reset();state.playing=false;state.status="Edit mode - runtime changes reverted";}
+        if(!state.playing){
+            state.snapshotSaved=scene::SceneSerializer::Save(world,scenePath+".play_snapshot");
+            if(state.snapshotSaved){state.playing=true;state.status="Play mode";}
+            else state.status="Could not create play snapshot";
+        } else {
+            if(state.snapshotSaved){if(scene::SceneSerializer::Load(world,scenePath+".play_snapshot"))state.status="Edit mode - runtime changes reverted";else state.status="Snapshot restore failed";}
+            std::remove((scenePath+".play_snapshot").c_str());state.snapshotSaved=false;state.playing=false;
+        }
     }
     ImGui::SameLine();
     if(ImGui::Button("Save")){state.status=scene::SceneSerializer::Save(world,scenePath)?"Scene saved":"Save failed";}
