@@ -297,6 +297,7 @@ void android_main(android_app* app) {
                 gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath, state.projectPath);
                 if(state.editor.requestModelImport){state.editor.requestModelImport=false;LaunchModelPicker(app);}
                 if(state.editor.requestTextureImport){state.editor.requestTextureImport=false;LaunchTexturePicker(app);}
+                if(state.editor.resetRenderResources){state.renderer.ResetAssetCache();state.editor.resetRenderResources=false;}
                 ImGui::Render();
                 ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
             }
