@@ -211,6 +211,100 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
     if(ImGui::Button("Delete Object",{ -1,52})){world.DestroyEntity(state.selected);state.selected={};state.status="Object deleted";}
     ImGui::EndDisabled();ImGui::End();
 }
+void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,float h){
+    if(state.playing||!world.Entities().Valid(state.selected))return;
+    auto* selectedTransform=world.Entities().Get<scene::TransformComponent>(state.selected);
+    if(!selectedTransform)return;
+
+    const bool mobile=w<900.0f;
+    const float right=mobile?0.0f:std::clamp(w*0.25f,250.0f,330.0f);
+    const float viewLeft=mobile?0.0f:245.0f;
+    const float viewRight=std::max(viewLeft+120.0f,w-right);
+    const float viewTop=104.0f;
+    const float viewBottom=mobile?std::max(viewTop+100.0f,h-std::clamp(h*0.42f,280.0f,410.0f)):h-106.0f;
+    if(viewBottom<=viewTop+80.0f)return;
+
+    ImGui::SetNextWindowPos({viewLeft+8.0f,viewTop+8.0f},ImGuiCond_Always);
+    ImGui::SetNextWindowSize({std::max(190.0f,viewRight-viewLeft-16.0f),48.0f},ImGuiCond_Always);
+    ImGui::Begin("Transform Mode",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_AlwaysAutoResize);
+    ImGui::TextDisabled("GIZMO");
+    ImGui::SameLine();
+    if(ImGui::SmallButton("MOVE"))state.gizmoMode=GizmoMode::Move;
+    ImGui::SameLine();
+    if(ImGui::SmallButton("ROTATE"))state.gizmoMode=GizmoMode::Rotate;
+    ImGui::SameLine();
+    if(ImGui::SmallButton("SCALE"))state.gizmoMode=GizmoMode::Scale;
+    ImGui::End();
+
+    const math::Vec3 camera=state.cameraTarget+math::Vec3{
+        state.orbitDistance*std::cos(state.orbitPitch)*std::sin(state.orbitYaw),
+        state.orbitDistance*std::sin(state.orbitPitch),
+        state.orbitDistance*std::cos(state.orbitPitch)*std::cos(state.orbitYaw)};
+    const float aspect=std::max(0.1f,(viewRight-viewLeft)/(viewBottom-viewTop));
+    const auto vp=math::Mat4::perspective(math::radians(55.0f),aspect,0.1f,100.0f)*
+                  math::Mat4::lookAt(camera,state.cameraTarget,{0,1,0});
+    const auto worldPos=world.WorldMatrix(state.selected).transformPoint({0,0,0});
+    const auto ndc=vp.transformPoint(worldPos);
+    if(ndc.z>1.0f||ndc.z< -1.0f)return;
+    const ImVec2 center{viewLeft+(ndc.x*0.5f+0.5f)*(viewRight-viewLeft),
+                        viewTop+(1.0f-(ndc.y*0.5f+0.5f))*(viewBottom-viewTop)};
+    const math::Vec3 axes[3]={{1,0,0},{0,1,0},{0,0,1}};
+    const ImU32 colors[3]={IM_COL32(245,75,75,255),IM_COL32(90,225,120,255),IM_COL32(80,155,255,255)};
+    ImVec2 directions[3]{};
+    for(int i=0;i<3;++i){
+        const auto projected=vp.transformPoint(worldPos+axes[i]);
+        ImVec2 delta{(projected.x-ndc.x)*(viewRight-viewLeft)*0.5f,
+                     -(projected.y-ndc.y)*(viewBottom-viewTop)*0.5f};
+        const float len=std::sqrt(delta.x*delta.x+delta.y*delta.y);
+        if(len<0.001f)delta=ImVec2(i==0?1.0f:(i==1?0.0f:-0.7f),i==1?-1.0f:(i==2?-0.7f:0.0f));
+        else delta=ImVec2(delta.x/len,delta.y/len);
+        directions[i]=delta;
+    }
+
+    const ImVec2 windowPos{std::clamp(center.x-105.0f,viewLeft,viewRight-210.0f),
+                           std::clamp(center.y-105.0f,viewTop,viewBottom-210.0f)};
+    ImGui::SetNextWindowPos(windowPos,ImGuiCond_Always);
+    ImGui::SetNextWindowSize({210.0f,210.0f},ImGuiCond_Always);
+    ImGui::SetNextWindowBgAlpha(0.0f);
+    ImGui::Begin("Viewport Transform Gizmo",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|ImGuiWindowFlags_NoFocusOnAppearing);
+    const ImVec2 localCenter{105.0f,105.0f};
+    auto* draw=ImGui::GetWindowDrawList();
+    for(int i=0;i<3;++i){
+        const ImVec2 end{localCenter.x+directions[i].x*76.0f,localCenter.y+directions[i].y*76.0f};
+        draw->AddLine({windowPos.x+localCenter.x,windowPos.y+localCenter.y},
+                      {windowPos.x+end.x,windowPos.y+end.y},colors[i],5.0f);
+        ImGui::SetCursorPos({end.x-19.0f,end.y-19.0f});
+        ImGui::PushID(i);
+        ImGui::InvisibleButton("axis_handle",{38.0f,38.0f});
+        if(ImGui::IsItemHovered()||ImGui::IsItemActive())draw->AddCircle({windowPos.x+end.x,windowPos.y+end.y},20.0f,IM_COL32(255,255,255,230),20,2.0f);
+        draw->AddCircleFilled({windowPos.x+end.x,windowPos.y+end.y},14.0f,colors[i],20);
+        draw->AddText({windowPos.x+end.x-4.0f,windowPos.y+end.y-7.0f},IM_COL32(15,20,28,255),i==0?"X":(i==1?"Y":"Z"));
+        if(ImGui::IsItemActivated())RecordTransformChange(world,state);
+        if(ImGui::IsItemActive()){
+            const ImVec2 mouseDelta=ImGui::GetIO().MouseDelta;
+            const float amount=(mouseDelta.x*directions[i].x+mouseDelta.y*directions[i].y)*0.0125f;
+            std::vector<ecs::Entity> targets=state.selection;
+            if(targets.empty())targets.push_back(state.selected);
+            for(const auto entity:targets){
+                auto* transform=world.Entities().Get<scene::TransformComponent>(entity);
+                if(!transform)continue;
+                if(state.gizmoMode==GizmoMode::Move)transform->value.position+=axes[i]*amount;
+                else if(state.gizmoMode==GizmoMode::Rotate){
+                    const auto delta=math::Quaternion::axisAngle(axes[i],amount);
+                    transform->value.rotation=(delta*transform->value.rotation).normalized();
+                }else{
+                    const float factor=std::clamp(1.0f+amount,0.05f,20.0f);
+                    if(i==0)transform->value.scale.x=std::clamp(transform->value.scale.x*factor,0.01f,100.0f);
+                    if(i==1)transform->value.scale.y=std::clamp(transform->value.scale.y*factor,0.01f,100.0f);
+                    if(i==2)transform->value.scale.z=std::clamp(transform->value.scale.z*factor,0.01f,100.0f);
+                }
+            }
+            state.status=state.gizmoMode==GizmoMode::Move?"Moving selected objects":(state.gizmoMode==GizmoMode::Rotate?"Rotating selected objects":"Scaling selected objects");
+        }
+        ImGui::PopID();
+    }
+    ImGui::End();
+}
 void DrawViewportControls(EditorState& state,float w,float h){
     const float left=258.0f,right=std::clamp(w*0.25f,250.0f,330.0f);
     ImGui::SetNextWindowPos({left,62},ImGuiCond_Once);
@@ -437,8 +531,10 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             ImGui::EndChild();
         }
         ImGui::End();
+        DrawTransformGizmo(world,state,d.x,d.y);
         return;
     }
+    DrawTransformGizmo(world,state,d.x,d.y);
     DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(world,state,d.x,d.y);DrawViewportControls(state,d.x,d.y);
 }
 
