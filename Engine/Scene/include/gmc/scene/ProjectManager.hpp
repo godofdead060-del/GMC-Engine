@@ -21,15 +21,16 @@ public:
         if(root.empty()||name.empty()||name.size()>128)return false;
         for(char& c:name)if(c=='/'||c=='\\'||c==':'||c=='*'||c=='?'||c=='"'||c=='<'||c=='>'||c=='|')c='_';
         std::error_code ec;
+        const auto projectFile=root/(name+".gmcproj");
+        const auto scenePath=root/"Scenes"/"Main.gmcscene";
+        if(std::filesystem::exists(projectFile,ec)||std::filesystem::exists(scenePath,ec)||ec)return false;
         std::filesystem::create_directories(root,ec);if(ec)return false;
         constexpr std::array<const char*,7> folders={"Assets","Assets/Models","Assets/Textures","Assets/Materials","Assets/Audio","Assets/Animations","Plugins"};
         for(const auto* folder:folders){std::filesystem::create_directories(root/folder,ec);if(ec)return false;}
-        const auto scenePath=root/"Scenes"/"Main.gmcscene";
         std::filesystem::create_directories(scenePath.parent_path(),ec);if(ec)return false;
         World world(name);
         if(!SceneSerializer::Save(world,scenePath.string()))return false;
         ProjectData data{name,scenePath.string()};
-        const auto projectFile=root/(name+".gmcproj");
         if(!ProjectSerializer::Save(data,projectFile.string()))return false;
         output={std::move(data),root,projectFile,scenePath};
         return true;
