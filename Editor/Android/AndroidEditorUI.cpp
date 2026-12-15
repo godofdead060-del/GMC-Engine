@@ -262,7 +262,6 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 if(ImGui::Button("Delete",{120,42})&&!state.playing){world.DestroyEntity(state.selected);state.selected={};state.status="Object deleted";}
                 ImGui::EndChild();
             }
-        }
         }else if(state.mobilePanel==2){
             ImGui::TextDisabled("PROJECT ASSETS");
             ImGui::BeginChild("MobileAssetsList",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
@@ -291,3 +290,5 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     }
     DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(world,state,d.x,d.y);DrawViewportControls(state,d.x,d.y);
 }
+
+} // namespace gmc::editor::android
