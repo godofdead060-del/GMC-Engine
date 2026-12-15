@@ -19,6 +19,7 @@ struct EditorState {
     math::Vec3 cameraTarget{0.0f, 0.0f, 0.0f};
     float ambientLight{0.22f};
     float directionalLight{0.78f};
+    bool shadowsEnabled{true};
     math::Vec3 lightDirection{-0.5f, -1.0f, -0.4f};
 };
 void DrawEditor(::gmc::scene::World& world, EditorState& state, const std::string& scenePath);
