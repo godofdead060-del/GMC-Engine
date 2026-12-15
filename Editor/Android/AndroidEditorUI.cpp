@@ -116,7 +116,7 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
 }
 void DrawViewportControls(EditorState& state,float w,float h){
     const float left=258.0f,right=std::clamp(w*0.25f,250.0f,330.0f);
-    ImGui::SetNextWindowPos({left,70},ImGuiCond_Always);ImGui::SetNextWindowSize({std::max(140.0f,w-left-right),h-190},ImGuiCond_Always);
+    ImGui::SetNextWindowPos({left,62},ImGuiCond_Always);ImGui::SetNextWindowSize({std::max(200.0f,w-left-right),190},ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(0.22f);
     ImGui::Begin("Scene View / Camera",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse);
     ImGui::TextDisabled("3D SCENE VIEWPORT  |  EDIT CAMERA");
