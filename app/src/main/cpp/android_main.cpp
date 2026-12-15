@@ -2,9 +2,15 @@
 #include "gmc/core/Log.hpp"
 #include "gmc/graphics/Renderer.hpp"
 #include "gmc/scene/World.hpp"
+#include "gmc/scene/SceneSerializer.hpp"
 #include "AndroidEglRenderer.hpp"
+#include "AndroidEditorUI.hpp"
+#include <imgui.h>
+#include <backends/imgui_impl_android.h>
+#include <backends/imgui_impl_opengl3.h>
 #include <android_native_app_glue.h>
 #include <memory>
+#include <string>
 
 namespace {
 class GMCApplication final : public gmc::Application {
@@ -17,10 +23,21 @@ public:
 struct State {
     GMCApplication application;
     std::unique_ptr<gmc::Engine> engine;
-    gmc::scene::World world{"GMC Runtime Scene"};
+    gmc::scene::World world{"GMC Main Scene"};
     gmc::platform::android::AndroidEglRenderer renderer;
+    gmc::editor::android::EditorState editor;
+    std::string scenePath;
     bool ready{false};
+    bool uiReady{false};
 };
+
+void ShutdownEditorUI(State& state) {
+    if (!state.uiReady) return;
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplAndroid_Shutdown();
+    ImGui::DestroyContext();
+    state.uiReady = false;
+}
 
 void HandleCommand(android_app* app, int32_t command) {
     auto* state = static_cast<State*>(app->userData);
@@ -29,10 +46,26 @@ void HandleCommand(android_app* app, int32_t command) {
     case APP_CMD_INIT_WINDOW:
         if (app->window && !state->ready) {
             state->ready = state->renderer.Initialize(app->window);
-            if (state->ready) state->engine->ResetClock();
+            if (state->ready) {
+                IMGUI_CHECKVERSION();
+                ImGui::CreateContext();
+                ImGui::GetIO().IniFilename = nullptr;
+                ImGui::StyleColorsDark();
+                const bool androidBackend = ImGui_ImplAndroid_Init(app->window);
+                const bool glBackend = ImGui_ImplOpenGL3_Init("#version 300 es");
+                state->uiReady = androidBackend && glBackend;
+                if (!state->uiReady) {
+                    gmc::Log::Write(gmc::LogLevel::Error, "Android editor UI backend initialization failed.");
+                    if (glBackend) ImGui_ImplOpenGL3_Shutdown();
+                    if (androidBackend) ImGui_ImplAndroid_Shutdown();
+                    ImGui::DestroyContext();
+                }
+                state->engine->ResetClock();
+            }
         }
         break;
     case APP_CMD_TERM_WINDOW:
+        ShutdownEditorUI(*state);
         state->renderer.Shutdown();
         state->ready = false;
         break;
@@ -43,28 +76,30 @@ void HandleCommand(android_app* app, int32_t command) {
         break;
     }
 }
+
+int32_t HandleInput(android_app* app, AInputEvent* event) {
+    auto* state = static_cast<State*>(app->userData);
+    if (!state || !state->uiReady) return 0;
+    return ImGui_ImplAndroid_HandleInputEvent(event) ? 1 : 0;
+}
 }
 
 void android_main(android_app* app) {
     app_dummy();
     State state;
     state.engine = std::make_unique<gmc::Engine>(state.application);
+    state.scenePath = std::string(app->activity->internalDataPath) + "/GMC_MainScene.gmc";
 
-    // The sample runtime scene is built from ECS entities. The renderer no longer
-    // invents a rotating cube internally: every visible object is submitted by the world.
-    const auto primary = state.world.CreateEntity("Primary Cube");
+    // A starter scene is created once; the editor is the app's primary interface.
+    const auto primary = state.world.CreateEntity("Main Cube");
     state.world.Entities().Add<gmc::scene::MeshRendererComponent>(
         primary, gmc::scene::MeshRendererComponent{{0.12f, 0.55f, 0.92f}, true});
-
-    const auto secondary = state.world.CreateEntity("Secondary Cube");
-    state.world.Entities().Get<gmc::scene::TransformComponent>(secondary)->value.position = {-1.8f, 0.0f, 0.0f};
-    state.world.Entities().Get<gmc::scene::TransformComponent>(secondary)->value.scale = {0.55f, 0.55f, 0.55f};
-    state.world.Entities().Add<gmc::scene::MeshRendererComponent>(
-        secondary, gmc::scene::MeshRendererComponent{{0.95f, 0.42f, 0.12f}, true});
+    state.editor.selected = primary;
 
     app->userData = &state;
     app->onAppCmd = HandleCommand;
-    gmc::Log::Write(gmc::LogLevel::Info, "GMC Engine 1.0 starting.");
+    app->onInputEvent = HandleInput;
+    gmc::Log::Write(gmc::LogLevel::Info, "GMC Android Editor starting.");
 
     while (!app->destroyRequested) {
         int events = 0;
@@ -87,10 +122,21 @@ void android_main(android_app* app) {
                 state.renderer.Submit(item);
             }
             state.renderer.EndFrame();
+
+            if (state.uiReady) {
+                ImGui_ImplOpenGL3_NewFrame();
+                ImGui_ImplAndroid_NewFrame();
+                ImGui::NewFrame();
+                gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath);
+                ImGui::Render();
+                ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+            }
+            state.renderer.PresentFrame();
         }
     }
 
+    ShutdownEditorUI(state);
     state.renderer.Shutdown();
     state.engine->Stop();
-    gmc::Log::Write(gmc::LogLevel::Info, "GMC Engine shutdown.");
+    gmc::Log::Write(gmc::LogLevel::Info, "GMC Android Editor shutdown.");
 }
