@@ -42,35 +42,25 @@ GLuint CompileShader(GLenum type, const char* source) {
 bool AndroidEglRenderer::CreateScenePipeline() {
     static constexpr char vertexShader[] =
         "#version 300 es\n"
-        "layout(location=0) in vec3 aPosition;\n"
-        "layout(location=1) in vec3 aNormal;\n"
-        "layout(location=2) in vec2 aUv;\n"
-        "uniform mat4 uMvp;\n"
-        "uniform mat4 uModel;\n"
-        "out vec3 vNormal;\n"
-        "out vec2 vUv;\n"
-        "void main(){ vNormal=mat3(uModel)*aNormal; vUv=aUv; gl_Position=uMvp*vec4(aPosition,1.0); }\n";
+        "layout(location=0) in vec3 aPosition; layout(location=1) in vec3 aNormal; layout(location=2) in vec2 aUv;\n"
+        "uniform mat4 uMvp; uniform mat4 uModel; uniform mat4 uLightSpace;\n"
+        "out vec3 vNormal; out vec2 vUv; out vec4 vShadowCoord;\n"
+        "void main(){vNormal=mat3(uModel)*aNormal;vUv=aUv;vShadowCoord=uLightSpace*uModel*vec4(aPosition,1.0);gl_Position=uMvp*vec4(aPosition,1.0);}\n";
     static constexpr char fragmentShader[] =
-        "#version 300 es\n"
-        "precision mediump float;\n"
-        "in vec3 vNormal;\n"
-        "in vec2 vUv;\n"
-        "uniform vec3 uLightDirection;\n"
-        "uniform vec3 uBaseColor;\n"
-        "uniform float uAmbient;\n"
-        "uniform float uLightIntensity;\n"
-        "uniform float uRoughness;\n"
-        "uniform float uMetallic;\n"
-        "uniform sampler2D uAlbedoTexture;\n"
-        "uniform int uHasTexture;\n"
-        "out vec4 outColor;\n"
-        "void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(-uLightDirection); "
-        "float diffuse=max(dot(n,l),0.0); vec3 v=normalize(vec3(0.0,0.0,1.0)); "
-        "float specPower=mix(96.0,4.0,clamp(uRoughness,0.0,1.0)); "
-        "float spec=pow(max(dot(reflect(-l,n),v),0.0),specPower)*mix(0.04,1.0,uMetallic); "
-        "vec3 base=uBaseColor; if(uHasTexture==1) base*=texture(uAlbedoTexture,vUv).rgb; "
-        "vec3 lit=base*(uAmbient+uLightIntensity*diffuse)*(1.0-uMetallic*0.55)+vec3(spec); "
-        "outColor=vec4(clamp(lit,0.0,1.0),1.0); }\n";
+        "#version 300 es\nprecision mediump float;\n"
+        "in vec3 vNormal;in vec2 vUv;in vec4 vShadowCoord;\n"
+        "uniform vec3 uLightDirection;uniform vec3 uBaseColor;uniform float uAmbient;uniform float uLightIntensity;\n"
+        "uniform float uRoughness;uniform float uMetallic;uniform sampler2D uAlbedoTexture;uniform int uHasTexture;\n"
+        "uniform sampler2D uShadowMap;uniform int uShadowsEnabled;out vec4 outColor;\n"
+        "void main(){vec3 n=normalize(vNormal);vec3 l=normalize(-uLightDirection);float diffuse=max(dot(n,l),0.0);"
+        "vec3 v=normalize(vec3(0.0,0.0,1.0));float specPower=mix(96.0,4.0,clamp(uRoughness,0.0,1.0));"
+        "float spec=pow(max(dot(reflect(-l,n),v),0.0),specPower)*mix(0.04,1.0,uMetallic);"
+        "vec3 base=uBaseColor;if(uHasTexture==1)base*=texture(uAlbedoTexture,vUv).rgb;float visibility=1.0;"
+        "if(uShadowsEnabled==1){vec3 p=vShadowCoord.xyz/vShadowCoord.w;p=p*0.5+0.5;"
+        "if(p.x>=0.0&&p.x<=1.0&&p.y>=0.0&&p.y<=1.0&&p.z>=0.0&&p.z<=1.0){float closest=texture(uShadowMap,p.xy).r;"
+        "float bias=max(0.0018*(1.0-dot(n,l)),0.00045);visibility=(p.z-bias>closest)?0.42:1.0;}}"
+        "vec3 lit=base*(uAmbient+uLightIntensity*diffuse*visibility)*(1.0-uMetallic*0.55)+vec3(spec*visibility);"
+        "outColor=vec4(clamp(lit,0.0,1.0),1.0);}\n";
 
     const GLuint vs = CompileShader(GL_VERTEX_SHADER, vertexShader);
     const GLuint fs = CompileShader(GL_FRAGMENT_SHADER, fragmentShader);
@@ -113,6 +103,9 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     metallicLocation_ = glGetUniformLocation(program_, "uMetallic");
     textureLocation_ = glGetUniformLocation(program_, "uAlbedoTexture");
     hasTextureLocation_ = glGetUniformLocation(program_, "uHasTexture");
+    lightSpaceLocation_=glGetUniformLocation(program_,"uLightSpace");
+    shadowMapLocation_=glGetUniformLocation(program_,"uShadowMap");
+    shadowsEnabledLocation_=glGetUniformLocation(program_,"uShadowsEnabled");
 
     // Initial backend uses a unit cube mesh; scene entities supply their own transforms and colors.
     static constexpr float vertices[] = {
@@ -149,7 +142,29 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
                           reinterpret_cast<void*>(3 * sizeof(float)));
     glBindVertexArray(0);
-    return glGetError() == GL_NO_ERROR;
+    if(glGetError()!=GL_NO_ERROR)return false;
+    (void)CreateShadowResources();
+    return true;
+}
+
+bool AndroidEglRenderer::CreateShadowResources() {
+    static constexpr char vsSource[]="#version 300 es\\nlayout(location=0) in vec3 aPosition;uniform mat4 uLightMvp;void main(){gl_Position=uLightMvp*vec4(aPosition,1.0);}";
+    static constexpr char fsSource[]="#version 300 es\\nprecision highp float;out vec4 color;void main(){color=vec4(1.0);}";
+    GLuint vs=CompileShader(GL_VERTEX_SHADER,vsSource),fs=CompileShader(GL_FRAGMENT_SHADER,fsSource);
+    if(!vs||!fs){if(vs)glDeleteShader(vs);if(fs)glDeleteShader(fs);return false;}
+    shadowProgram_=glCreateProgram();glAttachShader(shadowProgram_,vs);glAttachShader(shadowProgram_,fs);glLinkProgram(shadowProgram_);glDeleteShader(vs);glDeleteShader(fs);
+    GLint linked=GL_FALSE;glGetProgramiv(shadowProgram_,GL_LINK_STATUS,&linked);if(linked!=GL_TRUE){glDeleteProgram(shadowProgram_);shadowProgram_=0;return false;}
+    shadowLightMvpLocation_=glGetUniformLocation(shadowProgram_,"uLightMvp");
+    glGenTextures(1,&shadowTexture_);glBindTexture(GL_TEXTURE_2D,shadowTexture_);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT24,shadowMapSize_,shadowMapSize_,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    glGenFramebuffers(1,&shadowFramebuffer_);glBindFramebuffer(GL_FRAMEBUFFER,shadowFramebuffer_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,shadowTexture_,0);
+    const GLenum none=GL_NONE;glDrawBuffers(1,&none);glReadBuffer(GL_NONE);
+    const bool ok=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;glBindFramebuffer(GL_FRAMEBUFFER,0);
+    if(!ok){if(shadowFramebuffer_)glDeleteFramebuffers(1,&shadowFramebuffer_);if(shadowTexture_)glDeleteTextures(1,&shadowTexture_);if(shadowProgram_)glDeleteProgram(shadowProgram_);shadowFramebuffer_=shadowTexture_=shadowProgram_=0;return false;}
+    Log::Write(LogLevel::Info,"GMC directional shadow map initialized.");return true;
 }
 
 void AndroidEglRenderer::DestroyScenePipeline() noexcept {
@@ -157,9 +172,14 @@ void AndroidEglRenderer::DestroyScenePipeline() noexcept {
     if (vbo_) glDeleteBuffers(1, &vbo_);
     if (vao_) glDeleteVertexArrays(1, &vao_);
     if (program_) glDeleteProgram(program_);
+    if(shadowFramebuffer_)glDeleteFramebuffers(1,&shadowFramebuffer_);
+    if(shadowTexture_)glDeleteTextures(1,&shadowTexture_);
+    if(shadowProgram_)glDeleteProgram(shadowProgram_);
     ebo_ = vbo_ = vao_ = program_ = 0;
+    shadowFramebuffer_=shadowTexture_=shadowProgram_=0;
     mvpLocation_ = modelLocation_ = lightLocation_ = colorLocation_ = -1;
     ambientLocation_ = intensityLocation_ = roughnessLocation_ = metallicLocation_ = textureLocation_ = hasTextureLocation_ = -1;
+    lightSpaceLocation_=shadowMapLocation_=shadowsEnabledLocation_=shadowLightMvpLocation_=-1;
 }
 
 bool AndroidEglRenderer::Initialize(void* nativeWindow) {
@@ -262,46 +282,47 @@ AndroidEglRenderer::GpuMesh* AndroidEglRenderer::UploadMesh(const graphics::Mesh
 }
 
 void AndroidEglRenderer::DrawScene() {
-    if (!program_ || !vao_ || submitted_.empty()) return;
+    if(!program_||!vao_||submitted_.empty())return;
     using namespace gmc::math;
-    const Mat4 view = Mat4::lookAt(cameraPosition_, cameraTarget_, {0,1,0});
-    const Mat4 projection = Mat4::perspective(radians(55.0f),
-        static_cast<float>(width_) / static_cast<float>(height_), 0.1f, 100.0f);
-
-    glUseProgram(program_);
-    if (lightLocation_ >= 0) glUniform3f(lightLocation_, lightDirection_.x, lightDirection_.y, lightDirection_.z);
-    if (ambientLocation_ >= 0) glUniform1f(ambientLocation_, ambient_);
-    if (intensityLocation_ >= 0) glUniform1f(intensityLocation_, lightIntensity_);
-    glBindVertexArray(vao_);
-    for (const auto& item : submitted_) {
-        const Mat4 mvp = projection * view * item.model;
-        if (mvpLocation_ >= 0) glUniformMatrix4fv(mvpLocation_, 1, GL_FALSE, mvp.data.data());
-        if (modelLocation_ >= 0) glUniformMatrix4fv(modelLocation_, 1, GL_FALSE, item.model.data.data());
-        if (colorLocation_ >= 0) glUniform3f(colorLocation_, item.color.x, item.color.y, item.color.z);
-        if (roughnessLocation_ >= 0) glUniform1f(roughnessLocation_, item.roughness);
-        if (metallicLocation_ >= 0) glUniform1f(metallicLocation_, item.metallic);
-        unsigned int textureId=0;
-        if(item.albedoTexture) textureId=UploadTexture(*item.albedoTexture);
-        if(hasTextureLocation_>=0)glUniform1i(hasTextureLocation_,textureId?1:0);
-        if(textureLocation_>=0)glUniform1i(textureLocation_,0);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D,textureId);
-        if (item.mesh && item.mesh->IsValid()) {
-            auto* gpu=UploadMesh(*item.mesh);
-            if(gpu){glBindVertexArray(gpu->vao);glDrawElements(GL_TRIANGLES,gpu->indexCount,GL_UNSIGNED_INT,nullptr);glBindVertexArray(vao_);}
-        } else {
-            glDrawElements(GL_TRIANGLES,36,GL_UNSIGNED_SHORT,nullptr);
+    const Mat4 view=Mat4::lookAt(cameraPosition_,cameraTarget_,{0,1,0});
+    const Mat4 projection=Mat4::perspective(radians(55.0f),static_cast<float>(width_)/static_cast<float>(height_),0.1f,100.0f);
+    const Vec3 ld=lightDirection_.normalized();
+    const Mat4 lightView=Mat4::lookAt(cameraTarget_-ld*18.0f,cameraTarget_,{0,1,0});
+    const Mat4 lightSpace=Mat4::orthographic(-18,18,-18,18,0.1f,45.0f)*lightView;
+    if(shadowFramebuffer_&&shadowProgram_){
+        glBindFramebuffer(GL_FRAMEBUFFER,shadowFramebuffer_);glViewport(0,0,shadowMapSize_,shadowMapSize_);glClear(GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(2.0f,4.0f);glUseProgram(shadowProgram_);
+        for(const auto& item:submitted_){
+            const Mat4 lm=lightSpace*item.model;if(shadowLightMvpLocation_>=0)glUniformMatrix4fv(shadowLightMvpLocation_,1,GL_FALSE,lm.data.data());
+            if(item.mesh&&item.mesh->IsValid()){auto* gpu=UploadMesh(*item.mesh);if(gpu){glBindVertexArray(gpu->vao);glDrawElements(GL_TRIANGLES,gpu->indexCount,GL_UNSIGNED_INT,nullptr);}}
+            else{glBindVertexArray(vao_);glDrawElements(GL_TRIANGLES,36,GL_UNSIGNED_SHORT,nullptr);}
         }
+        glBindVertexArray(0);glUseProgram(0);glDisable(GL_POLYGON_OFFSET_FILL);glBindFramebuffer(GL_FRAMEBUFFER,0);
     }
-    const GLenum error = glGetError();
-    if (error != GL_NO_ERROR) {
-        char message[128]{};
-        std::snprintf(message, sizeof(message), "ECS scene draw OpenGL error: 0x%04X",
-                      static_cast<unsigned int>(error));
-        Log::Write(LogLevel::Error, message);
+    glViewport(0,0,width_,height_);glUseProgram(program_);
+    if(lightLocation_>=0)glUniform3f(lightLocation_,lightDirection_.x,lightDirection_.y,lightDirection_.z);
+    if(ambientLocation_>=0)glUniform1f(ambientLocation_,ambient_);
+    if(intensityLocation_>=0)glUniform1f(intensityLocation_,lightIntensity_);
+    if(lightSpaceLocation_>=0)glUniformMatrix4fv(lightSpaceLocation_,1,GL_FALSE,lightSpace.data.data());
+    if(shadowsEnabledLocation_>=0)glUniform1i(shadowsEnabledLocation_,shadowTexture_?1:0);
+    if(shadowMapLocation_>=0)glUniform1i(shadowMapLocation_,1);
+    glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,shadowTexture_);glActiveTexture(GL_TEXTURE0);glBindVertexArray(vao_);
+    for(const auto& item:submitted_){
+        const Mat4 mvp=projection*view*item.model;
+        if(mvpLocation_>=0)glUniformMatrix4fv(mvpLocation_,1,GL_FALSE,mvp.data.data());
+        if(modelLocation_>=0)glUniformMatrix4fv(modelLocation_,1,GL_FALSE,item.model.data.data());
+        if(colorLocation_>=0)glUniform3f(colorLocation_,item.color.x,item.color.y,item.color.z);
+        if(roughnessLocation_>=0)glUniform1f(roughnessLocation_,item.roughness);
+        if(metallicLocation_>=0)glUniform1f(metallicLocation_,item.metallic);
+        unsigned int tid=item.albedoTexture?UploadTexture(*item.albedoTexture):0;
+        if(hasTextureLocation_>=0)glUniform1i(hasTextureLocation_,tid?1:0);
+        if(textureLocation_>=0)glUniform1i(textureLocation_,0);
+        glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tid);
+        if(item.mesh&&item.mesh->IsValid()){auto* gpu=UploadMesh(*item.mesh);if(gpu){glBindVertexArray(gpu->vao);glDrawElements(GL_TRIANGLES,gpu->indexCount,GL_UNSIGNED_INT,nullptr);glBindVertexArray(vao_);}}
+        else glDrawElements(GL_TRIANGLES,36,GL_UNSIGNED_SHORT,nullptr);
     }
-    glBindVertexArray(0);
-    glUseProgram(0);
+    const GLenum error=glGetError();if(error!=GL_NO_ERROR){char msg[128]{};std::snprintf(msg,sizeof(msg),"ECS scene draw OpenGL error: 0x%04X",static_cast<unsigned int>(error));Log::Write(LogLevel::Error,msg);}
+    glBindVertexArray(0);glUseProgram(0);
 }
 
 void AndroidEglRenderer::EndFrame() {
