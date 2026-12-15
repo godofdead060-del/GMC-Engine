@@ -17,6 +17,7 @@
 #include "gmc/scene/SceneSerializer.hpp"
 #include "gmc/scene/ProjectSerializer.hpp"
 #include "gmc/scene/ProjectManager.hpp"
+#include "gmc/scene/PrefabSerializer.hpp"
 #include "gmc/core/EventBus.hpp"
 #include "gmc/core/Profiler.hpp"
 #include "gmc/animation/AnimationSystem.hpp"
@@ -92,6 +93,15 @@ int main(){
     std::filesystem::remove(projectPath);
     const auto managedRoot=std::filesystem::temp_directory_path()/"gmc_managed_project_test";
     std::filesystem::remove_all(managedRoot);
+    const auto prefabPath=(std::filesystem::temp_directory_path()/"gmc_test_prefab.gmcprefab").string();
+    assert(gmc::scene::PrefabSerializer::Save(world,entity,prefabPath));
+    gmc::ecs::Entity prefabInstance{};
+    assert(gmc::scene::PrefabSerializer::Instantiate(world,prefabPath,prefabInstance));
+    assert(world.Entities().Valid(prefabInstance));
+    assert(world.Entities().Get<gmc::scene::Name>(prefabInstance)->value=="Player");
+    const auto* prefabMesh=world.Entities().Get<gmc::scene::MeshRendererComponent>(prefabInstance);
+    assert(prefabMesh&&prefabMesh->assetPath=="Assets/meshes/player.obj");
+    std::filesystem::remove(prefabPath);
     gmc::scene::ProjectManager::OpenProject managedProject;
     assert(gmc::scene::ProjectManager::Create(managedRoot,"Sample Project",managedProject));
     assert(std::filesystem::is_directory(gmc::scene::ProjectManager::Assets(managedProject)));
