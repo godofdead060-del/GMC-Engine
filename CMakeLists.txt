@@ -13,7 +13,7 @@ target_include_directories(gmc_core PUBLIC Engine/Core/include)
 target_compile_features(gmc_core PUBLIC cxx_std_23)
 
 add_library(gmc_graphics Engine/Graphics/src/Renderer.cpp)
-target_include_directories(gmc_graphics PUBLIC Engine/Graphics/include)
+target_include_directories(gmc_graphics PUBLIC Engine/Graphics/include Engine/Math/include)
 target_link_libraries(gmc_graphics PUBLIC gmc_core)
 
 add_library(gmc_math INTERFACE)
