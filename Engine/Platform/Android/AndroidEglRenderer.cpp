@@ -51,10 +51,10 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "precision mediump float;\n"
         "in vec3 vNormal;\n"
         "uniform vec3 uLightDirection;\n"
+        "uniform vec3 uBaseColor;\n"
         "out vec4 outColor;\n"
         "void main(){ vec3 n=normalize(vNormal); float diffuse=max(dot(n,normalize(-uLightDirection)),0.0); "
-        "vec3 base=vec3(0.12,0.55,0.92); vec3 lit=base*(0.22+0.78*diffuse); "
-        "outColor=vec4(lit,1.0); }\n";
+        "vec3 lit=uBaseColor*(0.22+0.78*diffuse); outColor=vec4(lit,1.0); }\n";
 
     const GLuint vs = CompileShader(GL_VERTEX_SHADER, vertexShader);
     const GLuint fs = CompileShader(GL_FRAGMENT_SHADER, fragmentShader);
@@ -90,20 +90,15 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     mvpLocation_ = glGetUniformLocation(program_, "uMvp");
     modelLocation_ = glGetUniformLocation(program_, "uModel");
     lightLocation_ = glGetUniformLocation(program_, "uLightDirection");
+    colorLocation_ = glGetUniformLocation(program_, "uBaseColor");
 
-    // 24 vertices (position + normal), with separate vertices for each face.
+    // Initial backend uses a unit cube mesh; scene entities supply their own transforms and colors.
     static constexpr float vertices[] = {
-        // Front (+Z)
         -1,-1, 1, 0,0,1,   1,-1, 1, 0,0,1,   1, 1, 1, 0,0,1,  -1, 1, 1, 0,0,1,
-        // Back (-Z)
          1,-1,-1, 0,0,-1, -1,-1,-1, 0,0,-1, -1, 1,-1, 0,0,-1,  1, 1,-1, 0,0,-1,
-        // Right (+X)
          1,-1, 1, 1,0,0,   1,-1,-1, 1,0,0,   1, 1,-1, 1,0,0,   1, 1, 1, 1,0,0,
-        // Left (-X)
         -1,-1,-1,-1,0,0,  -1,-1, 1,-1,0,0,  -1, 1, 1,-1,0,0,  -1, 1,-1,-1,0,0,
-        // Top (+Y)
         -1, 1, 1, 0,1,0,   1, 1, 1, 0,1,0,   1, 1,-1, 0,1,0,  -1, 1,-1, 0,1,0,
-        // Bottom (-Y)
         -1,-1,-1,0,-1,0,   1,-1,-1,0,-1,0,  1,-1, 1,0,-1,0,  -1,-1, 1,0,-1,0
     };
     static constexpr unsigned short indices[] = {
@@ -141,7 +136,7 @@ void AndroidEglRenderer::DestroyScenePipeline() noexcept {
     if (vao_) glDeleteVertexArrays(1, &vao_);
     if (program_) glDeleteProgram(program_);
     ebo_ = vbo_ = vao_ = program_ = 0;
-    mvpLocation_ = modelLocation_ = lightLocation_ = -1;
+    mvpLocation_ = modelLocation_ = lightLocation_ = colorLocation_ = -1;
 }
 
 bool AndroidEglRenderer::Initialize(void* nativeWindow) {
@@ -152,53 +147,26 @@ bool AndroidEglRenderer::Initialize(void* nativeWindow) {
     }
 
     display_ = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-    if (display_ == EGL_NO_DISPLAY) {
-        LogEglError("eglGetDisplay");
-        Shutdown();
-        return false;
-    }
-    if (!eglInitialize(display_, nullptr, nullptr)) {
-        LogEglError("eglInitialize");
-        Shutdown();
-        return false;
-    }
+    if (display_ == EGL_NO_DISPLAY) { LogEglError("eglGetDisplay"); Shutdown(); return false; }
+    if (!eglInitialize(display_, nullptr, nullptr)) { LogEglError("eglInitialize"); Shutdown(); return false; }
 
     const EGLint configAttributes[] = {
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR,
-        EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8,
-        EGL_ALPHA_SIZE, 8, EGL_DEPTH_SIZE, 24, EGL_NONE
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+        EGL_DEPTH_SIZE, 24, EGL_NONE
     };
     EGLConfig config{};
     EGLint configCount = 0;
-    if (!eglChooseConfig(display_, configAttributes, &config, 1, &configCount) ||
-        configCount == 0) {
-        LogEglError("eglChooseConfig");
-        Shutdown();
-        return false;
+    if (!eglChooseConfig(display_, configAttributes, &config, 1, &configCount) || configCount == 0) {
+        LogEglError("eglChooseConfig"); Shutdown(); return false;
     }
 
-    const EGLint contextAttributes[] = {
-        EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE
-    };
+    const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
     context_ = eglCreateContext(display_, config, EGL_NO_CONTEXT, contextAttributes);
-    if (context_ == EGL_NO_CONTEXT) {
-        LogEglError("eglCreateContext");
-        Shutdown();
-        return false;
-    }
-
+    if (context_ == EGL_NO_CONTEXT) { LogEglError("eglCreateContext"); Shutdown(); return false; }
     surface_ = eglCreateWindowSurface(display_, config, window, nullptr);
-    if (surface_ == EGL_NO_SURFACE) {
-        LogEglError("eglCreateWindowSurface");
-        Shutdown();
-        return false;
-    }
-    if (!eglMakeCurrent(display_, surface_, surface_, context_)) {
-        LogEglError("eglMakeCurrent");
-        Shutdown();
-        return false;
-    }
+    if (surface_ == EGL_NO_SURFACE) { LogEglError("eglCreateWindowSurface"); Shutdown(); return false; }
+    if (!eglMakeCurrent(display_, surface_, surface_, context_)) { LogEglError("eglMakeCurrent"); Shutdown(); return false; }
 
     width_ = ANativeWindow_getWidth(window);
     height_ = ANativeWindow_getHeight(window);
@@ -212,42 +180,42 @@ bool AndroidEglRenderer::Initialize(void* nativeWindow) {
 
     const GLubyte* version = glGetString(GL_VERSION);
     if (version) Log::Write(LogLevel::Info, reinterpret_cast<const char*>(version));
-
-    if (!CreateScenePipeline()) {
-        Log::Write(LogLevel::Error, "3D cube renderer pipeline creation failed.");
-        Shutdown();
-        return false;
-    }
-    Log::Write(LogLevel::Info, "GMC 3D cube renderer initialized.");
+    if (!CreateScenePipeline()) { Log::Write(LogLevel::Error, "3D renderer pipeline creation failed."); Shutdown(); return false; }
+    Log::Write(LogLevel::Info, "GMC ECS scene renderer initialized.");
     return true;
 }
 
 void AndroidEglRenderer::BeginFrame(const graphics::ClearColor& color) {
+    submitted_.clear();
     glClearColor(color.r, color.g, color.b, color.a);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
-void AndroidEglRenderer::DrawScene() {
-    if (!program_ || !vao_) return;
+void AndroidEglRenderer::Submit(const graphics::RenderItem& item) {
+    submitted_.push_back(item);
+}
 
+void AndroidEglRenderer::DrawScene() {
+    if (!program_ || !vao_ || submitted_.empty()) return;
     using namespace gmc::math;
-    const float angle = static_cast<float>(frame_++) * 0.012f;
-    const Mat4 model = Mat4::rotation(Quaternion::axisAngle({0.35f, 1.0f, 0.15f}, angle));
     const Mat4 view = Mat4::lookAt({3.2f, 2.4f, 4.2f}, {0,0,0}, {0,1,0});
     const Mat4 projection = Mat4::perspective(radians(55.0f),
         static_cast<float>(width_) / static_cast<float>(height_), 0.1f, 100.0f);
-    const Mat4 mvp = projection * view * model;
 
     glUseProgram(program_);
-    if (mvpLocation_ >= 0) glUniformMatrix4fv(mvpLocation_, 1, GL_FALSE, mvp.data.data());
-    if (modelLocation_ >= 0) glUniformMatrix4fv(modelLocation_, 1, GL_FALSE, model.data.data());
     if (lightLocation_ >= 0) glUniform3f(lightLocation_, -0.5f, -1.0f, -0.4f);
     glBindVertexArray(vao_);
-    glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, nullptr);
+    for (const auto& item : submitted_) {
+        const Mat4 mvp = projection * view * item.model;
+        if (mvpLocation_ >= 0) glUniformMatrix4fv(mvpLocation_, 1, GL_FALSE, mvp.data.data());
+        if (modelLocation_ >= 0) glUniformMatrix4fv(modelLocation_, 1, GL_FALSE, item.model.data.data());
+        if (colorLocation_ >= 0) glUniform3f(colorLocation_, item.color.x, item.color.y, item.color.z);
+        glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, nullptr);
+    }
     const GLenum error = glGetError();
     if (error != GL_NO_ERROR) {
         char message[128]{};
-        std::snprintf(message, sizeof(message), "3D scene draw OpenGL error: 0x%04X",
+        std::snprintf(message, sizeof(message), "ECS scene draw OpenGL error: 0x%04X",
                       static_cast<unsigned int>(error));
         Log::Write(LogLevel::Error, message);
     }
@@ -257,29 +225,22 @@ void AndroidEglRenderer::DrawScene() {
 
 void AndroidEglRenderer::EndFrame() {
     DrawScene();
-    if (display_ != EGL_NO_DISPLAY && surface_ != EGL_NO_SURFACE &&
-        !eglSwapBuffers(display_, surface_)) {
+    if (display_ != EGL_NO_DISPLAY && surface_ != EGL_NO_SURFACE && !eglSwapBuffers(display_, surface_))
         LogEglError("eglSwapBuffers");
-    }
 }
 
 void AndroidEglRenderer::Shutdown() noexcept {
-    if (display_ != EGL_NO_DISPLAY && context_ != EGL_NO_CONTEXT &&
-        eglGetCurrentContext() == context_) {
+    if (display_ != EGL_NO_DISPLAY && context_ != EGL_NO_CONTEXT && eglGetCurrentContext() == context_)
         DestroyScenePipeline();
-    }
-    if (display_ != EGL_NO_DISPLAY) {
-        eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-    }
-    if (display_ != EGL_NO_DISPLAY && surface_ != EGL_NO_SURFACE)
-        eglDestroySurface(display_, surface_);
-    if (display_ != EGL_NO_DISPLAY && context_ != EGL_NO_CONTEXT)
-        eglDestroyContext(display_, context_);
+    if (display_ != EGL_NO_DISPLAY) eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    if (display_ != EGL_NO_DISPLAY && surface_ != EGL_NO_SURFACE) eglDestroySurface(display_, surface_);
+    if (display_ != EGL_NO_DISPLAY && context_ != EGL_NO_CONTEXT) eglDestroyContext(display_, context_);
     if (display_ != EGL_NO_DISPLAY) eglTerminate(display_);
     display_ = EGL_NO_DISPLAY;
     surface_ = EGL_NO_SURFACE;
     context_ = EGL_NO_CONTEXT;
     program_ = vao_ = vbo_ = ebo_ = 0;
-    mvpLocation_ = modelLocation_ = lightLocation_ = -1;
+    mvpLocation_ = modelLocation_ = lightLocation_ = colorLocation_ = -1;
+    submitted_.clear();
 }
 }
