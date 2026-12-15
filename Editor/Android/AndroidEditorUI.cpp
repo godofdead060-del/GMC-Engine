@@ -37,6 +37,61 @@ void SetEditorStyle() {
     c[ImGuiCol_HeaderHovered] = ImVec4(0.17f,0.37f,0.57f,1.0f);
     c[ImGuiCol_CheckMark] = ImVec4(0.30f,0.68f,1.0f,1.0f);
 }
+bool IsSelected(const EditorState& state, ecs::Entity entity) {
+    return std::find(state.selection.begin(), state.selection.end(), entity) != state.selection.end();
+}
+void SelectEntity(EditorState& state, ecs::Entity entity) {
+    if (!state.multiSelect) state.selection.clear();
+    if (state.multiSelect && IsSelected(state, entity)) {
+        std::erase(state.selection, entity);
+        if (state.selected == entity) state.selected = state.selection.empty() ? ecs::Entity{} : state.selection.back();
+        return;
+    }
+    state.selection.push_back(entity);
+    state.selected = entity;
+}
+TransformHistoryEntry CaptureTransforms(::gmc::scene::World& world, const EditorState& state) {
+    TransformHistoryEntry entry;
+    auto add = [&](ecs::Entity e) {
+        if (auto* t = world.Entities().Get<scene::TransformComponent>(e))
+            entry.values.emplace_back(e, t->value);
+    };
+    if (!state.selection.empty()) for (auto e : state.selection) add(e);
+    else if (world.Entities().Valid(state.selected)) add(state.selected);
+    return entry;
+}
+void RestoreTransforms(::gmc::scene::World& world, const TransformHistoryEntry& entry) {
+    for (const auto& [entity, transform] : entry.values)
+        if (auto* t = world.Entities().Get<scene::TransformComponent>(entity)) t->value = transform;
+}
+void RecordTransformChange(::gmc::scene::World& world, EditorState& state) {
+    auto entry = CaptureTransforms(world, state);
+    if (!entry.values.empty()) {
+        state.undoStack.push_back(std::move(entry));
+        if (state.undoStack.size() > 100) state.undoStack.erase(state.undoStack.begin());
+        state.redoStack.clear();
+    }
+}
+void DrawHistoryControls(::gmc::scene::World& world, EditorState& state) {
+    const float half = (ImGui::GetContentRegionAvail().x - 10.0f) * 0.5f;
+    ImGui::BeginDisabled(state.playing || state.undoStack.empty());
+    if (ImGui::Button("UNDO", {half, 52})) {
+        state.redoStack.push_back(CaptureTransforms(world, state));
+        RestoreTransforms(world, state.undoStack.back());
+        state.undoStack.pop_back();
+        state.status = "Transform undone";
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(state.playing || state.redoStack.empty());
+    if (ImGui::Button("REDO", {half, 52})) {
+        state.undoStack.push_back(CaptureTransforms(world, state));
+        RestoreTransforms(world, state.redoStack.back());
+        state.redoStack.pop_back();
+        state.status = "Transform redone";
+    }
+    ImGui::EndDisabled();
+}
 void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath) {
     const float width=ImGui::GetIO().DisplaySize.x;
     ImGui::SetNextWindowPos({0,0},ImGuiCond_Always);
@@ -99,7 +154,7 @@ void DrawHierarchy(::gmc::scene::World& world,EditorState& state,float h){
         if(filter[0]&&n->value.find(filter)==std::string::npos)continue;
         ++visibleCount;
         char label[160]{};std::snprintf(label,sizeof(label),"%s [%u]",n->value.c_str(),e.index);
-        if(ImGui::Selectable(label,state.selected==e,0,{0,34}))state.selected=e;
+        if(ImGui::Selectable(label,IsSelected(state,e)||state.selected==e,0,{0,34}))SelectEntity(state,e);
     }
     if(visibleCount==0)ImGui::TextDisabled(filter[0]?"No matching objects":"No objects in scene");
     ImGui::End();
@@ -217,11 +272,13 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::Separator();
         if(state.mobilePanel==0){
             ImGui::TextDisabled("SCENE OBJECTS");
+            ImGui::Checkbox("Multi-select", &state.multiSelect);
+            ImGui::SameLine();ImGui::TextDisabled("%zu selected",state.selection.size());
             ImGui::BeginChild("MobileHierarchyList",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
             for(const auto e:world.Entities().Entities()){
                 const auto* n=world.Entities().Get<scene::Name>(e);if(!n)continue;
                 char label[160]{};std::snprintf(label,sizeof(label),"%s  [%u]",n->value.c_str(),e.index);
-                if(ImGui::Selectable(label,state.selected==e,0,ImVec2(0,54)))state.selected=e;
+                if(ImGui::Selectable(label,IsSelected(state,e)||state.selected==e,0,ImVec2(0,54)))SelectEntity(state,e);
             }
             ImGui::EndChild();
         }else if(state.mobilePanel==1){
@@ -231,6 +288,8 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 auto* tr=world.Entities().Get<scene::TransformComponent>(state.selected);
                 auto* mesh=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
                 ImGui::BeginChild("MobileInspector",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
+                ImGui::TextDisabled("%zu OBJECT(S) SELECTED",std::max<std::size_t>(1,state.selection.size()));
+                DrawHistoryControls(world,state);
                 ImGui::BeginDisabled(state.playing);
                 if(name){char b[128]{};std::snprintf(b,sizeof(b),"%s",name->value.c_str());if(ImGui::InputText("Name",b,sizeof(b)))name->value=b;}
                 if(tr){
@@ -262,17 +321,25 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                     ImGui::SliderFloat("Step",&mobileTransformStep,0.01f,5.0f,"%.2f");
                     const float halfWidth=(ImGui::GetContentRegionAvail().x-12.0f)/2.0f;
                     auto applyAxis=[&](int axis,float direction){
+                        RecordTransformChange(world,state);
                         const float amount=mobileTransformStep*direction;
-                        if(mobileTransformMode==0){
-                            if(axis==0)tr->value.position.x+=amount;
-                            else if(axis==1)tr->value.position.y+=amount;
-                            else tr->value.position.z+=amount;
-                        }else if(mobileTransformMode==1){
-                            const math::Vec3 axisVector=axis==0?math::Vec3{1,0,0}:axis==1?math::Vec3{0,1,0}:math::Vec3{0,0,1};
-                            tr->value.rotation=(math::Quaternion::axisAngle(axisVector,math::radians(amount))*tr->value.rotation).normalized();
-                        }else{
-                            float* value=axis==0?&tr->value.scale.x:axis==1?&tr->value.scale.y:&tr->value.scale.z;
-                            *value=std::clamp(*value+amount,0.01f,100.0f);
+                        std::vector<ecs::Entity> targets=state.selection;
+                        if(targets.empty())targets.push_back(state.selected);
+                        for(const auto target:targets){
+                            auto* targetTransform=world.Entities().Get<scene::TransformComponent>(target);
+                            if(!targetTransform)continue;
+                            auto& value=targetTransform->value;
+                            if(mobileTransformMode==0){
+                                if(axis==0)value.position.x+=amount;
+                                else if(axis==1)value.position.y+=amount;
+                                else value.position.z+=amount;
+                            }else if(mobileTransformMode==1){
+                                const math::Vec3 axisVector=axis==0?math::Vec3{1,0,0}:axis==1?math::Vec3{0,1,0}:math::Vec3{0,0,1};
+                                value.rotation=(math::Quaternion::axisAngle(axisVector,math::radians(amount))*value.rotation).normalized();
+                            }else{
+                                float* component=axis==0?&value.scale.x:axis==1?&value.scale.y:&value.scale.z;
+                                *component=std::clamp(*component+amount,0.01f,100.0f);
+                            }
                         }
                     };
                     const char* axisNames[]={"X","Y","Z"};
