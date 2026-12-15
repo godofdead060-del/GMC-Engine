@@ -340,8 +340,8 @@ int main() {
                     continue;
                 }
                 const auto entity = world.CreateEntity(assetPath.filename().string());
-                auto* renderer = world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
-                renderer->assetPath = storedPath.generic_string();
+                auto& renderer = world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
+                renderer.assetPath = storedPath.generic_string();
                 importedModels.emplace(entity.index, model);
                 (void)assets.Register(storedPath.generic_string(), "model");
                 selected = entity;
