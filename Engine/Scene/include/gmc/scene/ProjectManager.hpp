@@ -30,7 +30,7 @@ public:
         std::filesystem::create_directories(scenePath.parent_path(),ec);if(ec)return false;
         World world(name);
         if(!SceneSerializer::Save(world,scenePath.string()))return false;
-        ProjectData data{name,scenePath.string()};
+        ProjectData data{name,(std::filesystem::path("Scenes")/"Main.gmcscene").generic_string()};
         if(!ProjectSerializer::Save(data,projectFile.string()))return false;
         output={std::move(data),root,projectFile,scenePath};
         return true;
