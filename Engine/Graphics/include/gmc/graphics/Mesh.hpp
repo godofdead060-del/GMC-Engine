@@ -39,6 +39,35 @@ public:
         MeshData m;m.vertices={{{-x,0,-z},{0,1,0},{0,0}},{{x,0,-z},{0,1,0},{1,0}},{{x,0,z},{0,1,0},{1,1}},{{-x,0,z},{0,1,0},{0,1}}};
         m.indices={0,2,1,0,3,2};return m;
     }
+    static MeshData Terrain(float width=20.0f,float depth=20.0f,std::uint32_t segmentsX=64,std::uint32_t segmentsZ=64,float amplitude=1.5f,float frequency=0.22f){
+        if(!(width>0&&depth>0)||segmentsX<2||segmentsZ<2||segmentsX>256||segmentsZ>256||amplitude<0||frequency<=0)
+            throw std::invalid_argument("Invalid terrain dimensions or resolution");
+        MeshData m;
+        m.vertices.reserve(static_cast<std::size_t>(segmentsX+1)*(segmentsZ+1));
+        m.indices.reserve(static_cast<std::size_t>(segmentsX)*segmentsZ*6);
+        auto heightAt=[&](float x,float z){
+            return amplitude*(0.48f*std::sin(x*frequency)*std::cos(z*frequency*0.83f)
+                +0.22f*std::sin((x+z)*frequency*1.9f)
+                +0.12f*std::cos((x-z)*frequency*3.1f));
+        };
+        for(std::uint32_t z=0;z<=segmentsZ;++z){
+            const float v=static_cast<float>(z)/segmentsZ;
+            for(std::uint32_t x=0;x<=segmentsX;++x){
+                const float u=static_cast<float>(x)/segmentsX;
+                const float px=(u-0.5f)*width,pz=(v-0.5f)*depth;
+                const float h=heightAt(px,pz);
+                const float hx=heightAt(px+0.05f,pz)-heightAt(px-0.05f,pz);
+                const float hz=heightAt(px,pz+0.05f)-heightAt(px,pz-0.05f);
+                const math::Vec3 normal=math::Vec3{-hx,0.1f,-hz}.normalized();
+                m.vertices.push_back({{px,h,pz},normal,{u,v}});
+            }
+        }
+        for(std::uint32_t z=0;z<segmentsZ;++z)for(std::uint32_t x=0;x<segmentsX;++x){
+            const std::uint32_t a=z*(segmentsX+1)+x,b=a+1,c=a+segmentsX+1,d=c+1;
+            m.indices.insert(m.indices.end(),{a,c,b,b,c,d});
+        }
+        return m;
+    }
     static MeshData UvSphere(float radius=0.5f,std::uint32_t segments=24,std::uint32_t rings=16){
         if(!(radius>0)||segments<3||rings<2)throw std::invalid_argument("Invalid sphere dimensions");MeshData m;
         for(std::uint32_t y=0;y<=rings;++y){const float v=float(y)/rings,phi=v*math::pi;
