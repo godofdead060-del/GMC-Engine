@@ -10,6 +10,7 @@
 #include <jni.h>
 #include <cmath>
 #include <algorithm>
+#include <limits>
 #include <mutex>
 #include <fstream>
 #include <imgui.h>
@@ -41,6 +42,8 @@ struct State {
     std::string pendingModelPath;
     std::string pendingTexturePath;
     bool cameraGesture{false};
+    bool cameraGestureMoved{false};
+    float gestureStartX{0},gestureStartY{0};
     float gestureX{0},gestureY{0},pinchDistance{0},pinchCenterX{0},pinchCenterY{0};
     int gesturePointers{0};
 };
@@ -141,6 +144,45 @@ void HandleCommand(android_app* app, int32_t command) {
     }
 }
 
+void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWidth,float displayHeight) {
+    using namespace gmc::math;
+    const float rightPanel=std::clamp(displayWidth*0.25f,250.0f,330.0f);
+    const float vx=245.0f,vy=106.0f;
+    const float vw=displayWidth-vx-rightPanel,vh=displayHeight-58.0f-vy;
+    if(vw<=1.0f||vh<=1.0f)return;
+    const float cp=std::cos(state.editor.orbitPitch);
+    const Vec3 offset{std::sin(state.editor.orbitYaw)*cp*state.editor.orbitDistance,
+                      std::sin(state.editor.orbitPitch)*state.editor.orbitDistance,
+                      std::cos(state.editor.orbitYaw)*cp*state.editor.orbitDistance};
+    const Vec3 eye=state.editor.cameraTarget+offset;
+    const Vec3 forward=(state.editor.cameraTarget-eye).normalized();
+    const Vec3 right=Vec3::cross(forward,{0,1,0}).normalized();
+    const Vec3 up=Vec3::cross(right,forward).normalized();
+    const float tanHalf=std::tan(radians(55.0f)*0.5f);
+    const float aspect=vw/vh;
+    float bestDepth=std::numeric_limits<float>::max();
+    ecs::Entity best{};
+    for(const auto entity:state.world.Entities().Entities()){
+        const auto* mesh=state.world.Entities().Get<scene::MeshRendererComponent>(entity);
+        if(!mesh||!mesh->visible)continue;
+        const Vec3 center=state.world.WorldMatrix(entity).transformPoint({0,0,0});
+        const Vec3 delta=center-eye;
+        const float depth=Vec3::dot(delta,forward);
+        if(depth<=0.05f)continue;
+        const float ndcX=Vec3::dot(delta,right)/(depth*tanHalf*aspect);
+        const float ndcY=Vec3::dot(delta,up)/(depth*tanHalf);
+        const float sx=vx+(ndcX+1.0f)*0.5f*vw;
+        const float sy=vy+(1.0f-ndcY)*0.5f*vh;
+        const auto* transform=state.world.Entities().Get<scene::TransformComponent>(entity);
+        const float scale=transform?std::max({std::abs(transform->value.scale.x),std::abs(transform->value.scale.y),std::abs(transform->value.scale.z)}):1.0f;
+        const float radius=std::max(26.0f,(scale*0.85f/(depth*tanHalf))*0.5f*vh+14.0f);
+        const float dx=touchX-sx,dy=touchY-sy;
+        if(dx*dx+dy*dy<=radius*radius&&depth<bestDepth){bestDepth=depth;best=entity;}
+    }
+    if(state.world.Entities().Valid(best)){state.editor.selected=best;state.editor.status="Selected object in viewport";}
+    else {state.editor.selected={};state.editor.status="No object at that position";}
+}
+
 int32_t HandleInput(android_app* app, AInputEvent* event) {
     auto* state = static_cast<State*>(app->userData);
     if (!state || !state->uiReady) return 0;
@@ -153,6 +195,7 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
             const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
             const float rightPanel=std::clamp(width*0.25f,250.0f,330.0f);
             state->cameraGesture=(x>245.0f&&x<width-rightPanel&&y>106.0f&&y<height-106.0f);
+            state->cameraGestureMoved=false;state->gestureStartX=x;state->gestureStartY=y;
             state->gestureX=x;state->gestureY=y;state->gesturePointers=1;state->pinchDistance=0;
         }else if(action==AMOTION_EVENT_ACTION_POINTER_DOWN||action==AMOTION_EVENT_ACTION_MOVE){
             if(state->cameraGesture&&count>=2){
@@ -170,6 +213,8 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                 state->pinchDistance=distance;state->pinchCenterX=cx;state->pinchCenterY=cy;state->gesturePointers=2;
             }else if(state->cameraGesture&&count==1&&action==AMOTION_EVENT_ACTION_MOVE&&state->gesturePointers==1){
                 const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
+                const float totalX=x-state->gestureStartX,totalY=y-state->gestureStartY;
+                if(totalX*totalX+totalY*totalY>144.0f)state->cameraGestureMoved=true;
                 state->editor.orbitYaw-=(x-state->gestureX)*0.008f;
                 state->editor.orbitPitch=gmc::math::clamp(state->editor.orbitPitch+(y-state->gestureY)*0.008f,-1.35f,1.35f);
                 state->gestureX=x;state->gestureY=y;
@@ -180,7 +225,10 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
             if(count>1){state->gestureX=AMotionEvent_getX(event,remaining);state->gestureY=AMotionEvent_getY(event,remaining);}
             state->gesturePointers=1;state->pinchDistance=0;
         }else if(action==AMOTION_EVENT_ACTION_UP||action==AMOTION_EVENT_ACTION_CANCEL){
-            state->cameraGesture=false;state->gesturePointers=0;state->pinchDistance=0;
+            if(action==AMOTION_EVENT_ACTION_UP&&state->cameraGesture&&!state->cameraGestureMoved&&state->gesturePointers==1){
+                SelectEntityAtScreen(*state,AMotionEvent_getX(event,0),AMotionEvent_getY(event,0),width,height);
+            }
+            state->cameraGesture=false;state->cameraGestureMoved=false;state->gesturePointers=0;state->pinchDistance=0;
         }
     }
     return ImGui_ImplAndroid_HandleInputEvent(event) ? 1 : 0;
