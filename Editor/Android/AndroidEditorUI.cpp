@@ -249,6 +249,41 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                         const auto z=math::Quaternion::axisAngle({0,0,1},math::radians(e[2]));
                         tr->value.rotation=(z*y*x).normalized();
                     }
+                    static int mobileTransformMode=0;
+                    static float mobileTransformStep=0.25f;
+                    ImGui::Separator();
+                    ImGui::Text("TRANSFORM TOOLS");
+                    if(ImGui::Button("MOVE",{ImGui::GetContentRegionAvail().x/3.0f-6.0f,52}))mobileTransformMode=0;
+                    ImGui::SameLine();
+                    if(ImGui::Button("ROTATE",{ImGui::GetContentRegionAvail().x/2.0f-4.0f,52}))mobileTransformMode=1;
+                    ImGui::SameLine();
+                    if(ImGui::Button("SCALE",{ImGui::GetContentRegionAvail().x,52}))mobileTransformMode=2;
+                    ImGui::SetNextItemWidth(-1);
+                    ImGui::SliderFloat("Step",&mobileTransformStep,0.01f,5.0f,"%.2f");
+                    const float halfWidth=(ImGui::GetContentRegionAvail().x-12.0f)/2.0f;
+                    auto applyAxis=[&](int axis,float direction){
+                        const float amount=mobileTransformStep*direction;
+                        if(mobileTransformMode==0){
+                            if(axis==0)tr->value.position.x+=amount;
+                            else if(axis==1)tr->value.position.y+=amount;
+                            else tr->value.position.z+=amount;
+                        }else if(mobileTransformMode==1){
+                            const math::Vec3 axisVector=axis==0?math::Vec3{1,0,0}:axis==1?math::Vec3{0,1,0}:math::Vec3{0,0,1};
+                            tr->value.rotation=(math::Quaternion::axisAngle(axisVector,math::radians(amount))*tr->value.rotation).normalized();
+                        }else{
+                            float* value=axis==0?&tr->value.scale.x:axis==1?&tr->value.scale.y:&tr->value.scale.z;
+                            *value=std::clamp(*value+amount,0.01f,100.0f);
+                        }
+                    };
+                    const char* axisNames[]={"X","Y","Z"};
+                    for(int axis=0;axis<3;++axis){
+                        ImGui::Text("%s axis",axisNames[axis]);
+                        const std::string minus=std::string(axisNames[axis])+" -##nudge"+std::to_string(axis);
+                        const std::string plus=std::string(axisNames[axis])+" +##nudge"+std::to_string(axis);
+                        if(ImGui::Button(minus.c_str(),{halfWidth,52}))applyAxis(axis,-1.0f);
+                        ImGui::SameLine();
+                        if(ImGui::Button(plus.c_str(),{halfWidth,52}))applyAxis(axis,1.0f);
+                    }
                 }
                 if(mesh){ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);}
                 ImGui::EndDisabled();
