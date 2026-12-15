@@ -37,6 +37,10 @@ private:
     int metallicLocation_{-1};
     int textureLocation_{-1};
     int hasTextureLocation_{-1};
+    int lightSpaceLocation_{-1},shadowMapLocation_{-1},shadowsEnabledLocation_{-1};
+    unsigned int shadowProgram_{0},shadowFramebuffer_{0},shadowTexture_{0};
+    int shadowLightMvpLocation_{-1};
+    int shadowMapSize_{1024};
     int width_{1};
     int height_{1};
     math::Vec3 cameraPosition_{3.2f, 2.4f, 4.2f};
@@ -52,6 +56,7 @@ private:
     unsigned int UploadTexture(const graphics::TextureData& texture);
 
     bool CreateScenePipeline();
+    bool CreateShadowResources();
     void DestroyScenePipeline() noexcept;
     void DrawScene();
 };
