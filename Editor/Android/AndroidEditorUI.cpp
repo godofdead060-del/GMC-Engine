@@ -101,11 +101,13 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::SameLine();
     const float actionsWidth=std::max(120.0f,width-ImGui::GetCursorPosX()-12.0f);
     ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,58.0f),false,ImGuiWindowFlags_HorizontalScrollbar);
-    if(ImGui::Button("+ Cube")&&!state.playing){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.status="Cube created";}
+    if(ImGui::Button("+ Cube")&&!state.playing){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.selection={e};state.status="Cube created";}
     ImGui::SameLine();
-    if(ImGui::Button("+ Sphere")&&!state.playing){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.status="Sphere created";}
+    if(ImGui::Button("+ Sphere")&&!state.playing){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.selection={e};state.status="Sphere created";}
     ImGui::SameLine();
-    if(ImGui::Button("+ Plane")&&!state.playing){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.status="Plane created";}
+    if(ImGui::Button("+ Plane")&&!state.playing){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.selection={e};state.status="Plane created";}
+    ImGui::SameLine();
+    if(ImGui::Button("+ Terrain")&&!state.playing){auto e=world.CreateEntity("Terrain");scene::MeshRendererComponent m;m.color={0.24f,0.42f,0.20f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Terrain());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.selection={e};state.status="Procedural terrain created";}
     ImGui::SameLine();
     if(ImGui::Button("+ Empty")&&!state.playing){state.selected=world.CreateEntity("Empty Object");state.status="Empty object created";}
     ImGui::SameLine();
