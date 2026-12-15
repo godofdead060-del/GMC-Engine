@@ -6,6 +6,8 @@
 #include <GLES3/gl3.h>
 #include <android/native_window.h>
 #include <cstdio>
+#include <cstddef>
+#include <limits>
 
 namespace gmc::platform::android {
 namespace {
@@ -54,6 +56,8 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "uniform vec3 uBaseColor;\n"
         "uniform float uAmbient;\n"
         "uniform float uLightIntensity;\n"
+        "uniform float uRoughness;\n"
+        "uniform float uMetallic;\n"
         "out vec4 outColor;\n"
         "void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(-uLightDirection); "
         "float diffuse=max(dot(n,l),0.0); vec3 v=normalize(vec3(0.0,0.0,1.0)); "
@@ -98,6 +102,8 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     colorLocation_ = glGetUniformLocation(program_, "uBaseColor");
     ambientLocation_ = glGetUniformLocation(program_, "uAmbient");
     intensityLocation_ = glGetUniformLocation(program_, "uLightIntensity");
+    roughnessLocation_ = glGetUniformLocation(program_, "uRoughness");
+    metallicLocation_ = glGetUniformLocation(program_, "uMetallic");
 
     // Initial backend uses a unit cube mesh; scene entities supply their own transforms and colors.
     static constexpr float vertices[] = {
@@ -144,7 +150,7 @@ void AndroidEglRenderer::DestroyScenePipeline() noexcept {
     if (program_) glDeleteProgram(program_);
     ebo_ = vbo_ = vao_ = program_ = 0;
     mvpLocation_ = modelLocation_ = lightLocation_ = colorLocation_ = -1;
-    ambientLocation_ = intensityLocation_ = -1;
+    ambientLocation_ = intensityLocation_ = roughnessLocation_ = metallicLocation_ = -1;
 }
 
 bool AndroidEglRenderer::Initialize(void* nativeWindow) {
@@ -203,6 +209,30 @@ void AndroidEglRenderer::Submit(const graphics::RenderItem& item) {
     submitted_.push_back(item);
 }
 
+AndroidEglRenderer::GpuMesh* AndroidEglRenderer::UploadMesh(const graphics::MeshData& mesh) {
+    const auto found = meshCache_.find(&mesh);
+    if (found != meshCache_.end()) return &found->second;
+    if (!mesh.IsValid() || mesh.indices.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) return nullptr;
+    GpuMesh gpu;
+    glGenVertexArrays(1,&gpu.vao); glGenBuffers(1,&gpu.vbo); glGenBuffers(1,&gpu.ebo);
+    if(!gpu.vao||!gpu.vbo||!gpu.ebo){
+        if(gpu.ebo)glDeleteBuffers(1,&gpu.ebo);if(gpu.vbo)glDeleteBuffers(1,&gpu.vbo);if(gpu.vao)glDeleteVertexArrays(1,&gpu.vao);return nullptr;
+    }
+    glBindVertexArray(gpu.vao);
+    glBindBuffer(GL_ARRAY_BUFFER,gpu.vbo);
+    glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(mesh.vertices.size()*sizeof(graphics::Vertex)),mesh.vertices.data(),GL_STATIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,gpu.ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER,static_cast<GLsizeiptr>(mesh.indices.size()*sizeof(std::uint32_t)),mesh.indices.data(),GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,position)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,normal)));
+    gpu.indexCount=static_cast<int>(mesh.indices.size());
+    glBindVertexArray(0);
+    if(glGetError()!=GL_NO_ERROR){glDeleteBuffers(1,&gpu.ebo);glDeleteBuffers(1,&gpu.vbo);glDeleteVertexArrays(1,&gpu.vao);return nullptr;}
+    return &meshCache_.emplace(&mesh,gpu).first->second;
+}
+
 void AndroidEglRenderer::DrawScene() {
     if (!program_ || !vao_ || submitted_.empty()) return;
     using namespace gmc::math;
@@ -220,7 +250,14 @@ void AndroidEglRenderer::DrawScene() {
         if (mvpLocation_ >= 0) glUniformMatrix4fv(mvpLocation_, 1, GL_FALSE, mvp.data.data());
         if (modelLocation_ >= 0) glUniformMatrix4fv(modelLocation_, 1, GL_FALSE, item.model.data.data());
         if (colorLocation_ >= 0) glUniform3f(colorLocation_, item.color.x, item.color.y, item.color.z);
-        glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, nullptr);
+        if (roughnessLocation_ >= 0) glUniform1f(roughnessLocation_, item.roughness);
+        if (metallicLocation_ >= 0) glUniform1f(metallicLocation_, item.metallic);
+        if (item.mesh && item.mesh->IsValid()) {
+            auto* gpu=UploadMesh(*item.mesh);
+            if(gpu){glBindVertexArray(gpu->vao);glDrawElements(GL_TRIANGLES,gpu->indexCount,GL_UNSIGNED_INT,nullptr);glBindVertexArray(vao_);}
+        } else {
+            glDrawElements(GL_TRIANGLES,36,GL_UNSIGNED_SHORT,nullptr);
+        }
     }
     const GLenum error = glGetError();
     if (error != GL_NO_ERROR) {
@@ -255,8 +292,11 @@ void AndroidEglRenderer::PresentFrame() {
 }
 
 void AndroidEglRenderer::Shutdown() noexcept {
-    if (display_ != EGL_NO_DISPLAY && context_ != EGL_NO_CONTEXT && eglGetCurrentContext() == context_)
+    if (display_ != EGL_NO_DISPLAY && context_ != EGL_NO_CONTEXT && eglGetCurrentContext() == context_) {
+        for(auto& [key,gpu]:meshCache_){(void)key;if(gpu.ebo)glDeleteBuffers(1,&gpu.ebo);if(gpu.vbo)glDeleteBuffers(1,&gpu.vbo);if(gpu.vao)glDeleteVertexArrays(1,&gpu.vao);}
+        meshCache_.clear();
         DestroyScenePipeline();
+    }
     if (display_ != EGL_NO_DISPLAY) eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     if (display_ != EGL_NO_DISPLAY && surface_ != EGL_NO_SURFACE) eglDestroySurface(display_, surface_);
     if (display_ != EGL_NO_DISPLAY && context_ != EGL_NO_CONTEXT) eglDestroyContext(display_, context_);
