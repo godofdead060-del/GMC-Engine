@@ -8,6 +8,7 @@
 #include "gmc/input/Input.hpp"
 #include "gmc/input/InputState.hpp"
 #include "gmc/graphics/Camera.hpp"
+#include "gmc/graphics/Renderer.hpp"
 #include "gmc/graphics/Mesh.hpp"
 #include "gmc/assets/AssetScanner.hpp"
 #include "gmc/physics/PhysicsWorld.hpp"
@@ -33,6 +34,10 @@ int main(){
     assert(registry.Get<Position>(e)->x==3);assert(registry.Destroy(e));assert(!registry.Valid(e));
     auto e2=registry.Create();assert(e2.index==e.index&&e2.generation!=e.generation);
     gmc::scene::World world("Test");auto entity=world.CreateEntity("Player");assert(world.Entities().Has<gmc::scene::Name>(entity));
+    world.Entities().Add<gmc::scene::MeshRendererComponent>(entity, gmc::scene::MeshRendererComponent{{0.2f,0.4f,0.8f},true});
+    assert(world.Entities().Get<gmc::scene::MeshRendererComponent>(entity)->visible);
+    gmc::graphics::RenderItem renderItem;renderItem.model=world.WorldMatrix(entity);renderItem.color={0.2f,0.4f,0.8f};
+    assert(near(renderItem.color.y,0.4f));
     gmc::physics::Aabb a{{0,0,0},{2,2,2}},b{{1,1,1},{3,3,3}},c{{3,3,3},{4,4,4}};
     assert(a.Intersects(b));assert(!a.Intersects(c));
     gmc::assets::AssetCatalog assets;auto id=assets.Register("assets/mesh.obj","mesh");assert(assets.Find(id));assert(assets.Size()==1);
