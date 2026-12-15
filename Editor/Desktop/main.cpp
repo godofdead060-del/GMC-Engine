@@ -242,7 +242,7 @@ int main() {
                     if (Button("Orange", {right.x + 205, 586, 65, 28})) selectedMesh->color = {0.95f,0.42f,0.12f};
                 }
             } else Label("No mesh renderer component", static_cast<int>(right.x + 18), 562, 12, Muted);
-            if (Button("Delete Entity", {right.x + 14, height - 76, rightWidth - 28, 32}) && !playing) {
+            if (Button("Delete Entity", {right.x + 14.0f, static_cast<float>(height - 76), rightWidth - 28.0f, 32.0f}) && !playing) {
                 world.DestroyEntity(selected); selected = {};
                 console.emplace_back("Deleted selected entity.");
             }
