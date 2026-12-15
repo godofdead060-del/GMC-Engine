@@ -11,6 +11,7 @@ namespace gmc::editor::android {
 struct TransformHistoryEntry {
     std::vector<std::pair<ecs::Entity, math::Transform>> values;
 };
+enum class GizmoMode { Move, Rotate, Scale };
 struct EditorState {
     ecs::Entity selected{};
     bool playing{false};
@@ -29,6 +30,7 @@ struct EditorState {
     math::Vec3 lightDirection{-0.5f, -1.0f, -0.4f};
     int mobilePanel{0};
     bool multiSelect{false};
+    GizmoMode gizmoMode{GizmoMode::Move};
     std::vector<ecs::Entity> selection{};
     std::vector<TransformHistoryEntry> undoStack{};
     std::vector<TransformHistoryEntry> redoStack{};
