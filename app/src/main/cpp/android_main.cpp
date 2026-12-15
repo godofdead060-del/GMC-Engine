@@ -128,6 +128,9 @@ void android_main(android_app* app) {
                 gmc::graphics::RenderItem item;
                 item.model = state.world.WorldMatrix(entity);
                 item.color = mesh->color;
+                item.mesh = mesh->meshData.get();
+                item.roughness = mesh->roughness;
+                item.metallic = mesh->metallic;
                 state.renderer.Submit(item);
             }
             state.renderer.EndFrame();
