@@ -450,7 +450,8 @@ void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float
 void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
     static bool styled=false;if(!styled){SetEditorStyle();styled=true;}
     const auto d=ImGui::GetIO().DisplaySize;
-    DrawMainMenu(world,state,scenePath,projectPath);\n    DrawToolbar(world,state,scenePath,projectPath);
+    DrawMainMenu(world,state,scenePath,projectPath);
+    DrawToolbar(world,state,scenePath,projectPath);
 
     // Landscape Android uses an Unreal-style editor arrangement: actor palette
     // and outliner on the left, viewport in the middle, details on the right,
