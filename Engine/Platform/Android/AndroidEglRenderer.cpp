@@ -44,25 +44,32 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "#version 300 es\n"
         "layout(location=0) in vec3 aPosition;\n"
         "layout(location=1) in vec3 aNormal;\n"
+        "layout(location=2) in vec2 aUv;\n"
         "uniform mat4 uMvp;\n"
         "uniform mat4 uModel;\n"
         "out vec3 vNormal;\n"
-        "void main(){ vNormal=mat3(uModel)*aNormal; gl_Position=uMvp*vec4(aPosition,1.0); }\n";
+        "out vec2 vUv;\n"
+        "void main(){ vNormal=mat3(uModel)*aNormal; vUv=aUv; gl_Position=uMvp*vec4(aPosition,1.0); }\n";
     static constexpr char fragmentShader[] =
         "#version 300 es\n"
         "precision mediump float;\n"
         "in vec3 vNormal;\n"
+        "in vec2 vUv;\n"
         "uniform vec3 uLightDirection;\n"
         "uniform vec3 uBaseColor;\n"
         "uniform float uAmbient;\n"
         "uniform float uLightIntensity;\n"
         "uniform float uRoughness;\n"
         "uniform float uMetallic;\n"
+        "uniform sampler2D uAlbedoTexture;\n"
+        "uniform int uHasTexture;\n"
         "out vec4 outColor;\n"
         "void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(-uLightDirection); "
         "float diffuse=max(dot(n,l),0.0); vec3 v=normalize(vec3(0.0,0.0,1.0)); "
-        "float spec=pow(max(dot(reflect(-l,n),v),0.0),24.0)*0.12; "
-        "vec3 lit=uBaseColor*(uAmbient+uLightIntensity*diffuse)+vec3(spec); "
+        "float specPower=mix(96.0,4.0,clamp(uRoughness,0.0,1.0)); "
+        "float spec=pow(max(dot(reflect(-l,n),v),0.0),specPower)*mix(0.04,1.0,uMetallic); "
+        "vec3 base=uBaseColor; if(uHasTexture==1) base*=texture(uAlbedoTexture,vUv).rgb; "
+        "vec3 lit=base*(uAmbient+uLightIntensity*diffuse)*(1.0-uMetallic*0.55)+vec3(spec); "
         "outColor=vec4(clamp(lit,0.0,1.0),1.0); }\n";
 
     const GLuint vs = CompileShader(GL_VERTEX_SHADER, vertexShader);
