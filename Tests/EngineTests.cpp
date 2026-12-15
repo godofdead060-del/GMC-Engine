@@ -14,6 +14,7 @@
 #include "gmc/assets/ObjImporter.hpp"
 #include "gmc/physics/PhysicsWorld.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
+#include "gmc/scene/ProjectSerializer.hpp"
 #include "gmc/core/EventBus.hpp"
 #include <filesystem>
 #include <fstream>
@@ -77,6 +78,11 @@ int main(){
     const auto loadedWorldPos=loaded.WorldMatrix(loadedChild).transformPoint({0,0,0});
     assert(near(loadedWorldPos.x,2)&&near(loadedWorldPos.y,3));
     std::filesystem::remove(scenePath);
+    const std::string projectPath="gmc_test_project.gmcproj";
+    assert(gmc::scene::ProjectSerializer::Save({"Test Project",scenePath},projectPath));
+    gmc::scene::ProjectData loadedProject;assert(gmc::scene::ProjectSerializer::Load(loadedProject,projectPath));
+    assert(loadedProject.name=="Test Project"&&loadedProject.startupScene==scenePath);
+    std::filesystem::remove(projectPath);
     // A malformed scene must not replace the currently loaded world.
     const auto preservedCount=loaded.Entities().Size();
     const std::string badScenePath="gmc_bad_scene.gmcscene";
