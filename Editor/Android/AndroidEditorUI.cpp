@@ -41,6 +41,8 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::SameLine();
     if(ImGui::Button("+ Plane")&&!state.playing){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.status="Plane created";}
     ImGui::SameLine();
+    if(ImGui::Button("+ Empty")&&!state.playing){state.selected=world.CreateEntity("Empty Object");state.status="Empty object created";}
+    ImGui::SameLine();
     if(ImGui::Button("Import OBJ")&&!state.playing){state.requestModelImport=true;}
     ImGui::SameLine();
     if(ImGui::Button("Import Texture")&&!state.playing){state.requestTextureImport=true;}
@@ -74,9 +76,20 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
 void DrawHierarchy(::gmc::scene::World& world,EditorState& state,float h){
     ImGui::SetNextWindowPos({0,58},ImGuiCond_Always);ImGui::SetNextWindowSize({245,h-164},ImGuiCond_Always);
     ImGui::Begin("Hierarchy",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse);
-    ImGui::TextDisabled("SCENE OBJECTS");ImGui::Separator();
-    for(auto e:world.Entities().Entities()){auto* n=world.Entities().Get<scene::Name>(e);if(!n)continue;char label[160]{};std::snprintf(label,sizeof(label),"%s [%u]",n->value.c_str(),e.index);if(ImGui::Selectable(label,state.selected==e,0,{0,34}))state.selected=e;}
-    if(world.Entities().Entities().empty())ImGui::TextDisabled("No objects in scene");
+    ImGui::TextDisabled("SCENE OBJECTS");
+    static char filter[96]{};
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint("##hierarchy_filter","Search objects...",filter,sizeof(filter));
+    ImGui::Separator();
+    std::size_t visibleCount=0;
+    for(auto e:world.Entities().Entities()){
+        auto* n=world.Entities().Get<scene::Name>(e);if(!n)continue;
+        if(filter[0]&&n->value.find(filter)==std::string::npos)continue;
+        ++visibleCount;
+        char label[160]{};std::snprintf(label,sizeof(label),"%s [%u]",n->value.c_str(),e.index);
+        if(ImGui::Selectable(label,state.selected==e,0,{0,34}))state.selected=e;
+    }
+    if(visibleCount==0)ImGui::TextDisabled(filter[0]?"No matching objects":"No objects in scene");
     ImGui::End();
 }
 void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h){
@@ -111,6 +124,19 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
     if(mesh){ImGui::Spacing();ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::BeginDisabled(state.playing);ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);ImGui::EndDisabled();if(!mesh->assetPath.empty())ImGui::TextWrapped("Model: %s",mesh->assetPath.c_str());if(!mesh->texturePath.empty())ImGui::TextWrapped("Texture: %s",mesh->texturePath.c_str());}
     else ImGui::TextDisabled("No Mesh Renderer component");
     ImGui::BeginDisabled(state.playing);
+    if(ImGui::Button("Duplicate Object",{ -1,38})){
+        const auto source=state.selected;
+        const auto* sourceName=world.Entities().Get<scene::Name>(source);
+        const auto* sourceTransform=world.Entities().Get<scene::TransformComponent>(source);
+        const auto* sourceMesh=world.Entities().Get<scene::MeshRendererComponent>(source);
+        const std::string duplicateName=(sourceName?sourceName->value:std::string("Object"))+" Copy";
+        const auto copy=world.CreateEntity(duplicateName);
+        if(sourceTransform)world.Entities().Get<scene::TransformComponent>(copy)->value=sourceTransform->value;
+        if(auto* copyTransform=world.Entities().Get<scene::TransformComponent>(copy))copyTransform->value.position.x+=1.0f;
+        if(sourceMesh)world.Entities().Add<scene::MeshRendererComponent>(copy,*sourceMesh);
+        if(const auto* parent=world.Entities().Get<scene::Parent>(source))world.SetParent(copy,parent->entity);
+        state.selected=copy;state.status="Object duplicated";
+    }
     if(ImGui::Button("Delete Object",{ -1,38})){world.DestroyEntity(state.selected);state.selected={};state.status="Object deleted";}
     ImGui::EndDisabled();ImGui::End();
 }
