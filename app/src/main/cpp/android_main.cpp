@@ -150,7 +150,7 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
         const float height=static_cast<float>(ANativeWindow_getHeight(app->window));
         if(action==AMOTION_EVENT_ACTION_DOWN){
             const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
-            state->cameraGesture=(x>250.0f&&x<width-250.0f&&y>58.0f&&y<height-106.0f);
+            state->cameraGesture=(x>250.0f&&x<width-250.0f&&y>height*0.48f&&y<height-106.0f);
             state->gestureX=x;state->gestureY=y;state->gesturePointers=1;state->pinchDistance=0;
         }else if(action==AMOTION_EVENT_ACTION_POINTER_DOWN||action==AMOTION_EVENT_ACTION_MOVE){
             if(state->cameraGesture&&count>=2){
@@ -173,6 +173,9 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                 state->gestureX=x;state->gestureY=y;
             }
         }else if(action==AMOTION_EVENT_ACTION_POINTER_UP){
+            const int lifted=AMotionEvent_getActionIndex(event);
+            const int remaining=lifted==0?1:0;
+            if(count>1){state->gestureX=AMotionEvent_getX(event,remaining);state->gestureY=AMotionEvent_getY(event,remaining);}
             state->gesturePointers=1;state->pinchDistance=0;
         }else if(action==AMOTION_EVENT_ACTION_UP||action==AMOTION_EVENT_ACTION_CANCEL){
             state->cameraGesture=false;state->gesturePointers=0;state->pinchDistance=0;
