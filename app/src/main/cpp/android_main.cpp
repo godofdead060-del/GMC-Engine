@@ -151,7 +151,8 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
         const float height=static_cast<float>(ANativeWindow_getHeight(app->window));
         if(action==AMOTION_EVENT_ACTION_DOWN){
             const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
-            state->cameraGesture=(x>250.0f&&x<width-250.0f&&y>height*0.48f&&y<height-106.0f);
+            const float rightPanel=std::clamp(width*0.25f,250.0f,330.0f);
+            state->cameraGesture=(x>245.0f&&x<width-rightPanel&&y>106.0f&&y<height-106.0f);
             state->gestureX=x;state->gestureY=y;state->gesturePointers=1;state->pinchDistance=0;
         }else if(action==AMOTION_EVENT_ACTION_POINTER_DOWN||action==AMOTION_EVENT_ACTION_MOVE){
             if(state->cameraGesture&&count>=2){
