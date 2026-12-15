@@ -53,7 +53,7 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "uniform float uRoughness;uniform float uMetallic;uniform sampler2D uAlbedoTexture;uniform int uHasTexture;\n"
         "uniform sampler2D uShadowMap;uniform int uShadowsEnabled;out vec4 outColor;\n"
         "void main(){vec3 n=normalize(vNormal);vec3 l=normalize(-uLightDirection);float diffuse=max(dot(n,l),0.0);"
-        "vec3 v=normalize(vec3(0.0,0.0,1.0));float specPower=mix(96.0,4.0,clamp(uRoughness,0.0,1.0));"
+        "vec3 v=normalize(uCameraPosition-vWorldPosition);float specPower=mix(96.0,4.0,clamp(uRoughness,0.0,1.0));"
         "float spec=pow(max(dot(reflect(-l,n),v),0.0),specPower)*mix(0.04,1.0,uMetallic);"
         "vec3 base=uBaseColor;if(uHasTexture==1)base*=texture(uAlbedoTexture,vUv).rgb;float visibility=1.0;"
         "if(uShadowsEnabled==1){vec3 p=vShadowCoord.xyz/vShadowCoord.w;p=p*0.5+0.5;"
@@ -106,6 +106,7 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     lightSpaceLocation_=glGetUniformLocation(program_,"uLightSpace");
     shadowMapLocation_=glGetUniformLocation(program_,"uShadowMap");
     shadowsEnabledLocation_=glGetUniformLocation(program_,"uShadowsEnabled");
+    cameraPositionLocation_=glGetUniformLocation(program_,"uCameraPosition");
 
     // Initial backend uses a unit cube mesh; scene entities supply their own transforms and colors.
     static constexpr float vertices[] = {
@@ -179,7 +180,7 @@ void AndroidEglRenderer::DestroyScenePipeline() noexcept {
     shadowFramebuffer_=shadowTexture_=shadowProgram_=0;
     mvpLocation_ = modelLocation_ = lightLocation_ = colorLocation_ = -1;
     ambientLocation_ = intensityLocation_ = roughnessLocation_ = metallicLocation_ = textureLocation_ = hasTextureLocation_ = -1;
-    lightSpaceLocation_=shadowMapLocation_=shadowsEnabledLocation_=shadowLightMvpLocation_=-1;
+    lightSpaceLocation_=shadowMapLocation_=shadowsEnabledLocation_=cameraPositionLocation_=shadowLightMvpLocation_=-1;
 }
 
 bool AndroidEglRenderer::Initialize(void* nativeWindow) {
@@ -305,6 +306,7 @@ void AndroidEglRenderer::DrawScene() {
     if(intensityLocation_>=0)glUniform1f(intensityLocation_,lightIntensity_);
     if(lightSpaceLocation_>=0)glUniformMatrix4fv(lightSpaceLocation_,1,GL_FALSE,lightSpace.data.data());
     if(shadowsEnabledLocation_>=0)glUniform1i(shadowsEnabledLocation_,(shadowsEnabled_&&shadowTexture_)?1:0);
+    if(cameraPositionLocation_>=0)glUniform3f(cameraPositionLocation_,cameraPosition_.x,cameraPosition_.y,cameraPosition_.z);
     if(shadowMapLocation_>=0)glUniform1i(shadowMapLocation_,1);
     glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,shadowTexture_);glActiveTexture(GL_TEXTURE0);glBindVertexArray(vao_);
     for(const auto& item:submitted_){
@@ -362,6 +364,8 @@ void AndroidEglRenderer::Shutdown() noexcept {
     surface_ = EGL_NO_SURFACE;
     context_ = EGL_NO_CONTEXT;
     program_ = vao_ = vbo_ = ebo_ = 0;
+    meshCache_.clear();textureCache_.clear();shadowFramebuffer_=shadowTexture_=shadowProgram_=0;
+    lightSpaceLocation_=shadowMapLocation_=shadowsEnabledLocation_=cameraPositionLocation_=shadowLightMvpLocation_=-1;
     mvpLocation_ = modelLocation_ = lightLocation_ = colorLocation_ = -1;
     submitted_.clear();
 }
