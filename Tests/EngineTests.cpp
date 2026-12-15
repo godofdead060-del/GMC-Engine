@@ -18,6 +18,7 @@
 #include "gmc/scene/ProjectSerializer.hpp"
 #include "gmc/core/EventBus.hpp"
 #include "gmc/core/Profiler.hpp"
+#include "gmc/animation/AnimationSystem.hpp"
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -150,5 +151,28 @@ int main(){
     assert(profile.size()==1&&profile[0].name=="unit-test"&&profile[0].calls==2);
     assert(profile[0].totalMilliseconds>=0.0&&profile[0].AverageMilliseconds()>=0.0);
     gmc::core::Profiler::Reset();assert(gmc::core::Profiler::Snapshot().empty());
+    // Runtime transform animation interpolates position, rotation and scale.
+    {
+        const auto animated=world.CreateEntity("Animated");
+        gmc::animation::AnimationClip clip;
+        clip.name="Move";
+        clip.duration=1.0f;
+        gmc::animation::TransformTrack track;
+        track.target=animated;
+        track.keys.push_back({0.0f,{0,0,0},{0,0,0,1},{1,1,1}});
+        track.keys.push_back({1.0f,{10,0,0},Quaternion::axisAngle({0,0,1},radians(90)),{3,3,3}});
+        clip.tracks.push_back(track);
+        gmc::animation::AnimationPlayer player;
+        player.Play(clip,false);
+        assert(player.Update(world,0.5f));
+        const auto* animatedTransform=world.Entities().Get<gmc::scene::TransformComponent>(animated);
+        assert(near(animatedTransform->value.position.x,5.0f));
+        assert(near(animatedTransform->value.scale.x,2.0f));
+        const auto halfway=animatedTransform->value.rotation.rotate({1,0,0});
+        assert(halfway.x>0.6f&&halfway.y>0.6f);
+        assert(player.Update(world,0.75f));
+        assert(!player.IsPlaying()&&near(player.Time(),1.0f));
+        assert(near(world.Entities().Get<gmc::scene::TransformComponent>(animated)->value.position.x,10.0f));
+    }
     return 0;
 }
