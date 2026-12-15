@@ -132,16 +132,33 @@ void DrawViewportControls(EditorState& state,float w,float h){
     ImGui::DragFloat3("Light direction",&state.lightDirection.x,0.02f,-1.0f,1.0f);
     ImGui::End();
 }
-void DrawBottomPanel(float w,float h){
+void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float h){
     const float right=std::clamp(w*0.25f,250.0f,330.0f);
     ImGui::SetNextWindowPos({245,h-106},ImGuiCond_Always);ImGui::SetNextWindowSize({std::max(220.0f,w-245.0f-right),106},ImGuiCond_Always);
     ImGui::Begin("Content Browser",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse);
-    ImGui::TextDisabled("CONTENT BROWSER");ImGui::Separator();ImGui::TextDisabled("Supported model format: Wavefront OBJ");
+    ImGui::TextDisabled("CONTENT BROWSER  |  OBJ MODELS  |  IMAGE TEXTURES");ImGui::Separator();
+    bool found=false;
+    for(const auto entity:world.Entities().Entities()){
+        const auto* component=world.Entities().Get<scene::MeshRendererComponent>(entity);
+        if(!component)continue;
+        const auto* name=world.Entities().Get<scene::Name>(entity);
+        if(!component->assetPath.empty()){
+            found=true;const std::string label="MODEL  "+(name?name->value:std::string("Mesh"))+"##model"+std::to_string(entity.index);
+            if(ImGui::Selectable(label.c_str(),state.selected==entity))state.selected=entity;
+            ImGui::SameLine();ImGui::TextDisabled("%s",component->assetPath.c_str());
+        }
+        if(!component->texturePath.empty()){
+            found=true;const std::string label="TEXTURE  "+(name?name->value:std::string("Material"))+"##texture"+std::to_string(entity.index);
+            if(ImGui::Selectable(label.c_str(),state.selected==entity))state.selected=entity;
+            ImGui::SameLine();ImGui::TextDisabled("%s",component->texturePath.c_str());
+        }
+    }
+    if(!found)ImGui::TextDisabled("Import OBJ models or image textures from the toolbar.");
     ImGui::End();
 }
 }
 void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
     static bool styled=false;if(!styled){SetEditorStyle();styled=true;}
-    const auto d=ImGui::GetIO().DisplaySize;DrawToolbar(world,state,scenePath,projectPath);DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(d.x,d.y);DrawViewportControls(state,d.x,d.y);
+    const auto d=ImGui::GetIO().DisplaySize;DrawToolbar(world,state,scenePath,projectPath);DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(world,state,d.x,d.y);DrawViewportControls(state,d.x,d.y);
 }
 }
