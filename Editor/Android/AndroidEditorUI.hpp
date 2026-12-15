@@ -2,6 +2,7 @@
 
 #include "gmc/scene/World.hpp"
 #include "gmc/ecs/Registry.hpp"
+#include "gmc/math/Math.hpp"
 #include <string>
 
 namespace gmc::editor::android {
@@ -9,6 +10,13 @@ struct EditorState {
     ecs::Entity selected{};
     bool playing{false};
     std::string status{"Ready"};
+    float orbitYaw{0.72f};
+    float orbitPitch{0.42f};
+    float orbitDistance{6.0f};
+    math::Vec3 cameraTarget{0.0f, 0.0f, 0.0f};
+    float ambientLight{0.22f};
+    float directionalLight{0.78f};
+    math::Vec3 lightDirection{-0.5f, -1.0f, -0.4f};
 };
-void DrawEditor(gmc::scene::World& world, EditorState& state, const std::string& scenePath);
+void DrawEditor(::gmc::scene::World& world, EditorState& state, const std::string& scenePath);
 }
