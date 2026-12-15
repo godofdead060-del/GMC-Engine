@@ -225,7 +225,11 @@ void AndroidEglRenderer::DrawScene() {
 
 void AndroidEglRenderer::EndFrame() {
     DrawScene();
-    if (display_ != EGL_NO_DISPLAY && surface_ != EGL_NO_SURFACE && !eglSwapBuffers(display_, surface_))
+}
+
+void AndroidEglRenderer::PresentFrame() {
+    if (display_ != EGL_NO_DISPLAY && surface_ != EGL_NO_SURFACE &&
+        !eglSwapBuffers(display_, surface_))
         LogEglError("eglSwapBuffers");
 }
 
