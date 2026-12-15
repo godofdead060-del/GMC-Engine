@@ -180,7 +180,12 @@ struct EditorCamera {
 Entity PickEntity(World& world, Rectangle viewport, const Camera3D& camera) {
     if (!CheckCollisionPointRec(GetMousePosition(), viewport) ||
         !IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return {};
-    const Ray ray = GetScreenToWorldRay(GetMousePosition(), camera);
+    const Vector2 mouse = GetMousePosition();
+    const Vector2 rayPosition{
+        (mouse.x - viewport.x) * static_cast<float>(GetScreenWidth()) / viewport.width,
+        (mouse.y - viewport.y) * static_cast<float>(GetScreenHeight()) / viewport.height
+    };
+    const Ray ray = GetScreenToWorldRay(rayPosition, camera);
     float closest = std::numeric_limits<float>::max();
     Entity selected{};
     for (const auto entity : world.Entities().Entities()) {
