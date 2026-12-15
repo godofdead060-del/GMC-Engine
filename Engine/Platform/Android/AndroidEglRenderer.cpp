@@ -52,15 +52,22 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "uniform vec3 uLightDirection;uniform vec3 uBaseColor;uniform float uAmbient;uniform float uLightIntensity;\n"
         "uniform float uRoughness;uniform float uMetallic;uniform sampler2D uAlbedoTexture;uniform int uHasTexture;\n"
         "uniform sampler2D uShadowMap;uniform int uShadowsEnabled;uniform vec3 uCameraPosition;out vec4 outColor;\n"
-        "void main(){vec3 n=normalize(vNormal);vec3 l=normalize(-uLightDirection);float diffuse=max(dot(n,l),0.0);"
-        "vec3 v=normalize(uCameraPosition-vWorldPosition);float specPower=mix(96.0,4.0,clamp(uRoughness,0.0,1.0));"
-        "float spec=pow(max(dot(reflect(-l,n),v),0.0),specPower)*mix(0.04,1.0,uMetallic);"
-        "vec3 base=uBaseColor;if(uHasTexture==1)base*=texture(uAlbedoTexture,vUv).rgb;float visibility=1.0;"
+        "float DistributionGGX(vec3 N,vec3 H,float roughness){float a=roughness*roughness;float a2=a*a;float NdotH=max(dot(N,H),0.0);float NdotH2=NdotH*NdotH;float d=NdotH2*(a2-1.0)+1.0;return a2/max(3.14159265*d*d,0.000001);}"
+        "float GeometrySchlickGGX(float NdotV,float roughness){float r=roughness+1.0;float k=(r*r)/8.0;return NdotV/max(NdotV*(1.0-k)+k,0.000001);}"
+        "float GeometrySmith(vec3 N,vec3 V,vec3 L,float roughness){return GeometrySchlickGGX(max(dot(N,V),0.0),roughness)*GeometrySchlickGGX(max(dot(N,L),0.0),roughness);}"
+        "vec3 FresnelSchlick(float cosTheta,vec3 F0){return F0+(1.0-F0)*pow(clamp(1.0-cosTheta,0.0,1.0),5.0);}"
+        "void main(){vec3 n=normalize(vNormal);vec3 l=normalize(-uLightDirection);vec3 v=normalize(uCameraPosition-vWorldPosition);vec3 h=normalize(v+l);"
+        "float NdotL=max(dot(n,l),0.0);float NdotV=max(dot(n,v),0.0);float roughness=clamp(uRoughness,0.045,1.0);float metallic=clamp(uMetallic,0.0,1.0);"
+        "vec3 base=uBaseColor;if(uHasTexture==1)base*=texture(uAlbedoTexture,vUv).rgb;vec3 F0=mix(vec3(0.04),base,metallic);"
+        "float D=DistributionGGX(n,h,roughness);float G=GeometrySmith(n,v,l,roughness);vec3 F=FresnelSchlick(max(dot(h,v),0.0),F0);"
+        "vec3 numerator=D*G*F;float denominator=max(4.0*NdotV*NdotL,0.001);vec3 specular=numerator/denominator;"
+        "vec3 kS=F;vec3 kD=(vec3(1.0)-kS)*(1.0-metallic);float visibility=1.0;"
         "if(uShadowsEnabled==1){vec3 p=vShadowCoord.xyz/vShadowCoord.w;p=p*0.5+0.5;"
         "if(p.x>=0.0&&p.x<=1.0&&p.y>=0.0&&p.y<=1.0&&p.z>=0.0&&p.z<=1.0){float closest=texture(uShadowMap,p.xy).r;"
         "float bias=max(0.0018*(1.0-dot(n,l)),0.00045);visibility=(p.z-bias>closest)?0.42:1.0;}}"
-        "vec3 lit=base*(uAmbient+uLightIntensity*diffuse*visibility)*(1.0-uMetallic*0.55)+vec3(spec*visibility);"
-        "outColor=vec4(clamp(lit,0.0,1.0),1.0);}\n";
+        "vec3 direct=(kD*base/3.14159265+specular)*uLightIntensity*NdotL*visibility;"
+        "vec3 ambient=base*uAmbient*(1.0-metallic);vec3 mapped=direct+ambient;mapped=mapped/(mapped+vec3(1.0));"
+        "mapped=pow(max(mapped,vec3(0.0)),vec3(1.0/2.2));outColor=vec4(mapped,1.0);}\n";
 
     const GLuint vs = CompileShader(GL_VERTEX_SHADER, vertexShader);
     const GLuint fs = CompileShader(GL_FRAGMENT_SHADER, fragmentShader);
