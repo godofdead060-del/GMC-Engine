@@ -11,7 +11,8 @@ public:
     bool Initialize(void* nativeWindow) override;
     void BeginFrame(const graphics::ClearColor& color) override;
     void Submit(const graphics::RenderItem& item) override;
-    void EndFrame() override;\n    void PresentFrame();
+    void EndFrame() override;
+    void PresentFrame();
     void Shutdown() noexcept override;
     graphics::Backend GetBackend() const noexcept override { return graphics::Backend::OpenGLES3; }
 
