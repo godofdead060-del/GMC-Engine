@@ -45,6 +45,26 @@ add_library(gmc_input INTERFACE)
 target_include_directories(gmc_input INTERFACE Engine/Input/include)
 
 if(ANDROID)
+    include(FetchContent)
+    FetchContent_Declare(imgui
+        GIT_REPOSITORY https://github.com/ocornut/imgui.git
+        GIT_TAG v1.91.9b
+        GIT_SHALLOW TRUE)
+    FetchContent_GetProperties(imgui)
+    if(NOT imgui_POPULATED)
+        FetchContent_Populate(imgui)
+    endif()
+    add_library(gmc_imgui STATIC
+        ${imgui_SOURCE_DIR}/imgui.cpp
+        ${imgui_SOURCE_DIR}/imgui_draw.cpp
+        ${imgui_SOURCE_DIR}/imgui_tables.cpp
+        ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+        ${imgui_SOURCE_DIR}/backends/imgui_impl_android.cpp
+        ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
+    target_include_directories(gmc_imgui PUBLIC
+        ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+    set_target_properties(gmc_imgui PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
     if(NOT DEFINED CMAKE_ANDROID_NDK)
         message(FATAL_ERROR "Android build requires Android NDK")
     endif()
@@ -54,6 +74,7 @@ if(ANDROID)
     endif()
     add_library(gmc_android SHARED
         app/src/main/cpp/android_main.cpp
+        Editor/Android/AndroidEditorUI.cpp
         Engine/Platform/Android/AndroidEglRenderer.cpp
         Engine/Graphics/src/VulkanDeviceProbe.cpp
         "${NATIVE_APP_GLUE_DIR}/android_native_app_glue.c")
@@ -61,6 +82,7 @@ if(ANDROID)
         Engine/Core/include Engine/Graphics/include Engine/Platform/Android
         Engine/Math/include Engine/ECS/include Engine/Scene/include
         Engine/Physics/include Engine/Jobs/include Engine/Assets/include Engine/Input/include
+        Editor/Android ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends
         "${NATIVE_APP_GLUE_DIR}")
     target_compile_definitions(gmc_android PRIVATE GMC_ANDROID=1)
     target_compile_features(gmc_android PRIVATE cxx_std_23)
@@ -68,7 +90,7 @@ if(ANDROID)
     find_library(LOG_LIB log REQUIRED)
     find_library(EGL_LIB EGL REQUIRED)
     find_library(GLES_LIB GLESv3 REQUIRED)
-    target_link_libraries(gmc_android PRIVATE gmc_core gmc_graphics
+    target_link_libraries(gmc_android PRIVATE gmc_core gmc_graphics gmc_imgui
         ${ANDROID_LIB} ${LOG_LIB} ${EGL_LIB} ${GLES_LIB})
     if(GMC_ENABLE_VULKAN)
         find_library(VULKAN_LIB vulkan)
