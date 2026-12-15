@@ -240,7 +240,10 @@ void android_main(android_app* app) {
                         if(input.read(reinterpret_cast<char*>(texture->rgba.data()),static_cast<std::streamsize>(bytes))&&texture->IsValid()){
                             auto entity=state.editor.selected;
                             if(!state.world.Entities().Valid(entity)||!state.world.Entities().Has<gmc::scene::MeshRendererComponent>(entity)){
-                                entity=state.world.CreateEntity("Textured Object");state.world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
+                                entity=state.world.CreateEntity("Textured Object");
+                                gmc::scene::MeshRendererComponent texturedMesh;
+                                texturedMesh.meshData=std::make_shared<gmc::graphics::MeshData>(gmc::graphics::MeshFactory::Cube());
+                                state.world.Entities().Add<gmc::scene::MeshRendererComponent>(entity,std::move(texturedMesh));
                             }
                             auto* component=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
                             component->albedoTexture=std::move(texture);component->texturePath=importedTexturePath;state.editor.selected=entity;state.editor.status="Texture imported";
