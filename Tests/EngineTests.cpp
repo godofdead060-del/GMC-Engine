@@ -16,6 +16,7 @@
 #include "gmc/physics/PhysicsWorld.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
 #include "gmc/scene/ProjectSerializer.hpp"
+#include "gmc/scene/ProjectManager.hpp"
 #include "gmc/core/EventBus.hpp"
 #include "gmc/core/Profiler.hpp"
 #include "gmc/animation/AnimationSystem.hpp"
@@ -89,6 +90,16 @@ int main(){
     gmc::scene::ProjectData loadedProject;assert(gmc::scene::ProjectSerializer::Load(loadedProject,projectPath));
     assert(loadedProject.name=="Test Project"&&loadedProject.startupScene==scenePath);
     std::filesystem::remove(projectPath);
+    const auto managedRoot=std::filesystem::temp_directory_path()/"gmc_managed_project_test";
+    std::filesystem::remove_all(managedRoot);
+    gmc::scene::ProjectManager::OpenProject managedProject;
+    assert(gmc::scene::ProjectManager::Create(managedRoot,"Sample Project",managedProject));
+    assert(std::filesystem::is_directory(gmc::scene::ProjectManager::Assets(managedProject)));
+    gmc::scene::ProjectManager::OpenProject reopenedProject;
+    assert(gmc::scene::ProjectManager::Open(managedProject.projectFile,reopenedProject));
+    assert(reopenedProject.data.name=="Sample Project"&&std::filesystem::is_regular_file(reopenedProject.startupScene));
+    assert(!gmc::scene::ProjectManager::Create(managedRoot,"Sample Project",reopenedProject));
+    std::filesystem::remove_all(managedRoot);
     // A malformed scene must not replace the currently loaded world.
     const auto preservedCount=loaded.Entities().Size();
     const std::string badScenePath="gmc_bad_scene.gmcscene";
