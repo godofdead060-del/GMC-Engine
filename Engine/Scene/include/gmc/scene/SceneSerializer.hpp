@@ -49,7 +49,8 @@ public:
             const auto* mesh = registry.Get<MeshRendererComponent>(entity);
             if (mesh && (!std::isfinite(mesh->color.x) || !std::isfinite(mesh->color.y) ||
                          !std::isfinite(mesh->color.z) || mesh->assetPath.size() > MaxAssetPath || mesh->texturePath.size() > MaxAssetPath ||
-                         !std::isfinite(mesh->roughness) || !std::isfinite(mesh->metallic)))
+                         !std::isfinite(mesh->roughness) || !std::isfinite(mesh->metallic) ||
+                         mesh->roughness < 0.0f || mesh->roughness > 1.0f || mesh->metallic < 0.0f || mesh->metallic > 1.0f))
                 return false;
             out << entity.index << ' ' << entity.generation << ' '
                 << std::quoted(name->value) << ' '
@@ -119,10 +120,12 @@ public:
             if (version >= 2 && !(in >> parentIndex)) return false;
             if (version >= 3) {
                 if (!(in >> hasMesh) || (hasMesh != 0 && hasMesh != 1)) return false;
-                if (hasMesh && !(in >> meshColor.x >> meshColor.y >> meshColor.z
-                                   >> meshVisible >> std::quoted(assetPath))) return false;
+                if (hasMesh) {
+                    if (!(in >> meshColor.x >> meshColor.y >> meshColor.z
+                              >> meshVisible >> std::quoted(assetPath))) return false;
+                    if (version >= 4 && !(in >> roughness >> metallic >> std::quoted(texturePath))) return false;
+                }
                 if (meshVisible != 0 && meshVisible != 1) return false;
-                if (version >= 4 && !(in >> roughness >> metallic >> std::quoted(texturePath))) return false;
                 if (assetPath.size() > MaxAssetPath || texturePath.size() > MaxAssetPath ||
                     !std::isfinite(roughness) || !std::isfinite(metallic) || roughness < 0.0f || roughness > 1.0f || metallic < 0.0f || metallic > 1.0f ||
                     !std::isfinite(meshColor.x) || !std::isfinite(meshColor.y) ||
