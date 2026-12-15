@@ -245,6 +245,8 @@ void DrawViewport(World& world, Rectangle area, Entity selected,
     EndScissorMode();
     DrawRectangleLinesEx(area, 1.0f, Border);
     Label("SCENE VIEW", static_cast<int>(area.x + 12), static_cast<int>(area.y + 10), 12, Muted);
+    Label("Right-drag: orbit  |  Wheel: zoom  |  Middle-drag: pan  |  Click: select",
+          static_cast<int>(area.x + 12), static_cast<int>(area.y + 29), 10, Muted);
 }
 }
 
