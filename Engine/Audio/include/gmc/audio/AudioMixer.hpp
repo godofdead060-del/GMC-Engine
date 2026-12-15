@@ -83,6 +83,9 @@ public:
                 output[frame*2+1]+=sample(i0,1)*rightGain;
                 voice.cursor+=step;
             }
+            if(voice.active&&!voice.loop&&voice.cursor>=static_cast<double>(count)){
+                voice.active=false;voice.clip.reset();++voice.generation;
+            }
         }
         for(std::size_t i=0;i<frames*2;++i)output[i]=Clamp(output[i],-1.0f,1.0f);
     }
