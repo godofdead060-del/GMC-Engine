@@ -25,6 +25,8 @@ struct EditorState {
     math::Vec3 cameraTarget{0.0f, 0.0f, 0.0f};
     float ambientLight{0.22f};
     float directionalLight{0.78f};
+    math::Vec3 environmentColor{0.28f,0.34f,0.45f};
+    float environmentIntensity{0.35f};
     bool shadowsEnabled{true};
     bool resetRenderResources{false};
     math::Vec3 lightDirection{-0.5f, -1.0f, -0.4f};
