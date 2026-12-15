@@ -119,6 +119,42 @@ void DrawHistoryControls(::gmc::scene::World& world, EditorState& state) {
     }
     ImGui::EndDisabled();
 }
+void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
+    const float width=ImGui::GetIO().DisplaySize.x;
+    ImGui::SetNextWindowPos({0.0f,38.0f},ImGuiCond_Always);
+    ImGui::SetNextWindowSize({width,34.0f},ImGuiCond_Always);
+    ImGui::Begin("GMC Main Menu",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_MenuBar);
+    if(ImGui::BeginMenuBar()){
+        if(ImGui::BeginMenu("File")){
+            if(ImGui::MenuItem("Save Project")){const bool a=scene::SceneSerializer::Save(world,scenePath);const bool b=a&&scene::ProjectSerializer::Save({world.GetName(),scenePath},projectPath);state.status=b?"Project saved":"Project save failed";}
+            if(ImGui::MenuItem("Load Project",nullptr,false,!state.playing)){scene::ProjectData p;if(scene::ProjectSerializer::Load(p,projectPath)&&scene::SceneSerializer::Load(world,p.startupScene)){state.selected={};state.selection.clear();state.resetRenderResources=true;state.status="Project loaded";}else state.status="Project load failed";}
+            ImGui::EndMenu();
+        }
+        if(ImGui::BeginMenu("Edit")){
+            if(ImGui::MenuItem("Undo",nullptr,false,!state.playing&&!state.undoStack.empty())){state.redoStack.push_back(CaptureTransforms(world,state));RestoreTransforms(world,state.undoStack.back());state.undoStack.pop_back();}
+            if(ImGui::MenuItem("Redo",nullptr,false,!state.playing&&!state.redoStack.empty())){state.undoStack.push_back(CaptureTransforms(world,state));RestoreTransforms(world,state.redoStack.back());state.redoStack.pop_back();}
+            ImGui::EndMenu();
+        }
+        if(ImGui::BeginMenu("Actor")){
+            if(ImGui::MenuItem("Add Cube",nullptr,false,!state.playing)){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
+            if(ImGui::MenuItem("Add Sphere",nullptr,false,!state.playing)){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
+            if(ImGui::MenuItem("Add Empty",nullptr,false,!state.playing))SelectEntity(state,world.CreateEntity("Empty Object"));
+            ImGui::EndMenu();
+        }
+        if(ImGui::BeginMenu("Window")){
+            ImGui::MenuItem("Place Actors");
+            ImGui::MenuItem("Details");
+            ImGui::MenuItem("Content Browser");
+            ImGui::EndMenu();
+        }
+        if(ImGui::BeginMenu("Help")){
+            ImGui::TextDisabled("GMC Engine - Android Editor");
+            ImGui::EndMenu();
+        }
+        ImGui::EndMenuBar();
+    }
+    ImGui::End();
+}
 void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath) {
     const float width=ImGui::GetIO().DisplaySize.x;
     ImGui::SetNextWindowPos({0,38},ImGuiCond_Always); // Reserve the Android status-bar strip.
@@ -127,7 +163,7 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::TextColored({0.30f,0.68f,1.0f,1.0f},"GMC ENGINE");
     ImGui::SameLine();
     const float actionsWidth=std::max(120.0f,width-ImGui::GetCursorPosX()-12.0f);
-    ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,58.0f),false,ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,44.0f),false,ImGuiWindowFlags_HorizontalScrollbar);
     if(ImGui::Button("+ Cube")&&!state.playing){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.selection={e};state.status="Cube created";}
     ImGui::SameLine();
     if(ImGui::Button("+ Sphere")&&!state.playing){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.selection={e};state.status="Sphere created";}
@@ -414,7 +450,7 @@ void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float
 void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
     static bool styled=false;if(!styled){SetEditorStyle();styled=true;}
     const auto d=ImGui::GetIO().DisplaySize;
-    DrawToolbar(world,state,scenePath,projectPath);
+    DrawMainMenu(world,state,scenePath,projectPath);\n    DrawToolbar(world,state,scenePath,projectPath);
 
     // Landscape Android uses an Unreal-style editor arrangement: actor palette
     // and outliner on the left, viewport in the middle, details on the right,
