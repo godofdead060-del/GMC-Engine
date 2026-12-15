@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "raymath.h"
 #include "gmc/core/Log.hpp"
 #include "gmc/scene/World.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
