@@ -18,8 +18,10 @@ void SetEditorStyle() {
     s.ItemSpacing = ImVec2(10.0f, 10.0f);
     // Android touch targets and text need to be comfortable on a phone.
     // Scale the complete widget geometry as well as the font, not just labels.
-    s.ScaleAllSizes(1.25f);
-    ImGui::GetIO().FontGlobalScale = 1.35f;
+    // Phone-first sizing: the previous 1.35 font scale was too subtle on
+    // high-density Android screens. Enlarge text, fields, sliders and hit areas.
+    s.ScaleAllSizes(1.55f);
+    ImGui::GetIO().FontGlobalScale = 1.90f;
     ImVec4* c = s.Colors;
     c[ImGuiCol_WindowBg] = ImVec4(0.075f,0.090f,0.120f,0.97f);
     c[ImGuiCol_ChildBg] = ImVec4(0.055f,0.067f,0.090f,0.94f);
@@ -36,12 +38,12 @@ void SetEditorStyle() {
 void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath) {
     const float width=ImGui::GetIO().DisplaySize.x;
     ImGui::SetNextWindowPos({0,0},ImGuiCond_Always);
-    ImGui::SetNextWindowSize({width,64},ImGuiCond_Always);
+    ImGui::SetNextWindowSize({width,104},ImGuiCond_Always);
     ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar);
     ImGui::TextColored({0.30f,0.68f,1.0f,1.0f},"GMC ENGINE");
     ImGui::SameLine();
     const float actionsWidth=std::max(120.0f,width-ImGui::GetCursorPosX()-12.0f);
-    ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,42.0f),false,ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,58.0f),false,ImGuiWindowFlags_HorizontalScrollbar);
     if(ImGui::Button("+ Cube")&&!state.playing){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.status="Cube created";}
     ImGui::SameLine();
     if(ImGui::Button("+ Sphere")&&!state.playing){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.status="Sphere created";}
@@ -203,13 +205,13 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     // A phone cannot fit a 245px hierarchy and a 250px inspector beside its
     // viewport. Use a full-width 3D view with a touch-sized bottom workspace.
     if(d.x<900.0f){
-        constexpr float dockHeight=210.0f;
-        ImGui::SetNextWindowPos({0.0f,std::max(64.0f,d.y-dockHeight)},ImGuiCond_Always);
+        const float dockHeight=std::clamp(d.y*0.42f,280.0f,410.0f);
+        ImGui::SetNextWindowPos({0.0f,std::max(104.0f,d.y-dockHeight)},ImGuiCond_Always);
         ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_Always);
         ImGui::Begin("Mobile Workspace",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoSavedSettings);
         const char* tabs[]={"Hierarchy","Inspector","Assets","Camera"};
-        const float tabWidth=std::max(64.0f,(d.x-30.0f)/4.0f);
-        for(int i=0;i<4;++i){if(i)ImGui::SameLine();if(ImGui::Button(tabs[i],{tabWidth,42.0f}))state.mobilePanel=i;}
+        const float tabWidth=std::max(70.0f,(d.x-30.0f)/4.0f);
+        for(int i=0;i<4;++i){if(i)ImGui::SameLine();if(ImGui::Button(tabs[i],{tabWidth,62.0f}))state.mobilePanel=i;}
         ImGui::Separator();
         if(state.mobilePanel==0){
             ImGui::TextDisabled("SCENE OBJECTS");
@@ -217,7 +219,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             for(const auto e:world.Entities().Entities()){
                 const auto* n=world.Entities().Get<scene::Name>(e);if(!n)continue;
                 char label[160]{};std::snprintf(label,sizeof(label),"%s  [%u]",n->value.c_str(),e.index);
-                if(ImGui::Selectable(label,state.selected==e,0,ImVec2(0,36)))state.selected=e;
+                if(ImGui::Selectable(label,state.selected==e,0,ImVec2(0,54)))state.selected=e;
             }
             ImGui::EndChild();
         }else if(state.mobilePanel==1){
@@ -248,7 +250,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 }
                 if(mesh){ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);}
                 ImGui::EndDisabled();
-                if(ImGui::Button("Duplicate",{120,42})&&!state.playing){
+                if(ImGui::Button("Duplicate",{ImGui::GetContentRegionAvail().x*0.48f,58})&&!state.playing){
                     const auto source=state.selected;const auto* sn=world.Entities().Get<scene::Name>(source);
                     const auto* st=world.Entities().Get<scene::TransformComponent>(source);const auto* sm=world.Entities().Get<scene::MeshRendererComponent>(source);
                     const auto copy=world.CreateEntity((sn?sn->value:std::string("Object"))+" Copy");
@@ -259,7 +261,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                     state.selected=copy;state.status="Object duplicated";
                 }
                 ImGui::SameLine();
-                if(ImGui::Button("Delete",{120,42})&&!state.playing){world.DestroyEntity(state.selected);state.selected={};state.status="Object deleted";}
+                if(ImGui::Button("Delete",{ImGui::GetContentRegionAvail().x,58})&&!state.playing){world.DestroyEntity(state.selected);state.selected={};state.status="Object deleted";}
                 ImGui::EndChild();
             }
         }else if(state.mobilePanel==2){
@@ -279,7 +281,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Orbit",&state.orbitYaw,-math::pi,math::pi);
             ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Elevation",&state.orbitPitch,-1.35f,1.35f);
             ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Distance",&state.orbitDistance,2.0f,30.0f);
-            if(ImGui::Button("Reset Camera",{130,40})){state.orbitYaw=0.72f;state.orbitPitch=0.42f;state.orbitDistance=6.0f;state.cameraTarget={0,0,0};}
+            if(ImGui::Button("Reset Camera",{190,56})){state.orbitYaw=0.72f;state.orbitPitch=0.42f;state.orbitDistance=6.0f;state.cameraTarget={0,0,0};}
             ImGui::SameLine();ImGui::Checkbox("Shadows",&state.shadowsEnabled);
             ImGui::SliderFloat("Ambient",&state.ambientLight,0.0f,1.0f);
             ImGui::SliderFloat("Sun intensity",&state.directionalLight,0.0f,2.0f);
