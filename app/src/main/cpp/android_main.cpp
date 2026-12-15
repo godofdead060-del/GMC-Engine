@@ -9,6 +9,7 @@
 #include "gmc/assets/ObjImporter.hpp"
 #include <jni.h>
 #include <cmath>
+#include <algorithm>
 #include <mutex>
 #include <fstream>
 #include <imgui.h>
@@ -277,6 +278,11 @@ void android_main(android_app* app) {
             state.renderer.SetCamera(state.editor.cameraTarget + cameraOffset, state.editor.cameraTarget);
             state.renderer.SetLighting(state.editor.ambientLight, state.editor.directionalLight,
                                        state.editor.lightDirection);
+            const int panelRight = static_cast<int>(gmc::math::clamp(static_cast<float>(ANativeWindow_getWidth(app->window)) * 0.25f, 250.0f, 330.0f));
+            const int displayWidth = ANativeWindow_getWidth(app->window);
+            const int displayHeight = ANativeWindow_getHeight(app->window);
+            state.renderer.SetSceneViewport(245, 106, std::max(1, displayWidth - 245 - panelRight),
+                                            std::max(1, displayHeight - 58 - 106));
             state.renderer.SetShadowsEnabled(state.editor.shadowsEnabled);
             state.renderer.BeginFrame({0.025f, 0.04f, 0.075f, 1.0f});
             for (const auto entity : state.world.Entities().Entities()) {
