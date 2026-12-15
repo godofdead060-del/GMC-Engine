@@ -32,7 +32,7 @@ void SetEditorStyle() {
     c[ImGuiCol_HeaderHovered] = ImVec4(0.17f, 0.37f, 0.57f, 1.0f);
     c[ImGuiCol_CheckMark] = ImVec4(0.30f, 0.68f, 1.0f, 1.0f);
 }
-void DrawToolbar(gmc::scene::gmc::scene::World& world, EditorState& state, const std::string& scenePath) {
+void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath) {
     const float width = ImGui::GetIO().DisplaySize.x;
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(width, 58), ImGuiCond_Always);
@@ -64,7 +64,7 @@ void DrawToolbar(gmc::scene::gmc::scene::World& world, EditorState& state, const
     ImGui::TextDisabled("%s", state.status.c_str());
     ImGui::End();
 }
-void DrawHierarchy(gmc::scene::gmc::scene::World& world, EditorState& state, float screenHeight) {
+void DrawHierarchy(::gmc::scene::World& world, EditorState& state, float screenHeight) {
     ImGui::SetNextWindowPos(ImVec2(0, 58), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(245, screenHeight - 164), ImGuiCond_Always);
     ImGui::Begin("Hierarchy", nullptr, ImGuiWindowFlags_NoMove |
@@ -83,7 +83,7 @@ void DrawHierarchy(gmc::scene::gmc::scene::World& world, EditorState& state, flo
         ImGui::TextDisabled("No objects in scene");
     ImGui::End();
 }
-void DrawInspector(gmc::scene::gmc::scene::World& world, EditorState& state, float screenWidth, float screenHeight) {
+void DrawInspector(::gmc::scene::World& world, EditorState& state, float screenWidth, float screenHeight) {
     const float panelWidth = std::clamp(screenWidth * 0.25f, 250.0f, 330.0f);
     ImGui::SetNextWindowPos(ImVec2(screenWidth - panelWidth, 58), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(panelWidth, screenHeight - 164), ImGuiCond_Always);
@@ -142,7 +142,7 @@ void DrawBottomPanel(float screenWidth, float screenHeight) {
     ImGui::End();
 }
 }
-void DrawEditor(gmc::scene::gmc::scene::gmc::scene::World& world, EditorState& state, const std::string& scenePath) {
+void DrawEditor(::gmc::scene::World& world, EditorState& state, const std::string& scenePath) {
     static bool styled = false;
     if (!styled) { SetEditorStyle(); styled = true; }
     const ImVec2 display = ImGui::GetIO().DisplaySize;
