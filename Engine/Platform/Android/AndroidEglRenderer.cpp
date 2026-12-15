@@ -1,180 +1,187 @@
 #include "AndroidEglRenderer.hpp"
 #include "gmc/core/Log.hpp"
+#include "gmc/math/Math.hpp"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES3/gl3.h>
+#include <android/native_window.h>
 #include <cstdio>
 
 namespace gmc::platform::android {
 namespace {
-
 void LogEglError(const char* stage) {
     char message[160]{};
-    std::snprintf(message, sizeof(message),
-                  "%s failed. EGL error: 0x%04X",
+    std::snprintf(message, sizeof(message), "%s failed. EGL error: 0x%04X",
                   stage, static_cast<unsigned int>(eglGetError()));
     Log::Write(LogLevel::Error, message);
 }
 
-GLuint Compile(GLenum type, const char* source) {
-    GLuint shader = glCreateShader(type);
+GLuint CompileShader(GLenum type, const char* source) {
+    const GLuint shader = glCreateShader(type);
     if (!shader) {
         Log::Write(LogLevel::Error, "glCreateShader failed.");
         return 0;
     }
-
     glShaderSource(shader, 1, &source, nullptr);
     glCompileShader(shader);
-
-    GLint ok = GL_FALSE;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-
-    if (ok != GL_TRUE) {
+    GLint compiled = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+    if (compiled != GL_TRUE) {
         char message[1024]{};
         glGetShaderInfoLog(shader, sizeof(message), nullptr, message);
         Log::Write(LogLevel::Error, message);
         glDeleteShader(shader);
         return 0;
     }
-
     return shader;
 }
-
 }
 
-bool AndroidEglRenderer::CreateDemoPipeline() {
-    const char* vs =
+bool AndroidEglRenderer::CreateScenePipeline() {
+    static constexpr char vertexShader[] =
         "#version 300 es\n"
-        "layout(location=0) in vec3 aPos;"
-        "uniform mat4 uMvp;"
-        "void main(){gl_Position=uMvp*vec4(aPos,1.0);}";
-
-    const char* fs =
+        "layout(location=0) in vec3 aPosition;\n"
+        "layout(location=1) in vec3 aNormal;\n"
+        "uniform mat4 uMvp;\n"
+        "uniform mat4 uModel;\n"
+        "out vec3 vNormal;\n"
+        "void main(){ vNormal=mat3(uModel)*aNormal; gl_Position=uMvp*vec4(aPosition,1.0); }\n";
+    static constexpr char fragmentShader[] =
         "#version 300 es\n"
-        "precision mediump float;"
-        "out vec4 color;"
-        "void main(){color=vec4(0.12,0.72,1.0,1.0);}";
+        "precision mediump float;\n"
+        "in vec3 vNormal;\n"
+        "uniform vec3 uLightDirection;\n"
+        "out vec4 outColor;\n"
+        "void main(){ vec3 n=normalize(vNormal); float diffuse=max(dot(n,normalize(-uLightDirection)),0.0); "
+        "vec3 base=vec3(0.12,0.55,0.92); vec3 lit=base*(0.22+0.78*diffuse); "
+        "outColor=vec4(lit,1.0); }\n";
 
-    GLuint v = Compile(GL_VERTEX_SHADER, vs);
-    GLuint f = Compile(GL_FRAGMENT_SHADER, fs);
-
-    if (!v || !f) {
-        if (v) glDeleteShader(v);
-        if (f) glDeleteShader(f);
+    const GLuint vs = CompileShader(GL_VERTEX_SHADER, vertexShader);
+    const GLuint fs = CompileShader(GL_FRAGMENT_SHADER, fragmentShader);
+    if (!vs || !fs) {
+        if (vs) glDeleteShader(vs);
+        if (fs) glDeleteShader(fs);
         return false;
     }
 
     program_ = glCreateProgram();
     if (!program_) {
-        glDeleteShader(v);
-        glDeleteShader(f);
+        glDeleteShader(vs);
+        glDeleteShader(fs);
         Log::Write(LogLevel::Error, "glCreateProgram failed.");
         return false;
     }
-
-    glAttachShader(program_, v);
-    glAttachShader(program_, f);
+    glAttachShader(program_, vs);
+    glAttachShader(program_, fs);
     glLinkProgram(program_);
-    glDeleteShader(v);
-    glDeleteShader(f);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
 
-    GLint ok = GL_FALSE;
-    glGetProgramiv(program_, GL_LINK_STATUS, &ok);
-
-    if (ok != GL_TRUE) {
+    GLint linked = GL_FALSE;
+    glGetProgramiv(program_, GL_LINK_STATUS, &linked);
+    if (linked != GL_TRUE) {
         char message[1024]{};
         glGetProgramInfoLog(program_, sizeof(message), nullptr, message);
         Log::Write(LogLevel::Error, message);
-        DestroyDemoPipeline();
+        DestroyScenePipeline();
         return false;
     }
 
     mvpLocation_ = glGetUniformLocation(program_, "uMvp");
+    modelLocation_ = glGetUniformLocation(program_, "uModel");
+    lightLocation_ = glGetUniformLocation(program_, "uLightDirection");
 
-    const float vertices[] = {
-         0.0f,  0.65f, 0.0f,
-        -0.58f, -0.48f, 0.0f,
-         0.58f, -0.48f, 0.0f
+    // 24 vertices (position + normal), with separate vertices for each face.
+    static constexpr float vertices[] = {
+        // Front (+Z)
+        -1,-1, 1, 0,0,1,   1,-1, 1, 0,0,1,   1, 1, 1, 0,0,1,  -1, 1, 1, 0,0,1,
+        // Back (-Z)
+         1,-1,-1, 0,0,-1, -1,-1,-1, 0,0,-1, -1, 1,-1, 0,0,-1,  1, 1,-1, 0,0,-1,
+        // Right (+X)
+         1,-1, 1, 1,0,0,   1,-1,-1, 1,0,0,   1, 1,-1, 1,0,0,   1, 1, 1, 1,0,0,
+        // Left (-X)
+        -1,-1,-1,-1,0,0,  -1,-1, 1,-1,0,0,  -1, 1, 1,-1,0,0,  -1, 1,-1,-1,0,0,
+        // Top (+Y)
+        -1, 1, 1, 0,1,0,   1, 1, 1, 0,1,0,   1, 1,-1, 0,1,0,  -1, 1,-1, 0,1,0,
+        // Bottom (-Y)
+        -1,-1,-1,0,-1,0,   1,-1,-1,0,-1,0,  1,-1, 1,0,-1,0,  -1,-1, 1,0,-1,0
+    };
+    static constexpr unsigned short indices[] = {
+         0, 1, 2,  2, 3, 0,  4, 5, 6,  6, 7, 4,
+         8, 9,10, 10,11, 8, 12,13,14, 14,15,12,
+        16,17,18, 18,19,16, 20,21,22, 22,23,20
     };
 
     glGenVertexArrays(1, &vao_);
     glGenBuffers(1, &vbo_);
-
-    if (!vao_ || !vbo_) {
-        Log::Write(LogLevel::Error, "Failed to create triangle buffers.");
-        DestroyDemoPipeline();
+    glGenBuffers(1, &ebo_);
+    if (!vao_ || !vbo_ || !ebo_) {
+        Log::Write(LogLevel::Error, "Failed to create cube GPU buffers.");
+        DestroyScenePipeline();
         return false;
     }
 
     glBindVertexArray(vao_);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo_);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
-                          3 * sizeof(float), nullptr);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), nullptr);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                          reinterpret_cast<void*>(3 * sizeof(float)));
     glBindVertexArray(0);
-
-    return true;
+    return glGetError() == GL_NO_ERROR;
 }
 
-void AndroidEglRenderer::DestroyDemoPipeline() noexcept {
+void AndroidEglRenderer::DestroyScenePipeline() noexcept {
+    if (ebo_) glDeleteBuffers(1, &ebo_);
     if (vbo_) glDeleteBuffers(1, &vbo_);
     if (vao_) glDeleteVertexArrays(1, &vao_);
     if (program_) glDeleteProgram(program_);
-
-    vbo_ = vao_ = program_ = 0;
-    mvpLocation_ = -1;
+    ebo_ = vbo_ = vao_ = program_ = 0;
+    mvpLocation_ = modelLocation_ = lightLocation_ = -1;
 }
 
 bool AndroidEglRenderer::Initialize(void* nativeWindow) {
     auto* window = static_cast<ANativeWindow*>(nativeWindow);
-
     if (!window) {
         Log::Write(LogLevel::Error, "Android native window is null.");
         return false;
     }
 
     display_ = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-
     if (display_ == EGL_NO_DISPLAY) {
         LogEglError("eglGetDisplay");
         Shutdown();
         return false;
     }
-
     if (!eglInitialize(display_, nullptr, nullptr)) {
         LogEglError("eglInitialize");
         Shutdown();
         return false;
     }
 
-    const EGLint attrs[] = {
+    const EGLint configAttributes[] = {
         EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR,
         EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-        EGL_RED_SIZE, 8,
-        EGL_GREEN_SIZE, 8,
-        EGL_BLUE_SIZE, 8,
-        EGL_ALPHA_SIZE, 8,
-        EGL_DEPTH_SIZE, 16,
-        EGL_NONE
+        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8,
+        EGL_ALPHA_SIZE, 8, EGL_DEPTH_SIZE, 24, EGL_NONE
     };
-
     EGLConfig config{};
-    EGLint count = 0;
-
-    if (!eglChooseConfig(display_, attrs, &config, 1, &count) || count == 0) {
+    EGLint configCount = 0;
+    if (!eglChooseConfig(display_, configAttributes, &config, 1, &configCount) ||
+        configCount == 0) {
         LogEglError("eglChooseConfig");
         Shutdown();
         return false;
     }
 
-    const EGLint ctx[] = {
-        EGL_CONTEXT_CLIENT_VERSION, 3,
-        EGL_NONE
+    const EGLint contextAttributes[] = {
+        EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE
     };
-
-    context_ = eglCreateContext(display_, config, EGL_NO_CONTEXT, ctx);
-
+    context_ = eglCreateContext(display_, config, EGL_NO_CONTEXT, contextAttributes);
     if (context_ == EGL_NO_CONTEXT) {
         LogEglError("eglCreateContext");
         Shutdown();
@@ -182,69 +189,66 @@ bool AndroidEglRenderer::Initialize(void* nativeWindow) {
     }
 
     surface_ = eglCreateWindowSurface(display_, config, window, nullptr);
-
     if (surface_ == EGL_NO_SURFACE) {
         LogEglError("eglCreateWindowSurface");
         Shutdown();
         return false;
     }
-
     if (!eglMakeCurrent(display_, surface_, surface_, context_)) {
         LogEglError("eglMakeCurrent");
         Shutdown();
         return false;
     }
 
-    glViewport(0, 0,
-               ANativeWindow_getWidth(window),
-               ANativeWindow_getHeight(window));
+    width_ = ANativeWindow_getWidth(window);
+    height_ = ANativeWindow_getHeight(window);
+    if (width_ < 1) width_ = 1;
+    if (height_ < 1) height_ = 1;
+    glViewport(0, 0, width_, height_);
     glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
 
     const GLubyte* version = glGetString(GL_VERSION);
-    if (version) {
-        Log::Write(LogLevel::Info,
-                   reinterpret_cast<const char*>(version));
-    }
+    if (version) Log::Write(LogLevel::Info, reinterpret_cast<const char*>(version));
 
-    if (!CreateDemoPipeline()) {
-        Log::Write(LogLevel::Error, "Triangle pipeline creation failed.");
+    if (!CreateScenePipeline()) {
+        Log::Write(LogLevel::Error, "3D cube renderer pipeline creation failed.");
         Shutdown();
         return false;
     }
-
-    Log::Write(LogLevel::Info, "GMC OpenGL ES 3 renderer initialized.");
+    Log::Write(LogLevel::Info, "GMC 3D cube renderer initialized.");
     return true;
 }
 
-void AndroidEglRenderer::BeginFrame(const graphics::ClearColor& c) {
-    glClearColor(c.r, c.g, c.b, c.a);
+void AndroidEglRenderer::BeginFrame(const graphics::ClearColor& color) {
+    glClearColor(color.r, color.g, color.b, color.a);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
-void AndroidEglRenderer::DrawDemoTriangle() {
+void AndroidEglRenderer::DrawScene() {
     if (!program_ || !vao_) return;
 
-    const float identity[] = {
-        1,0,0,0,
-        0,1,0,0,
-        0,0,1,0,
-        0,0,0,1
-    };
+    using namespace gmc::math;
+    const float angle = static_cast<float>(frame_++) * 0.012f;
+    const Mat4 model = Mat4::rotation(Quaternion::axisAngle({0.35f, 1.0f, 0.15f}, angle));
+    const Mat4 view = Mat4::lookAt({3.2f, 2.4f, 4.2f}, {0,0,0}, {0,1,0});
+    const Mat4 projection = Mat4::perspective(radians(55.0f),
+        static_cast<float>(width_) / static_cast<float>(height_), 0.1f, 100.0f);
+    const Mat4 mvp = projection * view * model;
 
     glUseProgram(program_);
-
-    if (mvpLocation_ >= 0) {
-        glUniformMatrix4fv(mvpLocation_, 1, GL_FALSE, identity);
-    }
-
+    if (mvpLocation_ >= 0) glUniformMatrix4fv(mvpLocation_, 1, GL_FALSE, mvp.data.data());
+    if (modelLocation_ >= 0) glUniformMatrix4fv(modelLocation_, 1, GL_FALSE, model.data.data());
+    if (lightLocation_ >= 0) glUniform3f(lightLocation_, -0.5f, -1.0f, -0.4f);
     glBindVertexArray(vao_);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    GLenum drawError = glGetError();
-    if (drawError != GL_NO_ERROR) {
+    glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, nullptr);
+    const GLenum error = glGetError();
+    if (error != GL_NO_ERROR) {
         char message[128]{};
-        std::snprintf(message, sizeof(message),
-                      "Triangle draw OpenGL error: 0x%04X",
-                      static_cast<unsigned int>(drawError));
+        std::snprintf(message, sizeof(message), "3D scene draw OpenGL error: 0x%04X",
+                      static_cast<unsigned int>(error));
         Log::Write(LogLevel::Error, message);
     }
     glBindVertexArray(0);
@@ -252,49 +256,30 @@ void AndroidEglRenderer::DrawDemoTriangle() {
 }
 
 void AndroidEglRenderer::EndFrame() {
-    DrawDemoTriangle();
-
-    if (display_ != EGL_NO_DISPLAY &&
-        surface_ != EGL_NO_SURFACE) {
-        if (!eglSwapBuffers(display_, surface_)) {
-            LogEglError("eglSwapBuffers");
-        }
+    DrawScene();
+    if (display_ != EGL_NO_DISPLAY && surface_ != EGL_NO_SURFACE &&
+        !eglSwapBuffers(display_, surface_)) {
+        LogEglError("eglSwapBuffers");
     }
 }
 
 void AndroidEglRenderer::Shutdown() noexcept {
-    if (display_ != EGL_NO_DISPLAY &&
-        context_ != EGL_NO_CONTEXT &&
+    if (display_ != EGL_NO_DISPLAY && context_ != EGL_NO_CONTEXT &&
         eglGetCurrentContext() == context_) {
-        DestroyDemoPipeline();
+        DestroyScenePipeline();
     }
-
     if (display_ != EGL_NO_DISPLAY) {
-        eglMakeCurrent(display_,
-                       EGL_NO_SURFACE,
-                       EGL_NO_SURFACE,
-                       EGL_NO_CONTEXT);
+        eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     }
-
-    if (display_ != EGL_NO_DISPLAY &&
-        surface_ != EGL_NO_SURFACE) {
+    if (display_ != EGL_NO_DISPLAY && surface_ != EGL_NO_SURFACE)
         eglDestroySurface(display_, surface_);
-    }
-
-    if (display_ != EGL_NO_DISPLAY &&
-        context_ != EGL_NO_CONTEXT) {
+    if (display_ != EGL_NO_DISPLAY && context_ != EGL_NO_CONTEXT)
         eglDestroyContext(display_, context_);
-    }
-
-    if (display_ != EGL_NO_DISPLAY) {
-        eglTerminate(display_);
-    }
-
+    if (display_ != EGL_NO_DISPLAY) eglTerminate(display_);
     display_ = EGL_NO_DISPLAY;
     surface_ = EGL_NO_SURFACE;
     context_ = EGL_NO_CONTEXT;
-    program_ = vao_ = vbo_ = 0;
-    mvpLocation_ = -1;
+    program_ = vao_ = vbo_ = ebo_ = 0;
+    mvpLocation_ = modelLocation_ = lightLocation_ = -1;
 }
-
 }
