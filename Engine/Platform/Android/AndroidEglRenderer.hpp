@@ -4,6 +4,7 @@
 #include <android/native_window.h>
 #include <cstdint>
 #include <vector>
+#include <unordered_map>
 
 namespace gmc::platform::android {
 class AndroidEglRenderer final : public graphics::Renderer {
@@ -32,6 +33,8 @@ private:
     int colorLocation_{-1};
     int ambientLocation_{-1};
     int intensityLocation_{-1};
+    int roughnessLocation_{-1};
+    int metallicLocation_{-1};
     int width_{1};
     int height_{1};
     math::Vec3 cameraPosition_{3.2f, 2.4f, 4.2f};
@@ -40,6 +43,9 @@ private:
     float ambient_{0.22f};
     float lightIntensity_{0.78f};
     std::vector<graphics::RenderItem> submitted_;
+    struct GpuMesh { unsigned int vao{0},vbo{0},ebo{0}; int indexCount{0}; };
+    std::unordered_map<const graphics::MeshData*,GpuMesh> meshCache_;
+    GpuMesh* UploadMesh(const graphics::MeshData& mesh);
 
     bool CreateScenePipeline();
     void DestroyScenePipeline() noexcept;
