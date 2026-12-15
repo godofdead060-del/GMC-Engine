@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <system_error>
 
 namespace gmc::editor::android {
 namespace {
@@ -265,16 +267,54 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 ImGui::EndChild();
             }
         }else if(state.mobilePanel==2){
-            ImGui::TextDisabled("PROJECT ASSETS");
+            ImGui::TextDisabled("PROJECT CONTENT  |  MODELS  TEXTURES  AUDIO  OTHER");
             ImGui::BeginChild("MobileAssetsList",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
-            bool any=false;
+            namespace fs = std::filesystem;
+            std::error_code fsError;
+            const fs::path projectRoot=fs::path(scenePath).parent_path().parent_path();
+            const fs::path assetsRoot=projectRoot/"Assets";
+            fs::create_directories(assetsRoot,fsError);
+            if(fsError){
+                ImGui::TextWrapped("Cannot open project Assets folder: %s",fsError.message().c_str());
+            }else{
+                ImGui::Text("PROJECT");ImGui::TextWrapped("%s",projectRoot.generic_string().c_str());
+                ImGui::Separator();
+                ImGui::Text("ASSETS");ImGui::TextWrapped("%s",assetsRoot.generic_string().c_str());
+                ImGui::Separator();
+                int listed=0;
+                for(fs::recursive_directory_iterator it(assetsRoot,fs::directory_options::skip_permission_denied,fsError),end;
+                    it!=end&&listed<500;it.increment(fsError)){
+                    if(fsError){fsError.clear();continue;}
+                    if(it.depth()>4){it.disable_recursion_pending();continue;}
+                    const auto entryPath=it->path();
+                    const auto relative=entryPath.lexically_relative(assetsRoot);
+                    if(it->is_directory(fsError)){
+                        ImGui::TextDisabled("[FOLDER] %s/",relative.generic_string().c_str());
+                        continue;
+                    }
+                    if(!it->is_regular_file(fsError))continue;
+                    const std::string ext=entryPath.extension().string();
+                    const bool model=ext==".obj"||ext==".fbx"||ext==".gltf"||ext==".glb";
+                    const bool texture=ext==".png"||ext==".jpg"||ext==".jpeg"||ext==".bmp"||ext==".tga";
+                    const bool audio=ext==".wav"||ext==".ogg"||ext==".mp3";
+                    const char* kind=model?"MODEL":texture?"TEXTURE":audio?"AUDIO":"FILE";
+                    const std::string label=std::string("[")+kind+"] "+relative.generic_string()+"##asset_"+std::to_string(listed);
+                    if(ImGui::Selectable(label.c_str(),false,0,ImVec2(0,44))){
+                        state.status="Asset selected: "+entryPath.filename().string();
+                    }
+                    ++listed;
+                }
+                if(listed==0)ImGui::TextDisabled("Assets folder is empty. Import assets using the toolbar.");
+                if(listed>=500)ImGui::TextDisabled("Showing first 500 files. Organise large projects into subfolders.");
+            }
+            ImGui::Separator();
+            ImGui::TextDisabled("SCENE REFERENCES");
             for(const auto e:world.Entities().Entities()){
                 const auto* c=world.Entities().Get<scene::MeshRendererComponent>(e);if(!c)continue;
                 const auto* n=world.Entities().Get<scene::Name>(e);const char* label=n?n->value.c_str():"Object";
-                if(!c->assetPath.empty()){any=true;ImGui::Text("MODEL  %s",label);ImGui::TextWrapped("%s",c->assetPath.c_str());}
-                if(!c->texturePath.empty()){any=true;ImGui::Text("TEXTURE  %s",label);ImGui::TextWrapped("%s",c->texturePath.c_str());}
+                if(!c->assetPath.empty())ImGui::TextWrapped("MODEL  %s: %s",label,c->assetPath.c_str());
+                if(!c->texturePath.empty())ImGui::TextWrapped("TEXTURE  %s: %s",label,c->texturePath.c_str());
             }
-            if(!any)ImGui::TextDisabled("No imported assets yet. Use Import OBJ or Import Texture in the top toolbar.");
             ImGui::EndChild();
         }else{
             ImGui::BeginChild("MobileCameraLighting",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
