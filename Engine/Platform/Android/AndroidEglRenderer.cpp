@@ -219,6 +219,8 @@ bool AndroidEglRenderer::Initialize(void* nativeWindow) {
 
     width_ = ANativeWindow_getWidth(window);
     height_ = ANativeWindow_getHeight(window);
+    viewportWidth_ = width_;
+    viewportHeight_ = height_;
     if (width_ < 1) width_ = 1;
     if (height_ < 1) height_ = 1;
     glViewport(0, 0, width_, height_);
@@ -291,7 +293,7 @@ void AndroidEglRenderer::DrawScene() {
     if(!program_||!vao_||submitted_.empty())return;
     using namespace gmc::math;
     const Mat4 view=Mat4::lookAt(cameraPosition_,cameraTarget_,{0,1,0});
-    const Mat4 projection=Mat4::perspective(radians(55.0f),static_cast<float>(width_)/static_cast<float>(height_),0.1f,100.0f);
+    const Mat4 projection=Mat4::perspective(radians(55.0f),static_cast<float>(viewportWidth_)/static_cast<float>(viewportHeight_),0.1f,100.0f);
     const Vec3 ld=lightDirection_.normalized();
     const Mat4 lightView=Mat4::lookAt(cameraTarget_-ld*18.0f,cameraTarget_,{0,1,0});
     const Mat4 lightSpace=Mat4::orthographic(-18,18,-18,18,0.1f,45.0f)*lightView;
@@ -305,7 +307,7 @@ void AndroidEglRenderer::DrawScene() {
         }
         glBindVertexArray(0);glUseProgram(0);glDisable(GL_POLYGON_OFFSET_FILL);glBindFramebuffer(GL_FRAMEBUFFER,0);
     }
-    glViewport(0,0,width_,height_);glUseProgram(program_);
+    glViewport(viewportX_,viewportY_,viewportWidth_,viewportHeight_);glUseProgram(program_);
     if(lightLocation_>=0)glUniform3f(lightLocation_,lightDirection_.x,lightDirection_.y,lightDirection_.z);
     if(ambientLocation_>=0)glUniform1f(ambientLocation_,ambient_);
     if(intensityLocation_>=0)glUniform1f(intensityLocation_,lightIntensity_);
@@ -346,6 +348,13 @@ void AndroidEglRenderer::ResetAssetCache() noexcept {
 void AndroidEglRenderer::SetCamera(math::Vec3 position, math::Vec3 target) noexcept {
     cameraPosition_ = position;
     cameraTarget_ = target;
+}
+
+void AndroidEglRenderer::SetSceneViewport(int x, int y, int width, int height) noexcept {
+    viewportX_ = std::clamp(x, 0, width_ - 1);
+    viewportY_ = std::clamp(y, 0, height_ - 1);
+    viewportWidth_ = std::clamp(width, 1, width_ - viewportX_);
+    viewportHeight_ = std::clamp(height, 1, height_ - viewportY_);
 }
 
 void AndroidEglRenderer::SetLighting(float ambient, float intensity, math::Vec3 direction) noexcept {
