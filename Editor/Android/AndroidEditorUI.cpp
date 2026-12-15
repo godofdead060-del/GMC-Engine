@@ -1,5 +1,6 @@
 #include "AndroidEditorUI.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
+#include "gmc/graphics/Mesh.hpp"
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
@@ -33,7 +34,11 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings);
     ImGui::TextColored({0.30f,0.68f,1.0f,1.0f},"GMC"); ImGui::SameLine(); ImGui::TextDisabled("ENGINE | ANDROID EDITOR");
     ImGui::SameLine();
-    if(ImGui::Button("+ Cube")&&!state.playing){auto e=world.CreateEntity("Cube");world.Entities().Add<scene::MeshRendererComponent>(e);state.selected=e;state.status="Cube created";}
+    if(ImGui::Button("+ Cube")&&!state.playing){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.status="Cube created";}
+    ImGui::SameLine();
+    if(ImGui::Button("+ Sphere")&&!state.playing){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.status="Sphere created";}
+    ImGui::SameLine();
+    if(ImGui::Button("+ Plane")&&!state.playing){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.status="Plane created";}
     ImGui::SameLine();
     if(ImGui::Button(state.playing?"Stop":"Play")){state.playing=!state.playing;state.status=state.playing?"Play mode":"Edit mode";}
     ImGui::SameLine();
@@ -80,7 +85,7 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
         ImGui::EndDisabled();
     }
     auto* mesh=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
-    if(mesh){ImGui::Spacing();ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::BeginDisabled(state.playing);ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::EndDisabled();ImGui::TextDisabled("Android mesh import is not enabled yet.");}
+    if(mesh){ImGui::Spacing();ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::BeginDisabled(state.playing);ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);ImGui::EndDisabled();if(!mesh->assetPath.empty())ImGui::TextWrapped("Asset: %s",mesh->assetPath.c_str());}
     else ImGui::TextDisabled("No Mesh Renderer component");
     ImGui::BeginDisabled(state.playing);
     if(ImGui::Button("Delete Object",{ -1,38})){world.DestroyEntity(state.selected);state.selected={};state.status="Object deleted";}
