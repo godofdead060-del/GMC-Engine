@@ -10,6 +10,7 @@
 #include "gmc/graphics/Camera.hpp"
 #include "gmc/graphics/Renderer.hpp"
 #include "gmc/graphics/Mesh.hpp"
+#include "gmc/graphics/TerrainTools.hpp"
 #include "gmc/assets/AssetScanner.hpp"
 #include "gmc/assets/ObjImporter.hpp"
 #include "gmc/physics/PhysicsWorld.hpp"
@@ -106,6 +107,13 @@ int main(){
     auto terrain=gmc::graphics::MeshFactory::Terrain(10,8,16,12,1.0f,0.2f);
     assert(terrain.IsValid()&&terrain.vertices.size()==221&&terrain.indices.size()==16u*12u*6u);
     const auto terrainBounds=terrain.CalculateBounds();assert(terrainBounds.max.y>terrainBounds.min.y);
+    const float terrainBefore=terrain.vertices[terrain.vertices.size()/2].position.y;
+    assert(gmc::graphics::TerrainTools::Sculpt(terrain,{0,0},2.0f,1.0f));
+    assert(terrain.vertices[terrain.vertices.size()/2].position.y>terrainBefore);
+    assert(gmc::graphics::TerrainTools::Paint(terrain,{0,0},2.0f,{0.2f,0.8f,0.15f},1.0f));
+    const auto& painted=terrain.vertices[terrain.vertices.size()/2].color;
+    assert(painted.y>painted.x&&painted.y>painted.z);
+    assert(!gmc::graphics::TerrainTools::Sculpt(terrain,{0,0},0.0f,1.0f));
     // OBJ importer: polygon triangulation, negative indices, UVs and generated normals.
     {
         std::istringstream obj(
