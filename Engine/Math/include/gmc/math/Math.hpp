@@ -98,6 +98,11 @@ struct Mat4 {
         m.data[0]=f/aspect; m.data[5]=f; m.data[10]=(farPlane+nearPlane)/(nearPlane-farPlane);
         m.data[11]=-1.0f; m.data[14]=(2.0f*farPlane*nearPlane)/(nearPlane-farPlane); return m;
     }
+    [[nodiscard]] static Mat4 orthographic(float left,float right,float bottom,float top,float nearPlane,float farPlane) {
+        if(std::abs(right-left)<=epsilon||std::abs(top-bottom)<=epsilon||std::abs(farPlane-nearPlane)<=epsilon) throw std::invalid_argument("Invalid orthographic parameters");
+        Mat4 m=identity();m.data[0]=2.0f/(right-left);m.data[5]=2.0f/(top-bottom);m.data[10]=-2.0f/(farPlane-nearPlane);
+        m.data[12]=-(right+left)/(right-left);m.data[13]=-(top+bottom)/(top-bottom);m.data[14]=-(farPlane+nearPlane)/(farPlane-nearPlane);return m;
+    }
     [[nodiscard]] static Mat4 lookAt(Vec3 eye,Vec3 target,Vec3 up) noexcept {
         const Vec3 f=(target-eye).normalized(), s=Vec3::cross(f,up).normalized(), u=Vec3::cross(s,f);
         Mat4 m=identity(); m.data[0]=s.x;m.data[4]=s.y;m.data[8]=s.z;
