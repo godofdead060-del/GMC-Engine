@@ -40,6 +40,7 @@ public:
             if (!name || !transform) continue;
             if (!IsFinite(transform->value)) return false;
 
+            (void)sourceGeneration; // Source generations are retained in the file for diagnostics; IDs are remapped on load.
             std::int64_t parentIndex = -1;
             if (const auto* parent = registry.Get<Parent>(entity)) {
                 if (registry.Valid(parent->entity)) parentIndex = parent->entity.index;
