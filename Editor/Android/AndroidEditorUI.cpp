@@ -3,6 +3,7 @@
 #include "gmc/scene/ProjectSerializer.hpp"
 #include "gmc/graphics/Mesh.hpp"
 #include "gmc/graphics/TerrainTools.hpp"
+#include "gmc/core/Profiler.hpp"
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
@@ -357,6 +358,28 @@ void DrawViewportControls(EditorState& state,float w,float h){
     ImGui::DragFloat3("Light direction",&state.lightDirection.x,0.02f,-1.0f,1.0f);
     ImGui::End();
 }
+void DrawProfilerContents(){
+    if(ImGui::Button("Reset profiler"))gmc::core::Profiler::Reset();
+    ImGui::Separator();
+    ImGui::TextDisabled("CPU PROFILE SAMPLES");
+    const auto samples=gmc::core::Profiler::Snapshot();
+    if(samples.empty()){ImGui::TextDisabled("No samples yet. Runtime scopes appear while the engine is running.");return;}
+    for(const auto& sample:samples){
+        ImGui::Text("%s",sample.name.c_str());
+        ImGui::Text("Calls: %llu  Last: %.3f ms  Avg: %.3f ms",
+            static_cast<unsigned long long>(sample.calls),sample.lastMilliseconds,sample.AverageMilliseconds());
+        ImGui::Text("Min: %.3f ms  Max: %.3f ms  Total: %.3f ms",
+            sample.minimumMilliseconds,sample.maximumMilliseconds,sample.totalMilliseconds);
+        ImGui::Separator();
+    }
+}
+void DrawProfilerPanel(){
+    ImGui::SetNextWindowPos({300,180},ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize({380,300},ImGuiCond_FirstUseEver);
+    ImGui::Begin("Performance Profiler",nullptr,ImGuiWindowFlags_None);
+    DrawProfilerContents();
+    ImGui::End();
+}
 void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float h){
     const float right=std::clamp(w*0.25f,250.0f,330.0f);
     ImGui::SetNextWindowPos({245,h-106},ImGuiCond_FirstUseEver);ImGui::SetNextWindowSize({std::max(220.0f,w-245.0f-right),106},ImGuiCond_FirstUseEver);
@@ -395,9 +418,9 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSizeConstraints({d.x,220.0f},{d.x,std::max(220.0f,d.y-104.0f)});
         ImGui::Begin("Mobile Workspace",nullptr,ImGuiWindowFlags_NoCollapse);
-        const char* tabs[]={"Hierarchy","Inspector","Assets","Camera"};
-        const float tabWidth=std::max(70.0f,(d.x-30.0f)/4.0f);
-        for(int i=0;i<4;++i){if(i)ImGui::SameLine();if(ImGui::Button(tabs[i],{tabWidth,62.0f}))state.mobilePanel=i;}
+        const char* tabs[]={"Hierarchy","Inspector","Assets","Camera","Profiler"};
+        const float tabWidth=std::max(62.0f,(d.x-30.0f)/5.0f);
+        for(int i=0;i<5;++i){if(i)ImGui::SameLine();if(ImGui::Button(tabs[i],{tabWidth,62.0f}))state.mobilePanel=i;}
         ImGui::Separator();
         if(state.mobilePanel==0){
             ImGui::TextDisabled("SCENE OBJECTS");
@@ -547,7 +570,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 if(!c->texturePath.empty())ImGui::TextWrapped("TEXTURE  %s: %s",label,c->texturePath.c_str());
             }
             ImGui::EndChild();
-        }else{
+        }else if(state.mobilePanel==3){
             ImGui::BeginChild("MobileCameraLighting",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
             ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Orbit",&state.orbitYaw,-math::pi,math::pi);
             ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Elevation",&state.orbitPitch,-1.35f,1.35f);
@@ -557,13 +580,17 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             ImGui::SliderFloat("Ambient",&state.ambientLight,0.0f,1.0f);
             ImGui::SliderFloat("Sun intensity",&state.directionalLight,0.0f,2.0f);
             ImGui::EndChild();
+        }else{
+            ImGui::BeginChild("MobileProfiler",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
+            DrawProfilerContents();
+            ImGui::EndChild();
         }
         ImGui::End();
         DrawTransformGizmo(world,state,d.x,d.y);
         return;
     }
     DrawTransformGizmo(world,state,d.x,d.y);
-    DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(world,state,d.x,d.y);DrawViewportControls(state,d.x,d.y);
+    DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(world,state,d.x,d.y);DrawViewportControls(state,d.x,d.y);DrawProfilerPanel();
 }
 
 } // namespace gmc::editor::android
