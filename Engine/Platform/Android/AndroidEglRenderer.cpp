@@ -52,9 +52,14 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "in vec3 vNormal;\n"
         "uniform vec3 uLightDirection;\n"
         "uniform vec3 uBaseColor;\n"
+        "uniform float uAmbient;\n"
+        "uniform float uLightIntensity;\n"
         "out vec4 outColor;\n"
-        "void main(){ vec3 n=normalize(vNormal); float diffuse=max(dot(n,normalize(-uLightDirection)),0.0); "
-        "vec3 lit=uBaseColor*(0.22+0.78*diffuse); outColor=vec4(lit,1.0); }\n";
+        "void main(){ vec3 n=normalize(vNormal); vec3 l=normalize(-uLightDirection); "
+        "float diffuse=max(dot(n,l),0.0); vec3 v=normalize(vec3(0.0,0.0,1.0)); "
+        "float spec=pow(max(dot(reflect(-l,n),v),0.0),24.0)*0.12; "
+        "vec3 lit=uBaseColor*(uAmbient+uLightIntensity*diffuse)+vec3(spec); "
+        "outColor=vec4(clamp(lit,0.0,1.0),1.0); }\n";
 
     const GLuint vs = CompileShader(GL_VERTEX_SHADER, vertexShader);
     const GLuint fs = CompileShader(GL_FRAGMENT_SHADER, fragmentShader);
@@ -91,6 +96,8 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     modelLocation_ = glGetUniformLocation(program_, "uModel");
     lightLocation_ = glGetUniformLocation(program_, "uLightDirection");
     colorLocation_ = glGetUniformLocation(program_, "uBaseColor");
+    ambientLocation_ = glGetUniformLocation(program_, "uAmbient");
+    intensityLocation_ = glGetUniformLocation(program_, "uLightIntensity");
 
     // Initial backend uses a unit cube mesh; scene entities supply their own transforms and colors.
     static constexpr float vertices[] = {
@@ -137,6 +144,7 @@ void AndroidEglRenderer::DestroyScenePipeline() noexcept {
     if (program_) glDeleteProgram(program_);
     ebo_ = vbo_ = vao_ = program_ = 0;
     mvpLocation_ = modelLocation_ = lightLocation_ = colorLocation_ = -1;
+    ambientLocation_ = intensityLocation_ = -1;
 }
 
 bool AndroidEglRenderer::Initialize(void* nativeWindow) {
@@ -198,12 +206,14 @@ void AndroidEglRenderer::Submit(const graphics::RenderItem& item) {
 void AndroidEglRenderer::DrawScene() {
     if (!program_ || !vao_ || submitted_.empty()) return;
     using namespace gmc::math;
-    const Mat4 view = Mat4::lookAt({3.2f, 2.4f, 4.2f}, {0,0,0}, {0,1,0});
+    const Mat4 view = Mat4::lookAt(cameraPosition_, cameraTarget_, {0,1,0});
     const Mat4 projection = Mat4::perspective(radians(55.0f),
         static_cast<float>(width_) / static_cast<float>(height_), 0.1f, 100.0f);
 
     glUseProgram(program_);
-    if (lightLocation_ >= 0) glUniform3f(lightLocation_, -0.5f, -1.0f, -0.4f);
+    if (lightLocation_ >= 0) glUniform3f(lightLocation_, lightDirection_.x, lightDirection_.y, lightDirection_.z);
+    if (ambientLocation_ >= 0) glUniform1f(ambientLocation_, ambient_);
+    if (intensityLocation_ >= 0) glUniform1f(intensityLocation_, lightIntensity_);
     glBindVertexArray(vao_);
     for (const auto& item : submitted_) {
         const Mat4 mvp = projection * view * item.model;
@@ -225,6 +235,17 @@ void AndroidEglRenderer::DrawScene() {
 
 void AndroidEglRenderer::EndFrame() {
     DrawScene();
+}
+
+void AndroidEglRenderer::SetCamera(math::Vec3 position, math::Vec3 target) noexcept {
+    cameraPosition_ = position;
+    cameraTarget_ = target;
+}
+
+void AndroidEglRenderer::SetLighting(float ambient, float intensity, math::Vec3 direction) noexcept {
+    ambient_ = math::clamp(ambient, 0.0f, 1.0f);
+    lightIntensity_ = math::clamp(intensity, 0.0f, 2.0f);
+    lightDirection_ = direction.normalized();
 }
 
 void AndroidEglRenderer::PresentFrame() {
