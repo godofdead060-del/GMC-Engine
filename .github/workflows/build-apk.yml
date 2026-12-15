@@ -1,4 +1,5 @@
 name: GMC Engine Build and Test
+# Run the complete quality gate on feature branches before integration.
 
 on:
   workflow_dispatch:
