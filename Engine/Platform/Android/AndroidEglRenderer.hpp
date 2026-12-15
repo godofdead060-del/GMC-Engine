@@ -35,6 +35,8 @@ private:
     int intensityLocation_{-1};
     int roughnessLocation_{-1};
     int metallicLocation_{-1};
+    int textureLocation_{-1};
+    int hasTextureLocation_{-1};
     int width_{1};
     int height_{1};
     math::Vec3 cameraPosition_{3.2f, 2.4f, 4.2f};
@@ -45,7 +47,9 @@ private:
     std::vector<graphics::RenderItem> submitted_;
     struct GpuMesh { unsigned int vao{0},vbo{0},ebo{0}; int indexCount{0}; };
     std::unordered_map<const graphics::MeshData*,GpuMesh> meshCache_;
+    std::unordered_map<const graphics::TextureData*,unsigned int> textureCache_;
     GpuMesh* UploadMesh(const graphics::MeshData& mesh);
+    unsigned int UploadTexture(const graphics::TextureData& texture);
 
     bool CreateScenePipeline();
     void DestroyScenePipeline() noexcept;
