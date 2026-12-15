@@ -20,6 +20,7 @@
 #include "gmc/core/Profiler.hpp"
 #include "gmc/animation/AnimationSystem.hpp"
 #include "gmc/audio/AudioMixer.hpp"
+#include "gmc/scripting/VisualGraph.hpp"
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -152,6 +153,26 @@ int main(){
     assert(profile.size()==1&&profile[0].name=="unit-test"&&profile[0].calls==2);
     assert(profile[0].totalMilliseconds>=0.0&&profile[0].AverageMilliseconds()>=0.0);
     gmc::core::Profiler::Reset();assert(gmc::core::Profiler::Snapshot().empty());
+    // Visual scripting graph evaluates connected arithmetic nodes and rejects invalid divisions.
+    {
+        gmc::scripting::VisualGraph graph;
+        using gmc::scripting::FloatNode;
+        using gmc::scripting::NodeType;
+        assert(graph.AddNode({1,NodeType::Constant,6.0f}));
+        assert(graph.AddNode({2,NodeType::Constant,7.0f}));
+        assert(graph.AddNode({3,NodeType::Multiply,0.0f}));
+        assert(graph.AddNode({4,NodeType::Constant,2.0f}));
+        assert(graph.AddNode({5,NodeType::Add,0.0f}));
+        assert(graph.Connect(1,3));
+        assert(graph.Connect(2,3,true));
+        assert(graph.Connect(3,5));
+        assert(graph.Connect(4,5,true));
+        float result=0.0f;
+        assert(graph.Evaluate(5,result)&&near(result,44.0f));
+        assert(graph.SetConstant(1,5.0f));
+        assert(graph.Evaluate(5,result)&&near(result,37.0f));
+        assert(!graph.AddNode({1,NodeType::Constant,0.0f}));
+    }
     // PCM mixer handles mono-to-stereo conversion, pan, volume and voice lifetime.
     {
         auto clip=std::make_shared<gmc::audio::AudioClip>();
