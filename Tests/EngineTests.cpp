@@ -17,6 +17,7 @@
 #include "gmc/core/EventBus.hpp"
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <atomic>
 #include <cassert>
 #include <cmath>
