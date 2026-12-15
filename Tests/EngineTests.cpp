@@ -39,6 +39,9 @@ int main(){
     world.Entities().Add<gmc::scene::MeshRendererComponent>(entity, gmc::scene::MeshRendererComponent{{0.2f,0.4f,0.8f},true});
     assert(world.Entities().Get<gmc::scene::MeshRendererComponent>(entity)->visible);
     world.Entities().Get<gmc::scene::MeshRendererComponent>(entity)->assetPath = "Assets/meshes/player.obj";
+    world.Entities().Get<gmc::scene::MeshRendererComponent>(entity)->roughness = 0.2f;
+    world.Entities().Get<gmc::scene::MeshRendererComponent>(entity)->metallic = 0.7f;
+    world.Entities().Get<gmc::scene::MeshRendererComponent>(entity)->texturePath = "Assets/textures/player.rgba";
     gmc::graphics::RenderItem renderItem;renderItem.model=world.WorldMatrix(entity);renderItem.color={0.2f,0.4f,0.8f};
     assert(near(renderItem.color.y,0.4f));
     gmc::physics::Aabb a{{0,0,0},{2,2,2}},b{{1,1,1},{3,3,3}},c{{3,3,3},{4,4,4}};
@@ -65,6 +68,8 @@ int main(){
     assert(loadedMesh && loadedMesh->visible);
     assert(loadedMesh->assetPath == "Assets/meshes/player.obj");
     assert(near(loadedMesh->color.z, 0.8f));
+    assert(near(loadedMesh->roughness,0.2f)&&near(loadedMesh->metallic,0.7f));
+    assert(loadedMesh->texturePath=="Assets/textures/player.rgba");
     const auto loadedParent=gmc::ecs::Entity{parent.index,loaded.Entities().GenerationAt(parent.index)};
     const auto loadedChild=gmc::ecs::Entity{child.index,loaded.Entities().GenerationAt(child.index)};
     assert(loaded.Entities().Has<gmc::scene::Parent>(loadedChild));
