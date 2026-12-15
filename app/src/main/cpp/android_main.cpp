@@ -9,6 +9,7 @@
 #include <jni.h>
 #include <cmath>
 #include <mutex>
+#include <fstream>
 #include <imgui.h>
 #include <backends/imgui_impl_android.h>
 #include <backends/imgui_impl_opengl3.h>
@@ -35,6 +36,7 @@ struct State {
     bool uiReady{false};
     std::mutex importMutex;
     std::string pendingModelPath;
+    std::string pendingTexturePath;
 };
 State* gState = nullptr;
 
@@ -52,6 +54,17 @@ void LaunchModelPicker(android_app* app) {
     if(env->ExceptionCheck()){env->ExceptionDescribe();env->ExceptionClear();}
     if(cls)env->DeleteLocalRef(cls);
     if(attached)app->activity->vm->DetachCurrentThread();
+}
+
+void LaunchTexturePicker(android_app* app) {
+    if(!app||!app->activity||!app->activity->vm)return;
+    JNIEnv* env=nullptr;bool attached=false;
+    if(app->activity->vm->GetEnv(reinterpret_cast<void**>(&env),JNI_VERSION_1_6)!=JNI_OK){if(app->activity->vm->AttachCurrentThread(&env,nullptr)!=JNI_OK)return;attached=true;}
+    jclass cls=env->GetObjectClass(app->activity->clazz);
+    jmethodID method=cls?env->GetMethodID(cls,"openTexturePicker","()V"):nullptr;
+    if(method)env->CallVoidMethod(app->activity->clazz,method);
+    if(env->ExceptionCheck()){env->ExceptionDescribe();env->ExceptionClear();}
+    if(cls)env->DeleteLocalRef(cls);if(attached)app->activity->vm->DetachCurrentThread();
 }
 
 void ShutdownEditorUI(State& state) {
@@ -135,8 +148,29 @@ void android_main(android_app* app) {
         }
 
         if (state.ready && !app->destroyRequested) {
-            std::string importedPath;
-            { std::lock_guard<std::mutex> lock(state.importMutex); importedPath.swap(state.pendingModelPath); }
+            std::string importedPath, importedTexturePath;
+            { std::lock_guard<std::mutex> lock(state.importMutex); importedPath.swap(state.pendingModelPath); importedTexturePath.swap(state.pendingTexturePath); }
+            if(!importedTexturePath.empty()){
+                std::ifstream input(importedTexturePath,std::ios::binary);
+                unsigned char header[8]{};std::uint32_t width=0,height=0;
+                if(input.read(reinterpret_cast<char*>(header),8)){
+                    width=(std::uint32_t(header[0])<<24)|(std::uint32_t(header[1])<<16)|(std::uint32_t(header[2])<<8)|header[3];
+                    height=(std::uint32_t(header[4])<<24)|(std::uint32_t(header[5])<<16)|(std::uint32_t(header[6])<<8)|header[7];
+                    auto texture=std::make_shared<gmc::graphics::TextureData>();texture->width=width;texture->height=height;
+                    const std::uint64_t bytes=std::uint64_t(width)*height*4u;
+                    if(bytes>0&&bytes<=64ull*1024ull*1024ull){
+                        texture->rgba.resize(static_cast<std::size_t>(bytes));
+                        if(input.read(reinterpret_cast<char*>(texture->rgba.data()),static_cast<std::streamsize>(bytes))&&texture->IsValid()){
+                            auto entity=state.editor.selected;
+                            if(!state.world.Entities().Valid(entity)||!state.world.Entities().Has<gmc::scene::MeshRendererComponent>(entity)){
+                                entity=state.world.CreateEntity("Textured Object");state.world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
+                            }
+                            auto* component=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
+                            component->albedoTexture=std::move(texture);component->texturePath=importedTexturePath;state.editor.selected=entity;state.editor.status="Texture imported";
+                        } else state.editor.status="Invalid texture file";
+                    } else state.editor.status="Texture exceeds size limit";
+                } else state.editor.status="Texture read failed";
+            }
             if(!importedPath.empty()){
                 auto mesh=std::make_shared<gmc::graphics::MeshData>();
                 const auto result=gmc::assets::ObjImporter::Load(importedPath,*mesh);
@@ -170,6 +204,7 @@ void android_main(android_app* app) {
                 item.model = state.world.WorldMatrix(entity);
                 item.color = mesh->color;
                 item.mesh = mesh->meshData.get();
+                item.albedoTexture = mesh->albedoTexture.get();
                 item.roughness = mesh->roughness;
                 item.metallic = mesh->metallic;
                 state.renderer.Submit(item);
@@ -182,6 +217,7 @@ void android_main(android_app* app) {
                 ImGui::NewFrame();
                 gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath);
                 if(state.editor.requestModelImport){state.editor.requestModelImport=false;LaunchModelPicker(app);}
+                if(state.editor.requestTextureImport){state.editor.requestTextureImport=false;LaunchTexturePicker(app);}
                 ImGui::Render();
                 ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
             }
@@ -204,4 +240,12 @@ Java_com_gmc_engine_MainActivity_nativeOnModelPicked(JNIEnv* env,jclass,jstring 
     const std::string path(raw);
     env->ReleaseStringUTFChars(pathValue,raw);
     { std::lock_guard<std::mutex> lock(gState->importMutex); gState->pendingModelPath=path; }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_gmc_engine_MainActivity_nativeOnTexturePicked(JNIEnv* env,jclass,jstring pathValue){
+    if(!gState||!pathValue)return;
+    const char* raw=env->GetStringUTFChars(pathValue,nullptr);if(!raw)return;
+    const std::string path(raw);env->ReleaseStringUTFChars(pathValue,raw);
+    {std::lock_guard<std::mutex> lock(gState->importMutex);gState->pendingTexturePath=path;}
 }
