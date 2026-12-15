@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <vector>
 namespace gmc::graphics {
-struct Vertex { math::Vec3 position{};math::Vec3 normal{0,1,0};math::Vec2 uv{}; };
+struct Vertex { math::Vec3 position{};math::Vec3 normal{0,1,0};math::Vec2 uv{};math::Vec3 color{1,1,1}; };
 struct Bounds { math::Vec3 min{},max{}; };
 struct MeshData {
     std::vector<Vertex> vertices;std::vector<std::uint32_t> indices;
