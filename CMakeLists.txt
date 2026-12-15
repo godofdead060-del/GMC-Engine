@@ -27,7 +27,7 @@ target_compile_features(gmc_ecs INTERFACE cxx_std_20)
 add_library(gmc_scene INTERFACE)
 target_include_directories(gmc_scene INTERFACE Engine/Scene/include)
 target_link_libraries(gmc_scene INTERFACE gmc_ecs gmc_math gmc_graphics)
-target_include_directories(gmc_scene INTERFACE Engine/Animation/include)
+target_include_directories(gmc_scene INTERFACE Engine/Animation/include Engine/Audio/include)
 
 add_library(gmc_physics INTERFACE)
 target_include_directories(gmc_physics INTERFACE Engine/Physics/include)
