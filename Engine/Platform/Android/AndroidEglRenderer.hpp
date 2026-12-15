@@ -3,12 +3,14 @@
 #include <EGL/egl.h>
 #include <android/native_window.h>
 #include <cstdint>
+#include <vector>
 
 namespace gmc::platform::android {
 class AndroidEglRenderer final : public graphics::Renderer {
 public:
     bool Initialize(void* nativeWindow) override;
     void BeginFrame(const graphics::ClearColor& color) override;
+    void Submit(const graphics::RenderItem& item) override;
     void EndFrame() override;
     void Shutdown() noexcept override;
     graphics::Backend GetBackend() const noexcept override { return graphics::Backend::OpenGLES3; }
@@ -24,9 +26,10 @@ private:
     int mvpLocation_{-1};
     int modelLocation_{-1};
     int lightLocation_{-1};
+    int colorLocation_{-1};
     int width_{1};
     int height_{1};
-    std::uint32_t frame_{0};
+    std::vector<graphics::RenderItem> submitted_;
 
     bool CreateScenePipeline();
     void DestroyScenePipeline() noexcept;
