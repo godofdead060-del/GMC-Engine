@@ -9,6 +9,7 @@ namespace gmc::editor::android {
 struct EditorState {
     ecs::Entity selected{};
     bool playing{false};
+    std::unique_ptr<scene::World> editSnapshot{};
     bool requestModelImport{false};
     bool requestTextureImport{false};
     std::string status{"Ready"};
