@@ -331,6 +331,13 @@ void AndroidEglRenderer::EndFrame() {
     DrawScene();
 }
 
+void AndroidEglRenderer::ResetAssetCache() noexcept {
+    for(auto& [key,gpu]:meshCache_){(void)key;if(gpu.ebo)glDeleteBuffers(1,&gpu.ebo);if(gpu.vbo)glDeleteBuffers(1,&gpu.vbo);if(gpu.vao)glDeleteVertexArrays(1,&gpu.vao);}
+    meshCache_.clear();
+    for(auto& [key,id]:textureCache_){(void)key;if(id)glDeleteTextures(1,&id);}
+    textureCache_.clear();
+}
+
 void AndroidEglRenderer::SetCamera(math::Vec3 position, math::Vec3 target) noexcept {
     cameraPosition_ = position;
     cameraTarget_ = target;
