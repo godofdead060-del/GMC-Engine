@@ -1,5 +1,6 @@
 #include "AndroidEditorUI.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
+#include "gmc/scene/ProjectSerializer.hpp"
 #include "gmc/graphics/Mesh.hpp"
 #include <imgui.h>
 #include <algorithm>
@@ -28,7 +29,7 @@ void SetEditorStyle() {
     c[ImGuiCol_HeaderHovered] = ImVec4(0.17f,0.37f,0.57f,1.0f);
     c[ImGuiCol_CheckMark] = ImVec4(0.30f,0.68f,1.0f,1.0f);
 }
-void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath) {
+void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath) {
     const float width=ImGui::GetIO().DisplaySize.x;
     ImGui::SetNextWindowPos({0,0},ImGuiCond_Always); ImGui::SetNextWindowSize({width,58},ImGuiCond_Always);
     ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings);
@@ -55,9 +56,18 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
         }
     }
     ImGui::SameLine();
-    if(ImGui::Button("Save")){state.status=scene::SceneSerializer::Save(world,scenePath)?"Scene saved":"Save failed";}
+    if(ImGui::Button("Save Project")){
+        const bool sceneSaved=scene::SceneSerializer::Save(world,scenePath);
+        const bool projectSaved=sceneSaved&&scene::ProjectSerializer::Save({world.GetName(),scenePath},projectPath);
+        state.status=projectSaved?"Project saved":"Project save failed";
+    }
     ImGui::SameLine();
-    if(ImGui::Button("Load")&&!state.playing){if(scene::SceneSerializer::Load(world,scenePath)){state.selected={};const auto entities=world.Entities().Entities();if(!entities.empty())state.selected=entities.front();state.status="Scene loaded";}else state.status="Load failed";}
+    if(ImGui::Button("Load Project")&&!state.playing){
+        scene::ProjectData project;
+        if(scene::ProjectSerializer::Load(project,projectPath)&&scene::SceneSerializer::Load(world,project.startupScene)){
+            state.selected={};const auto entities=world.Entities().Entities();if(!entities.empty())state.selected=entities.front();state.status="Project loaded";
+        }else state.status="Project load failed";
+    }
     ImGui::SameLine(); ImGui::TextDisabled("%s",state.status.c_str());
     ImGui::End();
 }
@@ -130,8 +140,8 @@ void DrawBottomPanel(float w,float h){
     ImGui::End();
 }
 }
-void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string& scenePath){
+void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
     static bool styled=false;if(!styled){SetEditorStyle();styled=true;}
-    const auto d=ImGui::GetIO().DisplaySize;DrawToolbar(world,state,scenePath);DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(d.x,d.y);DrawViewportControls(state,d.x,d.y);
+    const auto d=ImGui::GetIO().DisplaySize;DrawToolbar(world,state,scenePath,projectPath);DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(d.x,d.y);DrawViewportControls(state,d.x,d.y);
 }
 }
