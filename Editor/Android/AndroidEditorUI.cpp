@@ -198,6 +198,95 @@ void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float
 }
 void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
     static bool styled=false;if(!styled){SetEditorStyle();styled=true;}
-    const auto d=ImGui::GetIO().DisplaySize;DrawToolbar(world,state,scenePath,projectPath);DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(world,state,d.x,d.y);DrawViewportControls(state,d.x,d.y);
-}
+    const auto d=ImGui::GetIO().DisplaySize;
+    DrawToolbar(world,state,scenePath,projectPath);
+    // A phone cannot fit a 245px hierarchy and a 250px inspector beside its
+    // viewport. Use a full-width 3D view with a touch-sized bottom workspace.
+    if(d.x<900.0f){
+        constexpr float dockHeight=210.0f;
+        ImGui::SetNextWindowPos({0.0f,std::max(64.0f,d.y-dockHeight)},ImGuiCond_Always);
+        ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_Always);
+        ImGui::Begin("Mobile Workspace",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoSavedSettings);
+        const char* tabs[]={"Hierarchy","Inspector","Assets","Camera"};
+        const float tabWidth=std::max(64.0f,(d.x-30.0f)/4.0f);
+        for(int i=0;i<4;++i){if(i)ImGui::SameLine();if(ImGui::Button(tabs[i],{tabWidth,42.0f}))state.mobilePanel=i;}
+        ImGui::Separator();
+        if(state.mobilePanel==0){
+            ImGui::TextDisabled("SCENE OBJECTS");
+            ImGui::BeginChild("MobileHierarchyList",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
+            for(const auto e:world.Entities().Entities()){
+                const auto* n=world.Entities().Get<scene::Name>(e);if(!n)continue;
+                char label[160]{};std::snprintf(label,sizeof(label),"%s  [%u]",n->value.c_str(),e.index);
+                if(ImGui::Selectable(label,state.selected==e,0,ImVec2(0,36)))state.selected=e;
+            }
+            ImGui::EndChild();
+        }else if(state.mobilePanel==1){
+            if(!world.Entities().Valid(state.selected)){ImGui::TextDisabled("Select an object in Hierarchy.");}
+            else{
+                auto* name=world.Entities().Get<scene::Name>(state.selected);
+                auto* tr=world.Entities().Get<scene::TransformComponent>(state.selected);
+                auto* mesh=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
+                ImGui::BeginChild("MobileInspector",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
+                ImGui::BeginDisabled(state.playing);
+                if(name){char b[128]{};std::snprintf(b,sizeof(b),"%s",name->value.c_str());if(ImGui::InputText("Name",b,sizeof(b)))name->value=b;}
+                if(tr){
+                    ImGui::Text("Transform");
+                    ImGui::DragFloat3("Position",&tr->value.position.x,0.04f);
+                    ImGui::DragFloat3("Scale",&tr->value.scale.x,0.04f,0.01f,100.0f);
+                    math::Quaternion q=tr->value.rotation.normalized();
+                    const float sr=2.0f*(q.w*q.x+q.y*q.z),cr=1.0f-2.0f*(q.x*q.x+q.y*q.y);
+                    const float sp=2.0f*(q.w*q.y-q.z*q.x);
+                    const float pitch=std::abs(sp)>=1.0f?std::copysign(math::pi/2.0f,sp):std::asin(sp);
+                    const float sy=2.0f*(q.w*q.z+q.x*q.y),cy=1.0f-2.0f*(q.y*q.y+q.z*q.z);
+                    float e[3]={math::degrees(std::atan2(sr,cr)),math::degrees(pitch),math::degrees(std::atan2(sy,cy))};
+                    if(ImGui::DragFloat3("Rotation XYZ",e,0.7f)){
+                        const auto x=math::Quaternion::axisAngle({1,0,0},math::radians(e[0]));
+                        const auto y=math::Quaternion::axisAngle({0,1,0},math::radians(e[1]));
+                        const auto z=math::Quaternion::axisAngle({0,0,1},math::radians(e[2]));
+                        tr->value.rotation=(z*y*x).normalized();
+                    }
+                }
+                if(mesh){ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);}
+                ImGui::EndDisabled();
+                if(ImGui::Button("Duplicate",{120,42})&&!state.playing){
+                    const auto source=state.selected;const auto* sn=world.Entities().Get<scene::Name>(source);
+                    const auto* st=world.Entities().Get<scene::TransformComponent>(source);const auto* sm=world.Entities().Get<scene::MeshRendererComponent>(source);
+                    const auto copy=world.CreateEntity((sn?sn->value:std::string("Object"))+" Copy");
+                    if(st)world.Entities().Get<scene::TransformComponent>(copy)->value=st->value;
+                    if(auto* ct=world.Entities().Get<scene::TransformComponent>(copy))ct->value.position.x+=1.0f;
+                    if(sm)world.Entities().Add<scene::MeshRendererComponent>(copy,*sm);
+                    if(const auto* p=world.Entities().Get<scene::Parent>(source))world.SetParent(copy,p->entity);
+                    state.selected=copy;state.status="Object duplicated";
+                }
+                ImGui::SameLine();
+                if(ImGui::Button("Delete",{120,42})&&!state.playing){world.DestroyEntity(state.selected);state.selected={};state.status="Object deleted";}
+                ImGui::EndChild();
+            }
+        }else if(state.mobilePanel==2){
+            ImGui::TextDisabled("PROJECT ASSETS");
+            ImGui::BeginChild("MobileAssetsList",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
+            bool any=false;
+            for(const auto e:world.Entities().Entities()){
+                const auto* c=world.Entities().Get<scene::MeshRendererComponent>(e);if(!c)continue;
+                const auto* n=world.Entities().Get<scene::Name>(e);const char* label=n?n->value.c_str():"Object";
+                if(!c->assetPath.empty()){any=true;ImGui::Text("MODEL  %s",label);ImGui::TextWrapped("%s",c->assetPath.c_str());}
+                if(!c->texturePath.empty()){any=true;ImGui::Text("TEXTURE  %s",label);ImGui::TextWrapped("%s",c->texturePath.c_str());}
+            }
+            if(!any)ImGui::TextDisabled("No imported assets yet. Use Import OBJ or Import Texture in the top toolbar.");
+            ImGui::EndChild();
+        }else{
+            ImGui::BeginChild("MobileCameraLighting",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
+            ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Orbit",&state.orbitYaw,-math::pi,math::pi);
+            ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Elevation",&state.orbitPitch,-1.35f,1.35f);
+            ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Distance",&state.orbitDistance,2.0f,30.0f);
+            if(ImGui::Button("Reset Camera",{130,40})){state.orbitYaw=0.72f;state.orbitPitch=0.42f;state.orbitDistance=6.0f;state.cameraTarget={0,0,0};}
+            ImGui::SameLine();ImGui::Checkbox("Shadows",&state.shadowsEnabled);
+            ImGui::SliderFloat("Ambient",&state.ambientLight,0.0f,1.0f);
+            ImGui::SliderFloat("Sun intensity",&state.directionalLight,0.0f,2.0f);
+            ImGui::EndChild();
+        }
+        ImGui::End();
+        return;
+    }
+    DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(world,state,d.x,d.y);DrawViewportControls(state,d.x,d.y);
 }
