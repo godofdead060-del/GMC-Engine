@@ -10,7 +10,7 @@ namespace gmc::scene {
 struct Name { std::string value; };
 struct TransformComponent { math::Transform value{}; };
 struct CameraComponent { float verticalFov{math::radians(60.0f)}; float nearPlane{0.1f}; float farPlane{1000.0f}; bool primary{false}; };
-struct MeshRendererComponent { math::Vec3 color{0.12f,0.55f,0.92f}; bool visible{true}; };
+struct MeshRendererComponent { math::Vec3 color{0.12f,0.55f,0.92f}; bool visible{true}; std::string assetPath; };
 struct Parent { ecs::Entity entity{}; };
 struct Children { std::vector<ecs::Entity> entities; };
 class World {
