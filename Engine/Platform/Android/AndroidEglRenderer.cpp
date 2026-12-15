@@ -42,13 +42,13 @@ GLuint CompileShader(GLenum type, const char* source) {
 bool AndroidEglRenderer::CreateScenePipeline() {
     static constexpr char vertexShader[] =
         "#version 300 es\n"
-        "layout(location=0) in vec3 aPosition; layout(location=1) in vec3 aNormal; layout(location=2) in vec2 aUv;\n"
+        "layout(location=0) in vec3 aPosition; layout(location=1) in vec3 aNormal; layout(location=2) in vec2 aUv; layout(location=3) in vec3 aColor;\n"
         "uniform mat4 uMvp; uniform mat4 uModel; uniform mat4 uLightSpace; uniform vec3 uCameraPosition;\n"
-        "out vec3 vNormal; out vec2 vUv; out vec4 vShadowCoord; out vec3 vWorldPosition;\n"
-        "void main(){vec4 world=uModel*vec4(aPosition,1.0);vWorldPosition=world.xyz;vNormal=normalize(transpose(inverse(mat3(uModel)))*aNormal);vUv=aUv;vShadowCoord=uLightSpace*world;gl_Position=uMvp*vec4(aPosition,1.0);}\n";
+        "out vec3 vNormal; out vec2 vUv; out vec3 vColor; out vec4 vShadowCoord; out vec3 vWorldPosition;\n"
+        "void main(){vec4 world=uModel*vec4(aPosition,1.0);vWorldPosition=world.xyz;vNormal=normalize(transpose(inverse(mat3(uModel)))*aNormal);vUv=aUv;vColor=aColor;vShadowCoord=uLightSpace*world;gl_Position=uMvp*vec4(aPosition,1.0);}\n";
     static constexpr char fragmentShader[] =
         "#version 300 es\nprecision mediump float;\n"
-        "in vec3 vNormal;in vec2 vUv;in vec4 vShadowCoord;in vec3 vWorldPosition;\n"
+        "in vec3 vNormal;in vec2 vUv;in vec3 vColor;in vec4 vShadowCoord;in vec3 vWorldPosition;\n"
         "uniform vec3 uLightDirection;uniform vec3 uBaseColor;uniform float uAmbient;uniform float uLightIntensity;\n"
         "uniform float uRoughness;uniform float uMetallic;uniform sampler2D uAlbedoTexture;uniform int uHasTexture;\n"
         "uniform sampler2D uShadowMap;uniform int uShadowsEnabled;uniform vec3 uCameraPosition;out vec4 outColor;\n"
@@ -58,7 +58,7 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "vec3 FresnelSchlick(float cosTheta,vec3 F0){return F0+(1.0-F0)*pow(clamp(1.0-cosTheta,0.0,1.0),5.0);}"
         "void main(){vec3 n=normalize(vNormal);vec3 l=normalize(-uLightDirection);vec3 v=normalize(uCameraPosition-vWorldPosition);vec3 h=normalize(v+l);"
         "float NdotL=max(dot(n,l),0.0);float NdotV=max(dot(n,v),0.0);float roughness=clamp(uRoughness,0.045,1.0);float metallic=clamp(uMetallic,0.0,1.0);"
-        "vec3 base=uBaseColor;if(uHasTexture==1)base*=texture(uAlbedoTexture,vUv).rgb;vec3 F0=mix(vec3(0.04),base,metallic);"
+        "vec3 base=uBaseColor*vColor;if(uHasTexture==1)base*=texture(uAlbedoTexture,vUv).rgb;vec3 F0=mix(vec3(0.04),base,metallic);"
         "float D=DistributionGGX(n,h,roughness);float G=GeometrySmith(n,v,l,roughness);vec3 F=FresnelSchlick(max(dot(h,v),0.0),F0);"
         "vec3 numerator=D*G*F;float denominator=max(4.0*NdotV*NdotL,0.001);vec3 specular=numerator/denominator;"
         "vec3 kS=F;vec3 kD=(vec3(1.0)-kS)*(1.0-metallic);float visibility=1.0;"
@@ -290,6 +290,8 @@ AndroidEglRenderer::GpuMesh* AndroidEglRenderer::UploadMesh(const graphics::Mesh
     glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,normal)));
     glEnableVertexAttribArray(2);
     glVertexAttribPointer(2,2,GL_FLOAT,GL_FALSE,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,uv)));
+    glEnableVertexAttribArray(3);
+    glVertexAttribPointer(3,3,GL_FLOAT,GL_FALSE,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,color)));
     gpu.indexCount=static_cast<int>(mesh.indices.size());
     glBindVertexArray(0);
     if(glGetError()!=GL_NO_ERROR){glDeleteBuffers(1,&gpu.ebo);glDeleteBuffers(1,&gpu.vbo);glDeleteVertexArrays(1,&gpu.vao);return nullptr;}
