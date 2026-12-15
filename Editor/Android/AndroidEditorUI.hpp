@@ -31,6 +31,10 @@ struct EditorState {
     int mobilePanel{0};
     bool multiSelect{false};
     GizmoMode gizmoMode{GizmoMode::Move};
+    math::Vec2 terrainBrushCenter{};
+    float terrainBrushRadius{2.0f};
+    float terrainBrushStrength{0.35f};
+    math::Vec3 terrainPaintColor{0.20f,0.55f,0.18f};
     std::vector<ecs::Entity> selection{};
     std::vector<TransformHistoryEntry> undoStack{};
     std::vector<TransformHistoryEntry> redoStack{};
