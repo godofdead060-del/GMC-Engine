@@ -112,6 +112,15 @@ void android_main(android_app* app) {
 
         if (state.ready && !app->destroyRequested) {
             state.engine->Tick();
+            const float cp = std::cos(state.editor.orbitPitch);
+            const gmc::math::Vec3 cameraOffset{
+                std::sin(state.editor.orbitYaw) * cp * state.editor.orbitDistance,
+                std::sin(state.editor.orbitPitch) * state.editor.orbitDistance,
+                std::cos(state.editor.orbitYaw) * cp * state.editor.orbitDistance
+            };
+            state.renderer.SetCamera(state.editor.cameraTarget + cameraOffset, state.editor.cameraTarget);
+            state.renderer.SetLighting(state.editor.ambientLight, state.editor.directionalLight,
+                                       state.editor.lightDirection);
             state.renderer.BeginFrame({0.025f, 0.04f, 0.075f, 1.0f});
             for (const auto entity : state.world.Entities().Entities()) {
                 const auto* mesh = state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
