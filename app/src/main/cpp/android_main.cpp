@@ -37,6 +37,9 @@ struct State {
     std::mutex importMutex;
     std::string pendingModelPath;
     std::string pendingTexturePath;
+    bool cameraGesture{false};
+    float gestureX{0},gestureY{0},pinchDistance{0},pinchCenterX{0},pinchCenterY{0};
+    int gesturePointers{0};
 };
 State* gState = nullptr;
 
@@ -138,6 +141,41 @@ void HandleCommand(android_app* app, int32_t command) {
 int32_t HandleInput(android_app* app, AInputEvent* event) {
     auto* state = static_cast<State*>(app->userData);
     if (!state || !state->uiReady) return 0;
+    if(AInputEvent_getType(event)==AINPUT_EVENT_TYPE_MOTION && app->window){
+        const int action=AMotionEvent_getAction(event)&AMOTION_EVENT_ACTION_MASK;
+        const size_t count=AMotionEvent_getPointerCount(event);
+        const float width=static_cast<float>(ANativeWindow_getWidth(app->window));
+        const float height=static_cast<float>(ANativeWindow_getHeight(app->window));
+        if(action==AMOTION_EVENT_ACTION_DOWN){
+            const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
+            state->cameraGesture=(x>250.0f&&x<width-250.0f&&y>58.0f&&y<height-106.0f);
+            state->gestureX=x;state->gestureY=y;state->gesturePointers=1;state->pinchDistance=0;
+        }else if(action==AMOTION_EVENT_ACTION_POINTER_DOWN||action==AMOTION_EVENT_ACTION_MOVE){
+            if(state->cameraGesture&&count>=2){
+                const float x0=AMotionEvent_getX(event,0),y0=AMotionEvent_getY(event,0);
+                const float x1=AMotionEvent_getX(event,1),y1=AMotionEvent_getY(event,1);
+                const float dx=x1-x0,dy=y1-y0;
+                const float distance=std::sqrt(dx*dx+dy*dy);
+                const float cx=(x0+x1)*0.5f,cy=(y0+y1)*0.5f;
+                if(state->gesturePointers>=2&&state->pinchDistance>1.0f&&distance>1.0f){
+                    state->editor.orbitDistance=gmc::math::clamp(state->editor.orbitDistance*state->pinchDistance/distance,2.0f,30.0f);
+                    const float panScale=state->editor.orbitDistance*0.0025f;
+                    state->editor.cameraTarget.x-=(cx-state->pinchCenterX)*panScale;
+                    state->editor.cameraTarget.y+=(cy-state->pinchCenterY)*panScale;
+                }
+                state->pinchDistance=distance;state->pinchCenterX=cx;state->pinchCenterY=cy;state->gesturePointers=2;
+            }else if(state->cameraGesture&&count==1&&action==AMOTION_EVENT_ACTION_MOVE&&state->gesturePointers==1){
+                const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
+                state->editor.orbitYaw-=(x-state->gestureX)*0.008f;
+                state->editor.orbitPitch=gmc::math::clamp(state->editor.orbitPitch+(y-state->gestureY)*0.008f,-1.35f,1.35f);
+                state->gestureX=x;state->gestureY=y;
+            }
+        }else if(action==AMOTION_EVENT_ACTION_POINTER_UP){
+            state->gesturePointers=1;state->pinchDistance=0;
+        }else if(action==AMOTION_EVENT_ACTION_UP||action==AMOTION_EVENT_ACTION_CANCEL){
+            state->cameraGesture=false;state->gesturePointers=0;state->pinchDistance=0;
+        }
+    }
     return ImGui_ImplAndroid_HandleInputEvent(event) ? 1 : 0;
 }
 }
