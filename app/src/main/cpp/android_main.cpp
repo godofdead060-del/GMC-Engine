@@ -189,8 +189,10 @@ void android_main(android_app* app) {
 
     // A starter scene is created once; the editor is the app's primary interface.
     const auto primary = state.world.CreateEntity("Main Cube");
-    state.world.Entities().Add<gmc::scene::MeshRendererComponent>(
-        primary, gmc::scene::MeshRendererComponent{{0.12f, 0.55f, 0.92f}, true});
+    gmc::scene::MeshRendererComponent starterMesh;
+    starterMesh.color={0.12f,0.55f,0.92f};
+    starterMesh.meshData=std::make_shared<gmc::graphics::MeshData>(gmc::graphics::MeshFactory::Cube());
+    state.world.Entities().Add<gmc::scene::MeshRendererComponent>(primary,std::move(starterMesh));
     state.editor.selected = primary;
 
     app->userData = &state;
