@@ -16,6 +16,7 @@ public:
     void PresentFrame();
     void SetCamera(math::Vec3 position, math::Vec3 target) noexcept;
     void SetLighting(float ambient, float intensity, math::Vec3 direction) noexcept;
+    void SetShadowsEnabled(bool enabled) noexcept { shadowsEnabled_=enabled; }
     void Shutdown() noexcept override;
     graphics::Backend GetBackend() const noexcept override { return graphics::Backend::OpenGLES3; }
 
@@ -48,6 +49,7 @@ private:
     math::Vec3 lightDirection_{-0.5f, -1.0f, -0.4f};
     float ambient_{0.22f};
     float lightIntensity_{0.78f};
+    bool shadowsEnabled_{true};
     std::vector<graphics::RenderItem> submitted_;
     struct GpuMesh { unsigned int vao{0},vbo{0},ebo{0}; int indexCount{0}; };
     std::unordered_map<const graphics::MeshData*,GpuMesh> meshCache_;
