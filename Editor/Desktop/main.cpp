@@ -134,17 +134,80 @@ void RestoreImportedModels(World& world,
     }
 }
 
+struct EditorCamera {
+    Vector3 target{0.0f, 0.0f, 0.0f};
+    float yaw{std::atan2(7.0f, 9.0f)};
+    float pitch{std::asin(6.0f / std::sqrt(154.0f))};
+    float distance{std::sqrt(154.0f)};
+    Camera3D camera{};
+
+    void Update(Rectangle viewport) {
+        const bool hovering = CheckCollisionPointRec(GetMousePosition(), viewport);
+        if (hovering && IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
+            const Vector2 delta = GetMouseDelta();
+            yaw -= delta.x * 0.008f;
+            pitch = std::clamp(pitch + delta.y * 0.008f, -1.50f, 1.50f);
+        }
+        if (hovering) {
+            distance = std::clamp(distance - GetMouseWheelMove() * std::max(0.5f, distance * 0.12f),
+                                  1.5f, 150.0f);
+        }
+        camera.up = {0.0f, 1.0f, 0.0f};
+        camera.position = {
+            target.x + std::sin(yaw) * std::cos(pitch) * distance,
+            target.y + std::sin(pitch) * distance,
+            target.z + std::cos(yaw) * std::cos(pitch) * distance
+        };
+        camera.target = target;
+        camera.fovy = 45.0f;
+        camera.projection = CAMERA_PERSPECTIVE;
+
+        if (hovering && IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)) {
+            const Vector2 delta = GetMouseDelta();
+            const Vector3 forward = Vector3Normalize(Vector3Subtract(target, camera.position));
+            const Vector3 right = Vector3Normalize(Vector3CrossProduct(forward, camera.up));
+            const Vector3 up = Vector3CrossProduct(right, forward);
+            const float panScale = distance * 0.0025f;
+            target = Vector3Add(target, Vector3Add(
+                Vector3Scale(right, -delta.x * panScale),
+                Vector3Scale(up, delta.y * panScale)));
+            camera.position = Vector3Add(camera.position, Vector3Subtract(target, camera.target));
+            camera.target = target;
+        }
+    }
+};
+
+Entity PickEntity(World& world, Rectangle viewport, const Camera3D& camera) {
+    if (!CheckCollisionPointRec(GetMousePosition(), viewport) ||
+        !IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return {};
+    const Ray ray = GetScreenToWorldRay(GetMousePosition(), camera);
+    float closest = std::numeric_limits<float>::max();
+    Entity selected{};
+    for (const auto entity : world.Entities().Entities()) {
+        const auto* mesh = world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
+        const auto* transform = world.Entities().Get<gmc::scene::TransformComponent>(entity);
+        if (!mesh || !mesh->visible || !transform) continue;
+        const auto& t = transform->value;
+        const Vector3 half{std::max(0.05f, t.scale.x) * 0.5f,
+                           std::max(0.05f, t.scale.y) * 0.5f,
+                           std::max(0.05f, t.scale.z) * 0.5f};
+        const Vector3 center{t.position.x, t.position.y, t.position.z};
+        const BoundingBox bounds{Vector3Subtract(center, half), Vector3Add(center, half)};
+        const auto hit = GetRayCollisionBox(ray, bounds);
+        if (hit.hit && hit.distance < closest) {
+            closest = hit.distance;
+            selected = entity;
+        }
+    }
+    return selected;
+}
+
 void DrawViewport(World& world, Rectangle area, Entity selected,
+                  const Camera3D& camera,
                   const std::unordered_map<std::uint32_t, Model>& importedModels) {
     DrawRectangleRec(area, Color{17, 21, 29, 255});
     BeginScissorMode(static_cast<int>(area.x), static_cast<int>(area.y),
                      static_cast<int>(area.width), static_cast<int>(area.height));
-    Camera3D camera{};
-    camera.position = {7.0f, 6.0f, 9.0f};
-    camera.target = {0.0f, 0.0f, 0.0f};
-    camera.up = {0.0f, 1.0f, 0.0f};
-    camera.fovy = 45.0f;
-    camera.projection = CAMERA_PERSPECTIVE;
     BeginMode3D(camera);
     DrawGrid(20, 1.0f);
     for (const auto entity : world.Entities().Entities()) {
@@ -193,6 +256,7 @@ int main() {
     AddCube(world, "Second Cube", {-2.0f, 0.0f, 0.0f});
     Entity selected = FindEntity(world, 0);
     std::unordered_map<std::uint32_t, Model> importedModels;
+    EditorCamera editorCamera;
     std::vector<std::string> console{"GMC Engine editor initialized.", "Ready."};
     bool playing = false;
     bool showConsole = true;
@@ -212,6 +276,11 @@ int main() {
                                   height - topHeight - bottomHeight};
         const Rectangle bottom{leftWidth, height - bottomHeight,
                                width - leftWidth - rightWidth, bottomHeight};
+        editorCamera.Update(viewport);
+        if (!playing) {
+            const Entity viewportHit = PickEntity(world, viewport, editorCamera.camera);
+            if (world.Entities().Valid(viewportHit)) selected = viewportHit;
+        }
         const bool validSelection = world.Entities().Valid(selected);
         auto* selectedTransform = validSelection ?
             world.Entities().Get<gmc::scene::TransformComponent>(selected) : nullptr;
@@ -348,7 +417,7 @@ int main() {
         Label("Project/Scenes/", 18, height - 124, 13, Text);
 
         // Scene viewport
-        DrawViewport(world, viewport, selected, importedModels);
+        DrawViewport(world, viewport, selected, editorCamera.camera, importedModels);
 
         // Inspector
         DrawRectangleRec(right, Panel);
