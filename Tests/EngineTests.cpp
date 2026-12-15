@@ -11,6 +11,7 @@
 #include "gmc/graphics/Renderer.hpp"
 #include "gmc/graphics/Mesh.hpp"
 #include "gmc/assets/AssetScanner.hpp"
+#include "gmc/assets/ObjImporter.hpp"
 #include "gmc/physics/PhysicsWorld.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
 #include "gmc/core/EventBus.hpp"
@@ -83,6 +84,25 @@ int main(){
     auto cubeBounds=cube.CalculateBounds();assert(near(cubeBounds.min.x,-1)&&near(cubeBounds.max.z,1));
     auto plane=gmc::graphics::MeshFactory::Plane(10,6);assert(plane.IsValid()&&plane.indices.size()==6);
     auto sphere=gmc::graphics::MeshFactory::UvSphere(1,12,8);assert(sphere.IsValid()&&sphere.vertices.size()==117);
+    // OBJ importer: polygon triangulation, negative indices, UVs and generated normals.
+    {
+        std::istringstream obj(
+            "v 0 0 0\n"
+            "v 1 0 0\n"
+            "v 1 1 0\n"
+            "v 0 1 0\n"
+            "vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\n"
+            "f -4/1 -3/2 -2/3 -1/4\n");
+        gmc::graphics::MeshData imported;
+        const auto result = gmc::assets::ObjImporter::Parse(obj, imported);
+        assert(result.success && result.triangles == 2);
+        assert(imported.IsValid() && imported.vertices.size() == 4);
+        assert(near(imported.vertices[0].normal.z, 1.0f));
+        assert(near(imported.vertices[2].uv.x, 1.0f));
+        std::istringstream invalidObj("v 0 0 0\nf 1 2 3\n");
+        const auto invalid = gmc::assets::ObjImporter::Parse(invalidObj, imported);
+        assert(!invalid.success && imported.IsValid());
+    }
     // Asset directory discovery (metadata scan, not decoding/importing).
     const auto assetDir=std::filesystem::temp_directory_path()/"gmc_asset_scan_test";std::filesystem::create_directories(assetDir);
     {std::ofstream f(assetDir/"sample.obj");f<<"placeholder";}
