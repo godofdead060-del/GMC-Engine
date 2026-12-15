@@ -13,6 +13,8 @@ public:
     void Submit(const graphics::RenderItem& item) override;
     void EndFrame() override;
     void PresentFrame();
+    void SetCamera(math::Vec3 position, math::Vec3 target) noexcept;
+    void SetLighting(float ambient, float intensity, math::Vec3 direction) noexcept;
     void Shutdown() noexcept override;
     graphics::Backend GetBackend() const noexcept override { return graphics::Backend::OpenGLES3; }
 
@@ -28,8 +30,15 @@ private:
     int modelLocation_{-1};
     int lightLocation_{-1};
     int colorLocation_{-1};
+    int ambientLocation_{-1};
+    int intensityLocation_{-1};
     int width_{1};
     int height_{1};
+    math::Vec3 cameraPosition_{3.2f, 2.4f, 4.2f};
+    math::Vec3 cameraTarget_{0.0f, 0.0f, 0.0f};
+    math::Vec3 lightDirection_{-0.5f, -1.0f, -0.4f};
+    float ambient_{0.22f};
+    float lightIntensity_{0.78f};
     std::vector<graphics::RenderItem> submitted_;
 
     bool CreateScenePipeline();
