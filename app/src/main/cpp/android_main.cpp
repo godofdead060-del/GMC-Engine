@@ -67,6 +67,28 @@ void LaunchTexturePicker(android_app* app) {
     if(cls)env->DeleteLocalRef(cls);if(attached)app->activity->vm->DetachCurrentThread();
 }
 
+void ReloadSceneAssets(gmc::scene::World& world) {
+    for(const auto entity:world.Entities().Entities()){
+        auto* component=world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
+        if(!component)continue;
+        if(!component->meshData&&!component->assetPath.empty()){
+            auto mesh=std::make_shared<gmc::graphics::MeshData>();
+            const auto result=gmc::assets::ObjImporter::Load(component->assetPath,*mesh);
+            if(result.success)component->meshData=std::move(mesh);
+        }
+        if(!component->albedoTexture&&!component->texturePath.empty()){
+            std::ifstream input(component->texturePath,std::ios::binary);
+            unsigned char header[8]{};if(!input.read(reinterpret_cast<char*>(header),8))continue;
+            const std::uint32_t width=(std::uint32_t(header[0])<<24)|(std::uint32_t(header[1])<<16)|(std::uint32_t(header[2])<<8)|header[3];
+            const std::uint32_t height=(std::uint32_t(header[4])<<24)|(std::uint32_t(header[5])<<16)|(std::uint32_t(header[6])<<8)|header[7];
+            const std::uint64_t bytes=std::uint64_t(width)*height*4u;
+            if(bytes==0||bytes>64ull*1024ull*1024ull)continue;
+            auto texture=std::make_shared<gmc::graphics::TextureData>();texture->width=width;texture->height=height;texture->rgba.resize(static_cast<std::size_t>(bytes));
+            if(input.read(reinterpret_cast<char*>(texture->rgba.data()),static_cast<std::streamsize>(bytes))&&texture->IsValid())component->albedoTexture=std::move(texture);
+        }
+    }
+}
+
 void ShutdownEditorUI(State& state) {
     if (!state.uiReady) return;
     ImGui_ImplOpenGL3_Shutdown();
@@ -186,6 +208,7 @@ void android_main(android_app* app) {
                     state.editor.status="Imported OBJ: "+std::to_string(result.triangles)+" triangles";
                 } else state.editor.status="OBJ import failed: "+result.error;
             }
+            ReloadSceneAssets(state.world);
             state.engine->Tick();
             const float cp = std::cos(state.editor.orbitPitch);
             const gmc::math::Vec3 cameraOffset{
