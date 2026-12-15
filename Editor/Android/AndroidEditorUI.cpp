@@ -15,7 +15,11 @@ void SetEditorStyle() {
     s.PopupRounding = 5.0f; s.ScrollbarRounding = 8.0f; s.GrabRounding = 5.0f;
     s.WindowBorderSize = 1.0f; s.FrameBorderSize = 0.0f;
     s.WindowPadding = ImVec2(12.0f, 10.0f); s.FramePadding = ImVec2(10.0f, 7.0f);
-    s.ItemSpacing = ImVec2(8.0f, 8.0f);
+    s.ItemSpacing = ImVec2(10.0f, 10.0f);
+    // Android touch targets and text need to be comfortable on a phone.
+    // Scale the complete widget geometry as well as the font, not just labels.
+    s.ScaleAllSizes(1.25f);
+    ImGui::GetIO().FontGlobalScale = 1.35f;
     ImVec4* c = s.Colors;
     c[ImGuiCol_WindowBg] = ImVec4(0.075f,0.090f,0.120f,0.97f);
     c[ImGuiCol_ChildBg] = ImVec4(0.055f,0.067f,0.090f,0.94f);
@@ -124,7 +128,7 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
     if(mesh){ImGui::Spacing();ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::BeginDisabled(state.playing);ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);ImGui::EndDisabled();if(!mesh->assetPath.empty())ImGui::TextWrapped("Model: %s",mesh->assetPath.c_str());if(!mesh->texturePath.empty())ImGui::TextWrapped("Texture: %s",mesh->texturePath.c_str());}
     else ImGui::TextDisabled("No Mesh Renderer component");
     ImGui::BeginDisabled(state.playing);
-    if(ImGui::Button("Duplicate Object",{ -1,38})){
+    if(ImGui::Button("Duplicate Object",{ -1,52})){
         const auto source=state.selected;
         const auto* sourceName=world.Entities().Get<scene::Name>(source);
         const auto* sourceTransform=world.Entities().Get<scene::TransformComponent>(source);
@@ -137,7 +141,7 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
         if(const auto* parent=world.Entities().Get<scene::Parent>(source))world.SetParent(copy,parent->entity);
         state.selected=copy;state.status="Object duplicated";
     }
-    if(ImGui::Button("Delete Object",{ -1,38})){world.DestroyEntity(state.selected);state.selected={};state.status="Object deleted";}
+    if(ImGui::Button("Delete Object",{ -1,52})){world.DestroyEntity(state.selected);state.selected={};state.status="Object deleted";}
     ImGui::EndDisabled();ImGui::End();
 }
 void DrawViewportControls(EditorState& state,float w,float h){
