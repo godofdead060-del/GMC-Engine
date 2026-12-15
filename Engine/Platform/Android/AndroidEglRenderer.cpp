@@ -50,7 +50,7 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     static constexpr char fragmentShader[] =
         "#version 300 es\nprecision mediump float;\n"
         "in vec3 vNormal;in vec2 vUv;in vec3 vColor;in vec4 vShadowCoord;in vec3 vWorldPosition;\n"
-        "uniform vec3 uLightDirection;uniform vec3 uBaseColor;uniform float uAmbient;uniform float uLightIntensity;\n"
+        "uniform vec3 uLightDirection;uniform vec3 uBaseColor;uniform vec3 uEnvironmentColor;uniform float uEnvironmentIntensity;uniform float uAmbient;uniform float uLightIntensity;\n"
         "uniform float uRoughness;uniform float uMetallic;uniform sampler2D uAlbedoTexture;uniform int uHasTexture;\n"
         "uniform sampler2D uShadowMap;uniform int uShadowsEnabled;uniform vec3 uCameraPosition;out vec4 outColor;\n"
         "float DistributionGGX(vec3 N,vec3 H,float roughness){float a=roughness*roughness;float a2=a*a;float NdotH=max(dot(N,H),0.0);float NdotH2=NdotH*NdotH;float d=NdotH2*(a2-1.0)+1.0;return a2/max(3.14159265*d*d,0.000001);}"
@@ -67,7 +67,7 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "if(p.x>=0.0&&p.x<=1.0&&p.y>=0.0&&p.y<=1.0&&p.z>=0.0&&p.z<=1.0){float closest=texture(uShadowMap,p.xy).r;"
         "float bias=max(0.0018*(1.0-dot(n,l)),0.00045);visibility=(p.z-bias>closest)?0.42:1.0;}}"
         "vec3 direct=(kD*base/3.14159265+specular)*uLightIntensity*NdotL*visibility;"
-        "vec3 ambient=base*uAmbient*(1.0-metallic);vec3 mapped=direct+ambient;mapped=mapped/(mapped+vec3(1.0));"
+        "vec3 ambient=base*uAmbient*(1.0-metallic)+F*uEnvironmentColor*uEnvironmentIntensity*(1.0-roughness*0.65);vec3 mapped=direct+ambient;mapped=mapped/(mapped+vec3(1.0));"
         "mapped=pow(max(mapped,vec3(0.0)),vec3(1.0/2.2));outColor=vec4(mapped,1.0);}\n";
 
     const GLuint vs = CompileShader(GL_VERTEX_SHADER, vertexShader);
@@ -106,6 +106,8 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     lightLocation_ = glGetUniformLocation(program_, "uLightDirection");
     colorLocation_ = glGetUniformLocation(program_, "uBaseColor");
     ambientLocation_ = glGetUniformLocation(program_, "uAmbient");
+    environmentColorLocation_=glGetUniformLocation(program_,"uEnvironmentColor");
+    environmentIntensityLocation_=glGetUniformLocation(program_,"uEnvironmentIntensity");
     intensityLocation_ = glGetUniformLocation(program_, "uLightIntensity");
     roughnessLocation_ = glGetUniformLocation(program_, "uRoughness");
     metallicLocation_ = glGetUniformLocation(program_, "uMetallic");
@@ -193,6 +195,7 @@ void AndroidEglRenderer::DestroyScenePipeline() noexcept {
     shadowFramebuffer_=shadowTexture_=shadowProgram_=0;
     mvpLocation_ = modelLocation_ = lightLocation_ = colorLocation_ = -1;
     ambientLocation_ = intensityLocation_ = roughnessLocation_ = metallicLocation_ = textureLocation_ = hasTextureLocation_ = -1;
+    environmentColorLocation_=environmentIntensityLocation_=-1;
     lightSpaceLocation_=shadowMapLocation_=shadowsEnabledLocation_=cameraPositionLocation_=shadowLightMvpLocation_=-1;
 }
 
@@ -321,6 +324,8 @@ void AndroidEglRenderer::DrawScene() {
     glViewport(viewportX_,viewportY_,viewportWidth_,viewportHeight_);glUseProgram(program_);
     if(lightLocation_>=0)glUniform3f(lightLocation_,lightDirection_.x,lightDirection_.y,lightDirection_.z);
     if(ambientLocation_>=0)glUniform1f(ambientLocation_,ambient_);
+    if(environmentColorLocation_>=0)glUniform3f(environmentColorLocation_,environmentColor_.x,environmentColor_.y,environmentColor_.z);
+    if(environmentIntensityLocation_>=0)glUniform1f(environmentIntensityLocation_,environmentIntensity_);
     if(intensityLocation_>=0)glUniform1f(intensityLocation_,lightIntensity_);
     if(lightSpaceLocation_>=0)glUniformMatrix4fv(lightSpaceLocation_,1,GL_FALSE,lightSpace.data.data());
     if(shadowsEnabledLocation_>=0)glUniform1i(shadowsEnabledLocation_,(shadowsEnabled_&&shadowTexture_)?1:0);
@@ -372,6 +377,11 @@ void AndroidEglRenderer::SetLighting(float ambient, float intensity, math::Vec3 
     ambient_ = math::clamp(ambient, 0.0f, 1.0f);
     lightIntensity_ = math::clamp(intensity, 0.0f, 2.0f);
     lightDirection_ = direction.lengthSquared()>math::epsilon?direction.normalized():math::Vec3{-0.5f,-1.0f,-0.4f}.normalized();
+}
+
+void AndroidEglRenderer::SetEnvironmentLighting(math::Vec3 color,float intensity) noexcept {
+    environmentColor_={math::clamp(color.x,0.0f,4.0f),math::clamp(color.y,0.0f,4.0f),math::clamp(color.z,0.0f,4.0f)};
+    environmentIntensity_=math::clamp(intensity,0.0f,4.0f);
 }
 
 void AndroidEglRenderer::PresentFrame() {
