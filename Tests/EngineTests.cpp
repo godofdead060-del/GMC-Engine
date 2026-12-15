@@ -102,6 +102,9 @@ int main(){
     auto cubeBounds=cube.CalculateBounds();assert(near(cubeBounds.min.x,-1)&&near(cubeBounds.max.z,1));
     auto plane=gmc::graphics::MeshFactory::Plane(10,6);assert(plane.IsValid()&&plane.indices.size()==6);
     auto sphere=gmc::graphics::MeshFactory::UvSphere(1,12,8);assert(sphere.IsValid()&&sphere.vertices.size()==117);
+    auto terrain=gmc::graphics::MeshFactory::Terrain(10,8,16,12,1.0f,0.2f);
+    assert(terrain.IsValid()&&terrain.vertices.size()==221&&terrain.indices.size()==16u*12u*6u);
+    const auto terrainBounds=terrain.CalculateBounds();assert(terrainBounds.max.y>terrainBounds.min.y);
     // OBJ importer: polygon triangulation, negative indices, UVs and generated normals.
     {
         std::istringstream obj(
