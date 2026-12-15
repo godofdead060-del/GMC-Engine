@@ -155,7 +155,7 @@ void DrawEditor(gmc::scene::World& world, EditorState& state, const std::string&
     ImGui::SetNextWindowPos(ImVec2(258, 70), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(std::max(120.0f, w - 258.0f -
         std::clamp(w * 0.25f, 250.0f, 330.0f)), h - 190), ImGuiCond_Always);
-    ImGui::Begin("Scene View", nullptr, ImGuiWindowFlags_NoMove |
+    ImGui::SetNextWindowBgAlpha(0.18f);\n    ImGui::Begin("Scene View", nullptr, ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
     ImGui::TextDisabled("SCENE VIEWPORT");
     ImGui::SameLine();
