@@ -47,10 +47,25 @@ int main(){
     assert(world.SetParent(child,parent));assert(!world.SetParent(parent,child));
     auto worldPos=world.WorldMatrix(child).transformPoint({0,0,0});assert(near(worldPos.x,2)&&near(worldPos.y,3));
     assert(world.ClearParent(child));
-    // Scene persistence round trip.
+    // Scene persistence round trip includes hierarchy and local transforms.
+    assert(world.SetParent(child,parent));
     const std::string scenePath="gmc_test_scene.gmcscene";assert(gmc::scene::SceneSerializer::Save(world,scenePath));
     gmc::scene::World loaded;assert(gmc::scene::SceneSerializer::Load(loaded,scenePath));
-    assert(loaded.GetName()==world.GetName()&&loaded.Entities().Size()==world.Entities().Size());std::filesystem::remove(scenePath);
+    assert(loaded.GetName()==world.GetName()&&loaded.Entities().Size()==world.Entities().Size());
+    const auto loadedParent=gmc::ecs::Entity{parent.index,loaded.Entities().GenerationAt(parent.index)};
+    const auto loadedChild=gmc::ecs::Entity{child.index,loaded.Entities().GenerationAt(child.index)};
+    assert(loaded.Entities().Has<gmc::scene::Parent>(loadedChild));
+    assert(loaded.Entities().Get<gmc::scene::Parent>(loadedChild)->entity==loadedParent);
+    const auto loadedWorldPos=loaded.WorldMatrix(loadedChild).transformPoint({0,0,0});
+    assert(near(loadedWorldPos.x,2)&&near(loadedWorldPos.y,3));
+    std::filesystem::remove(scenePath);
+    // A malformed scene must not replace the currently loaded world.
+    const auto preservedCount=loaded.Entities().Size();
+    const std::string badScenePath="gmc_bad_scene.gmcscene";
+    {std::ofstream bad(badScenePath);bad<<"GMC_SCENE 2\\n\\\"Broken\\\"\\n1\\n0 1 \\\"bad\\\" nan 0 0 0 0 0 1 1 1 1 -1\\n";}
+    assert(!gmc::scene::SceneSerializer::Load(loaded,badScenePath));
+    assert(loaded.Entities().Size()==preservedCount);
+    std::filesystem::remove(badScenePath);
     // Physics integration and broadphase.
     gmc::physics::PhysicsWorld physics;gmc::physics::BodyState body;body.position={0,2,0};body.body.useGravity=true;physics.AddBody(body);physics.Step(0.1f);
     assert(physics.Bodies()[0].position.y<2.0f);
