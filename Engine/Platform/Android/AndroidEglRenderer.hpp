@@ -17,6 +17,7 @@ public:
     void SetCamera(math::Vec3 position, math::Vec3 target) noexcept;
     void SetLighting(float ambient, float intensity, math::Vec3 direction) noexcept;
     void SetShadowsEnabled(bool enabled) noexcept { shadowsEnabled_=enabled; }
+    void ResetAssetCache() noexcept;
     void Shutdown() noexcept override;
     graphics::Backend GetBackend() const noexcept override { return graphics::Backend::OpenGLES3; }
 
