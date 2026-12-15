@@ -104,6 +104,8 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     intensityLocation_ = glGetUniformLocation(program_, "uLightIntensity");
     roughnessLocation_ = glGetUniformLocation(program_, "uRoughness");
     metallicLocation_ = glGetUniformLocation(program_, "uMetallic");
+    textureLocation_ = glGetUniformLocation(program_, "uAlbedoTexture");
+    hasTextureLocation_ = glGetUniformLocation(program_, "uHasTexture");
 
     // Initial backend uses a unit cube mesh; scene entities supply their own transforms and colors.
     static constexpr float vertices[] = {
@@ -150,7 +152,7 @@ void AndroidEglRenderer::DestroyScenePipeline() noexcept {
     if (program_) glDeleteProgram(program_);
     ebo_ = vbo_ = vao_ = program_ = 0;
     mvpLocation_ = modelLocation_ = lightLocation_ = colorLocation_ = -1;
-    ambientLocation_ = intensityLocation_ = roughnessLocation_ = metallicLocation_ = -1;
+    ambientLocation_ = intensityLocation_ = roughnessLocation_ = metallicLocation_ = textureLocation_ = hasTextureLocation_ = -1;
 }
 
 bool AndroidEglRenderer::Initialize(void* nativeWindow) {
@@ -209,6 +211,23 @@ void AndroidEglRenderer::Submit(const graphics::RenderItem& item) {
     submitted_.push_back(item);
 }
 
+unsigned int AndroidEglRenderer::UploadTexture(const graphics::TextureData& texture) {
+    if(!texture.IsValid())return 0;
+    const auto found=textureCache_.find(&texture);
+    if(found!=textureCache_.end())return found->second;
+    GLuint id=0;glGenTextures(1,&id);if(!id)return 0;
+    glBindTexture(GL_TEXTURE_2D,id);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
+    glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,static_cast<GLsizei>(texture.width),static_cast<GLsizei>(texture.height),0,GL_RGBA,GL_UNSIGNED_BYTE,texture.rgba.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    if(glGetError()!=GL_NO_ERROR){glDeleteTextures(1,&id);return 0;}
+    textureCache_.emplace(&texture,id);return id;
+}
+
 AndroidEglRenderer::GpuMesh* AndroidEglRenderer::UploadMesh(const graphics::MeshData& mesh) {
     const auto found = meshCache_.find(&mesh);
     if (found != meshCache_.end()) return &found->second;
@@ -252,6 +271,12 @@ void AndroidEglRenderer::DrawScene() {
         if (colorLocation_ >= 0) glUniform3f(colorLocation_, item.color.x, item.color.y, item.color.z);
         if (roughnessLocation_ >= 0) glUniform1f(roughnessLocation_, item.roughness);
         if (metallicLocation_ >= 0) glUniform1f(metallicLocation_, item.metallic);
+        unsigned int textureId=0;
+        if(item.albedoTexture) textureId=UploadTexture(*item.albedoTexture);
+        if(hasTextureLocation_>=0)glUniform1i(hasTextureLocation_,textureId?1:0);
+        if(textureLocation_>=0)glUniform1i(textureLocation_,0);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D,textureId);
         if (item.mesh && item.mesh->IsValid()) {
             auto* gpu=UploadMesh(*item.mesh);
             if(gpu){glBindVertexArray(gpu->vao);glDrawElements(GL_TRIANGLES,gpu->indexCount,GL_UNSIGNED_INT,nullptr);glBindVertexArray(vao_);}
@@ -295,6 +320,8 @@ void AndroidEglRenderer::Shutdown() noexcept {
     if (display_ != EGL_NO_DISPLAY && context_ != EGL_NO_CONTEXT && eglGetCurrentContext() == context_) {
         for(auto& [key,gpu]:meshCache_){(void)key;if(gpu.ebo)glDeleteBuffers(1,&gpu.ebo);if(gpu.vbo)glDeleteBuffers(1,&gpu.vbo);if(gpu.vao)glDeleteVertexArrays(1,&gpu.vao);}
         meshCache_.clear();
+        for(auto& [key,id]:textureCache_){(void)key;if(id)glDeleteTextures(1,&id);}
+        textureCache_.clear();
         DestroyScenePipeline();
     }
     if (display_ != EGL_NO_DISPLAY) eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
