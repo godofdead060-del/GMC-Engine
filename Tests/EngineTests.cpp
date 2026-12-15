@@ -38,6 +38,7 @@ int main(){
     gmc::scene::World world("Test");auto entity=world.CreateEntity("Player");assert(world.Entities().Has<gmc::scene::Name>(entity));
     world.Entities().Add<gmc::scene::MeshRendererComponent>(entity, gmc::scene::MeshRendererComponent{{0.2f,0.4f,0.8f},true});
     assert(world.Entities().Get<gmc::scene::MeshRendererComponent>(entity)->visible);
+    world.Entities().Get<gmc::scene::MeshRendererComponent>(entity)->assetPath = "Assets/meshes/player.obj";
     gmc::graphics::RenderItem renderItem;renderItem.model=world.WorldMatrix(entity);renderItem.color={0.2f,0.4f,0.8f};
     assert(near(renderItem.color.y,0.4f));
     gmc::physics::Aabb a{{0,0,0},{2,2,2}},b{{1,1,1},{3,3,3}},c{{3,3,3},{4,4,4}};
@@ -59,6 +60,11 @@ int main(){
     const std::string scenePath="gmc_test_scene.gmcscene";assert(gmc::scene::SceneSerializer::Save(world,scenePath));
     gmc::scene::World loaded;assert(gmc::scene::SceneSerializer::Load(loaded,scenePath));
     assert(loaded.GetName()==world.GetName()&&loaded.Entities().Size()==world.Entities().Size());
+    const auto loadedMesh = loaded.Entities().Get<gmc::scene::MeshRendererComponent>(
+        gmc::ecs::Entity{entity.index, loaded.Entities().GenerationAt(entity.index)});
+    assert(loadedMesh && loadedMesh->visible);
+    assert(loadedMesh->assetPath == "Assets/meshes/player.obj");
+    assert(near(loadedMesh->color.z, 0.8f));
     const auto loadedParent=gmc::ecs::Entity{parent.index,loaded.Entities().GenerationAt(parent.index)};
     const auto loadedChild=gmc::ecs::Entity{child.index,loaded.Entities().GenerationAt(child.index)};
     assert(loaded.Entities().Has<gmc::scene::Parent>(loadedChild));
