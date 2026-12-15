@@ -2,6 +2,7 @@
 #include "gmc/scene/SceneSerializer.hpp"
 #include "gmc/scene/ProjectSerializer.hpp"
 #include "gmc/graphics/Mesh.hpp"
+#include "gmc/graphics/TerrainTools.hpp"
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
@@ -70,6 +71,31 @@ void RecordTransformChange(::gmc::scene::World& world, EditorState& state) {
         state.undoStack.push_back(std::move(entry));
         if (state.undoStack.size() > 100) state.undoStack.erase(state.undoStack.begin());
         state.redoStack.clear();
+    }
+}
+void DrawTerrainBrush(EditorState& state,scene::MeshRendererComponent* mesh){
+    if(!mesh||!mesh->meshData)return;
+    ImGui::Separator();
+    ImGui::Text("Terrain Sculpt / Paint");
+    ImGui::SetNextItemWidth(-1);
+    ImGui::DragFloat2("Brush center XZ",&state.terrainBrushCenter.x,0.1f);
+    ImGui::SetNextItemWidth(-1);
+    ImGui::SliderFloat("Brush radius",&state.terrainBrushRadius,0.1f,10.0f);
+    ImGui::SetNextItemWidth(-1);
+    ImGui::SliderFloat("Sculpt strength",&state.terrainBrushStrength,-2.0f,2.0f);
+    if(ImGui::Button("Raise Terrain",{ImGui::GetContentRegionAvail().x*0.48f,48})){
+        const bool changed=graphics::TerrainTools::Sculpt(*mesh->meshData,state.terrainBrushCenter,state.terrainBrushRadius,std::abs(state.terrainBrushStrength));
+        state.status=changed?"Terrain raised":"No terrain vertices in brush";
+    }
+    ImGui::SameLine();
+    if(ImGui::Button("Lower Terrain",{ImGui::GetContentRegionAvail().x,48})){
+        const bool changed=graphics::TerrainTools::Sculpt(*mesh->meshData,state.terrainBrushCenter,state.terrainBrushRadius,-std::abs(state.terrainBrushStrength));
+        state.status=changed?"Terrain lowered":"No terrain vertices in brush";
+    }
+    ImGui::ColorEdit3("Paint color",&state.terrainPaintColor.x);
+    if(ImGui::Button("Paint Terrain",{ -1,48})){
+        const bool changed=graphics::TerrainTools::Paint(*mesh->meshData,state.terrainBrushCenter,state.terrainBrushRadius,state.terrainPaintColor,0.85f);
+        state.status=changed?"Terrain painted":"No terrain vertices in brush";
     }
 }
 void DrawHistoryControls(::gmc::scene::World& world, EditorState& state) {
@@ -192,7 +218,7 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
         ImGui::EndDisabled();
     }
     auto* mesh=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
-    if(mesh){ImGui::Spacing();ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::BeginDisabled(state.playing);ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);ImGui::EndDisabled();if(!mesh->assetPath.empty())ImGui::TextWrapped("Model: %s",mesh->assetPath.c_str());if(!mesh->texturePath.empty())ImGui::TextWrapped("Texture: %s",mesh->texturePath.c_str());}
+    if(mesh){ImGui::Spacing();ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::BeginDisabled(state.playing);ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);ImGui::EndDisabled();if(!mesh->assetPath.empty())ImGui::TextWrapped("Model: %s",mesh->assetPath.c_str());if(!mesh->texturePath.empty())ImGui::TextWrapped("Texture: %s",mesh->texturePath.c_str());ImGui::BeginDisabled(state.playing);DrawTerrainBrush(state,mesh);ImGui::EndDisabled();}
     else ImGui::TextDisabled("No Mesh Renderer component");
     ImGui::BeginDisabled(state.playing);
     if(ImGui::Button("Duplicate Object",{ -1,52})){
@@ -455,7 +481,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                         if(ImGui::Button(plus.c_str(),{halfWidth,52}))applyAxis(axis,1.0f);
                     }
                 }
-                if(mesh){ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);}
+                if(mesh){ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);DrawTerrainBrush(state,mesh);}
                 ImGui::EndDisabled();
                 if(ImGui::Button("Duplicate",{ImGui::GetContentRegionAvail().x*0.48f,58})&&!state.playing){
                     const auto source=state.selected;const auto* sn=world.Entities().Get<scene::Name>(source);
