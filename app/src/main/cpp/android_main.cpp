@@ -3,6 +3,7 @@
 #include "gmc/graphics/Renderer.hpp"
 #include "gmc/scene/World.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
+#include "gmc/scene/ProjectSerializer.hpp"
 #include "AndroidEglRenderer.hpp"
 #include "AndroidEditorUI.hpp"
 #include "gmc/assets/ObjImporter.hpp"
@@ -32,6 +33,7 @@ struct State {
     gmc::platform::android::AndroidEglRenderer renderer;
     gmc::editor::android::EditorState editor;
     std::string scenePath;
+    std::string projectPath;
     bool ready{false};
     bool uiReady{false};
     std::mutex importMutex;
@@ -186,14 +188,24 @@ void android_main(android_app* app) {
     gState=&state;
     state.engine = std::make_unique<gmc::Engine>(state.application);
     state.scenePath = std::string(app->activity->internalDataPath) + "/GMC_MainScene.gmc";
+    state.projectPath = std::string(app->activity->internalDataPath) + "/GMC_Project.gmcproj";
 
-    // A starter scene is created once; the editor is the app's primary interface.
-    const auto primary = state.world.CreateEntity("Main Cube");
-    gmc::scene::MeshRendererComponent starterMesh;
-    starterMesh.color={0.12f,0.55f,0.92f};
-    starterMesh.meshData=std::make_shared<gmc::graphics::MeshData>(gmc::graphics::MeshFactory::Cube());
-    state.world.Entities().Add<gmc::scene::MeshRendererComponent>(primary,std::move(starterMesh));
-    state.editor.selected = primary;
+    gmc::scene::ProjectData project;
+    const bool loadedProject=gmc::scene::ProjectSerializer::Load(project,state.projectPath)&&
+                             gmc::scene::SceneSerializer::Load(state.world,project.startupScene);
+    if(loadedProject){
+        state.scenePath=project.startupScene;
+        const auto entities=state.world.Entities().Entities();
+        if(!entities.empty())state.editor.selected=entities.front();
+        state.editor.status="Project restored";
+    }else{
+        const auto primary = state.world.CreateEntity("Main Cube");
+        gmc::scene::MeshRendererComponent starterMesh;
+        starterMesh.color={0.12f,0.55f,0.92f};
+        starterMesh.meshData=std::make_shared<gmc::graphics::MeshData>(gmc::graphics::MeshFactory::Cube());
+        state.world.Entities().Add<gmc::scene::MeshRendererComponent>(primary,std::move(starterMesh));
+        state.editor.selected = primary;
+    }
 
     app->userData = &state;
     app->onAppCmd = HandleCommand;
@@ -279,7 +291,7 @@ void android_main(android_app* app) {
                 ImGui_ImplOpenGL3_NewFrame();
                 ImGui_ImplAndroid_NewFrame();
                 ImGui::NewFrame();
-                gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath);
+                gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath, state.projectPath);
                 if(state.editor.requestModelImport){state.editor.requestModelImport=false;LaunchModelPicker(app);}
                 if(state.editor.requestTextureImport){state.editor.requestTextureImport=false;LaunchTexturePicker(app);}
                 ImGui::Render();
