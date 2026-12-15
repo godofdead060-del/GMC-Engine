@@ -22,6 +22,7 @@ struct EditorState {
     bool shadowsEnabled{true};
     bool resetRenderResources{false};
     math::Vec3 lightDirection{-0.5f, -1.0f, -0.4f};
+    int mobilePanel{0};
 };
 void DrawEditor(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath);
 }
