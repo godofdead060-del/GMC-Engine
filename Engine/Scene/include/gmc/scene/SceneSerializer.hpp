@@ -12,8 +12,8 @@
 namespace gmc::scene {
 class SceneSerializer {
 public:
-    // Version 3 also persists mesh renderer settings and source asset paths.
-    // Versions 1 and 2 remain readable for existing GMC projects.
+    // Version 4 persists mesh material parameters and texture asset paths.
+    // Versions 1, 2 and 3 remain readable for existing GMC projects.
     static bool Save(const World& world, const std::string& path) {
         if (path.empty()) return false;
         std::ofstream out(path, std::ios::trunc);
@@ -29,7 +29,7 @@ public:
             }
         }
 
-        out << "GMC_SCENE 3\n" << std::quoted(world.GetName()) << '\n'
+        out << "GMC_SCENE 4\n" << std::quoted(world.GetName()) << '\n'
             << serializableCount << '\n';
 
         for (std::uint32_t i = 0; i < registry.Capacity(); ++i) {
@@ -48,7 +48,8 @@ public:
             const auto& t = transform->value;
             const auto* mesh = registry.Get<MeshRendererComponent>(entity);
             if (mesh && (!std::isfinite(mesh->color.x) || !std::isfinite(mesh->color.y) ||
-                         !std::isfinite(mesh->color.z) || mesh->assetPath.size() > MaxAssetPath))
+                         !std::isfinite(mesh->color.z) || mesh->assetPath.size() > MaxAssetPath || mesh->texturePath.size() > MaxAssetPath ||
+                         !std::isfinite(mesh->roughness) || !std::isfinite(mesh->metallic)))
                 return false;
             out << entity.index << ' ' << entity.generation << ' '
                 << std::quoted(name->value) << ' '
@@ -60,7 +61,8 @@ public:
             if (mesh) {
                 out << ' ' << mesh->color.x << ' ' << mesh->color.y << ' '
                     << mesh->color.z << ' ' << (mesh->visible ? 1 : 0) << ' '
-                    << std::quoted(mesh->assetPath);
+                    << std::quoted(mesh->assetPath) << ' ' << mesh->roughness << ' ' << mesh->metallic << ' '
+                    << std::quoted(mesh->texturePath);
             }
             out << '\n';
         }
@@ -78,7 +80,7 @@ public:
         std::string worldName;
         std::size_t count = 0;
         if (!(in >> magic >> version) || magic != "GMC_SCENE" ||
-            (version != 1 && version != 2 && version != 3) ||
+            (version != 1 && version != 2 && version != 3 && version != 4) ||
             !(in >> std::quoted(worldName) >> count) || count > MaxEntities) {
             return false;
         }
@@ -104,6 +106,8 @@ public:
             int meshVisible = 1;
             math::Vec3 meshColor{0.12f, 0.55f, 0.92f};
             std::string assetPath;
+            std::string texturePath;
+            float roughness=0.55f,metallic=0.0f;
 
             if (!(in >> sourceIndex >> sourceGeneration >> std::quoted(entityName)
                      >> transform.position.x >> transform.position.y >> transform.position.z
@@ -118,7 +122,9 @@ public:
                 if (hasMesh && !(in >> meshColor.x >> meshColor.y >> meshColor.z
                                    >> meshVisible >> std::quoted(assetPath))) return false;
                 if (meshVisible != 0 && meshVisible != 1) return false;
-                if (assetPath.size() > MaxAssetPath ||
+                if (version >= 4 && !(in >> roughness >> metallic >> std::quoted(texturePath))) return false;
+                if (assetPath.size() > MaxAssetPath || texturePath.size() > MaxAssetPath ||
+                    !std::isfinite(roughness) || !std::isfinite(metallic) || roughness < 0.0f || roughness > 1.0f || metallic < 0.0f || metallic > 1.0f ||
                     !std::isfinite(meshColor.x) || !std::isfinite(meshColor.y) ||
                     !std::isfinite(meshColor.z)) return false;
             }
@@ -129,6 +135,8 @@ public:
             if (hasMesh) {
                 fresh.Entities().Add<MeshRendererComponent>(
                     entity, MeshRendererComponent{meshColor, meshVisible != 0, std::move(assetPath)});
+                auto* material=fresh.Entities().Get<MeshRendererComponent>(entity);
+                material->roughness=roughness;material->metallic=metallic;material->texturePath=std::move(texturePath);
             }
             remapped.emplace(sourceIndex, entity);
             parents.push_back({entity, parentIndex});
