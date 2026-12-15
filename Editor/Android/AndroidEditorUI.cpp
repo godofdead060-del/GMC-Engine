@@ -266,6 +266,7 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
     ImGui::SetNextWindowPos(windowPos,ImGuiCond_Always);
     ImGui::SetNextWindowSize({210.0f,210.0f},ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,{0.0f,0.0f});
     ImGui::Begin("Viewport Transform Gizmo",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|ImGuiWindowFlags_NoFocusOnAppearing);
     const ImVec2 localCenter{105.0f,105.0f};
     auto* draw=ImGui::GetWindowDrawList();
@@ -304,6 +305,7 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
         ImGui::PopID();
     }
     ImGui::End();
+    ImGui::PopStyleVar();
 }
 void DrawViewportControls(EditorState& state,float w,float h){
     const float left=258.0f,right=std::clamp(w*0.25f,250.0f,330.0f);
