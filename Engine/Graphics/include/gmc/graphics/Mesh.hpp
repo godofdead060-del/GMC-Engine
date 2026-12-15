@@ -45,7 +45,7 @@ public:
             for(std::uint32_t x=0;x<=segments;++x){const float u=float(x)/segments,theta=u*2*math::pi;
                 math::Vec3 n{std::sin(phi)*std::cos(theta),std::cos(phi),std::sin(phi)*std::sin(theta)};m.vertices.push_back({n*radius,n,{u,v}});}}
         for(std::uint32_t y=0;y<rings;++y)for(std::uint32_t x=0;x<segments;++x){const auto a=y*(segments+1)+x,b=a+segments+1;
-            m.indices.insert(m.indices.end(),{a,b,a+1,a+1,b,b+1});}return m;
+            m.indices.insert(m.indices.end(),{a,a+1,b,a+1,b+1,b});}return m;
     }
 };
 }
