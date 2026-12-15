@@ -21,6 +21,7 @@
 #include "gmc/animation/AnimationSystem.hpp"
 #include "gmc/audio/AudioMixer.hpp"
 #include "gmc/scripting/VisualGraph.hpp"
+#include "gmc/plugins/PluginHost.hpp"
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -153,6 +154,24 @@ int main(){
     assert(profile.size()==1&&profile[0].name=="unit-test"&&profile[0].calls==2);
     assert(profile[0].totalMilliseconds>=0.0&&profile[0].AverageMilliseconds()>=0.0);
     gmc::core::Profiler::Reset();assert(gmc::core::Profiler::Snapshot().empty());
+    // Plugin host enforces unique names and dispatches load/update/unload lifecycle.
+    {
+        struct TestPlugin final : gmc::plugins::IPlugin {
+            int loads{},updates{},unloads{};
+            std::string_view Name() const noexcept override{return "test-plugin";}
+            bool OnLoad() override{++loads;return true;}
+            void OnUpdate(float) override{++updates;}
+            void OnUnload() noexcept override{++unloads;}
+        };
+        auto plugin=std::make_unique<TestPlugin>();
+        auto* raw=plugin.get();
+        gmc::plugins::PluginHost host;
+        assert(host.Register(std::move(plugin)));
+        assert(!host.Register(std::make_unique<TestPlugin>()));
+        assert(host.LoadAll()&&host.IsLoaded("test-plugin"));
+        host.Update(1.0f);host.UnloadAll();
+        assert(raw->loads==1&&raw->updates==1&&raw->unloads==1);
+    }
     // Visual scripting graph evaluates connected arithmetic nodes and rejects invalid divisions.
     {
         gmc::scripting::VisualGraph graph;
