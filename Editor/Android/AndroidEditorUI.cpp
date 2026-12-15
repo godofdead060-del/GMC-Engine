@@ -354,6 +354,9 @@ void DrawViewportControls(EditorState& state,float w,float h){
     ImGui::Separator();ImGui::TextDisabled("LIGHTING");
     ImGui::SliderFloat("Ambient",&state.ambientLight,0.0f,1.0f);
     ImGui::SliderFloat("Sun intensity",&state.directionalLight,0.0f,2.0f);
+    ImGui::Separator();ImGui::TextDisabled("ENVIRONMENT LIGHT");
+    ImGui::ColorEdit3("Environment tint",&state.environmentColor.x);
+    ImGui::SliderFloat("Environment intensity",&state.environmentIntensity,0.0f,4.0f);
     ImGui::Checkbox("Shadows",&state.shadowsEnabled);
     ImGui::DragFloat3("Light direction",&state.lightDirection.x,0.02f,-1.0f,1.0f);
     ImGui::End();
@@ -579,6 +582,9 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             ImGui::SameLine();ImGui::Checkbox("Shadows",&state.shadowsEnabled);
             ImGui::SliderFloat("Ambient",&state.ambientLight,0.0f,1.0f);
             ImGui::SliderFloat("Sun intensity",&state.directionalLight,0.0f,2.0f);
+            ImGui::Separator();ImGui::Text("Environment Lighting");
+            ImGui::ColorEdit3("Environment tint",&state.environmentColor.x);
+            ImGui::SliderFloat("Environment intensity",&state.environmentIntensity,0.0f,4.0f);
             ImGui::EndChild();
         }else{
             ImGui::BeginChild("MobileProfiler",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
