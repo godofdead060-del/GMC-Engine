@@ -9,6 +9,7 @@ namespace gmc::editor::android {
 struct EditorState {
     ecs::Entity selected{};
     bool playing{false};
+    bool requestModelImport{false};
     std::string status{"Ready"};
     float orbitYaw{0.72f};
     float orbitPitch{0.42f};
