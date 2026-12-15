@@ -289,7 +289,7 @@ void AndroidEglRenderer::DrawScene() {
     const Vec3 ld=lightDirection_.normalized();
     const Mat4 lightView=Mat4::lookAt(cameraTarget_-ld*18.0f,cameraTarget_,{0,1,0});
     const Mat4 lightSpace=Mat4::orthographic(-18,18,-18,18,0.1f,45.0f)*lightView;
-    if(shadowFramebuffer_&&shadowProgram_){
+    if(shadowsEnabled_&&shadowFramebuffer_&&shadowProgram_){
         glBindFramebuffer(GL_FRAMEBUFFER,shadowFramebuffer_);glViewport(0,0,shadowMapSize_,shadowMapSize_);glClear(GL_DEPTH_BUFFER_BIT);
         glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(2.0f,4.0f);glUseProgram(shadowProgram_);
         for(const auto& item:submitted_){
@@ -304,7 +304,7 @@ void AndroidEglRenderer::DrawScene() {
     if(ambientLocation_>=0)glUniform1f(ambientLocation_,ambient_);
     if(intensityLocation_>=0)glUniform1f(intensityLocation_,lightIntensity_);
     if(lightSpaceLocation_>=0)glUniformMatrix4fv(lightSpaceLocation_,1,GL_FALSE,lightSpace.data.data());
-    if(shadowsEnabledLocation_>=0)glUniform1i(shadowsEnabledLocation_,shadowTexture_?1:0);
+    if(shadowsEnabledLocation_>=0)glUniform1i(shadowsEnabledLocation_,(shadowsEnabled_&&shadowTexture_)?1:0);
     if(shadowMapLocation_>=0)glUniform1i(shadowMapLocation_,1);
     glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,shadowTexture_);glActiveTexture(GL_TEXTURE0);glBindVertexArray(vao_);
     for(const auto& item:submitted_){
@@ -337,7 +337,7 @@ void AndroidEglRenderer::SetCamera(math::Vec3 position, math::Vec3 target) noexc
 void AndroidEglRenderer::SetLighting(float ambient, float intensity, math::Vec3 direction) noexcept {
     ambient_ = math::clamp(ambient, 0.0f, 1.0f);
     lightIntensity_ = math::clamp(intensity, 0.0f, 2.0f);
-    lightDirection_ = direction.normalized();
+    lightDirection_ = direction.lengthSquared()>math::epsilon?direction.normalized():math::Vec3{-0.5f,-1.0f,-0.4f}.normalized();
 }
 
 void AndroidEglRenderer::PresentFrame() {
