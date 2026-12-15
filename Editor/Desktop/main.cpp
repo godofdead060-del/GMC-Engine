@@ -5,6 +5,7 @@
 #include "gmc/assets/AssetCatalog.hpp"
 #include "gmc/assets/AssetScanner.hpp"
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <string>
 #include <vector>
