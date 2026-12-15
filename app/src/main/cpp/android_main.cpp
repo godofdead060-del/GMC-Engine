@@ -8,6 +8,7 @@
 #include "gmc/assets/ObjImporter.hpp"
 #include <jni.h>
 #include <cmath>
+#include <mutex>
 #include <imgui.h>
 #include <backends/imgui_impl_android.h>
 #include <backends/imgui_impl_opengl3.h>
@@ -32,6 +33,8 @@ struct State {
     std::string scenePath;
     bool ready{false};
     bool uiReady{false};
+    std::mutex importMutex;
+    std::string pendingModelPath;
 };
 State* gState = nullptr;
 
@@ -132,6 +135,23 @@ void android_main(android_app* app) {
         }
 
         if (state.ready && !app->destroyRequested) {
+            std::string importedPath;
+            { std::lock_guard<std::mutex> lock(state.importMutex); importedPath.swap(state.pendingModelPath); }
+            if(!importedPath.empty()){
+                auto mesh=std::make_shared<gmc::graphics::MeshData>();
+                const auto result=gmc::assets::ObjImporter::Load(importedPath,*mesh);
+                if(result.success){
+                    auto entity=state.editor.selected;
+                    if(!state.world.Entities().Valid(entity)||!state.world.Entities().Has<gmc::scene::MeshRendererComponent>(entity)){
+                        entity=state.world.CreateEntity("Imported Model");
+                        state.world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
+                    }
+                    auto* component=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
+                    component->meshData=std::move(mesh);component->assetPath=importedPath;
+                    state.editor.selected=entity;
+                    state.editor.status="Imported OBJ: "+std::to_string(result.triangles)+" triangles";
+                } else state.editor.status="OBJ import failed: "+result.error;
+            }
             state.engine->Tick();
             const float cp = std::cos(state.editor.orbitPitch);
             const gmc::math::Vec3 cameraOffset{
@@ -183,17 +203,5 @@ Java_com_gmc_engine_MainActivity_nativeOnModelPicked(JNIEnv* env,jclass,jstring 
     if(!raw)return;
     const std::string path(raw);
     env->ReleaseStringUTFChars(pathValue,raw);
-    auto mesh=std::make_shared<gmc::graphics::MeshData>();
-    const auto result=gmc::assets::ObjImporter::Load(path,*mesh);
-    if(!result.success){gmc::Log::Write(gmc::LogLevel::Error,result.error);gState->editor.status="OBJ import failed";return;}
-    auto entity=gState->editor.selected;
-    if(!gState->world.Entities().Valid(entity)||!gState->world.Entities().Has<gmc::scene::MeshRendererComponent>(entity)){
-        entity=gState->world.CreateEntity("Imported Model");
-        gState->world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
-    }
-    auto* renderer=gState->world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
-    renderer->meshData=std::move(mesh);
-    renderer->assetPath=path;
-    gState->editor.selected=entity;
-    gState->editor.status="Imported OBJ: "+std::to_string(result.triangles)+" triangles";
+    { std::lock_guard<std::mutex> lock(gState->importMutex); gState->pendingModelPath=path; }
 }
