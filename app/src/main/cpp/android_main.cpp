@@ -5,6 +5,9 @@
 #include "gmc/scene/SceneSerializer.hpp"
 #include "AndroidEglRenderer.hpp"
 #include "AndroidEditorUI.hpp"
+#include "gmc/assets/ObjImporter.hpp"
+#include <jni.h>
+#include <cmath>
 #include <imgui.h>
 #include <backends/imgui_impl_android.h>
 #include <backends/imgui_impl_opengl3.h>
@@ -30,6 +33,23 @@ struct State {
     bool ready{false};
     bool uiReady{false};
 };
+State* gState = nullptr;
+
+void LaunchModelPicker(android_app* app) {
+    if (!app || !app->activity || !app->activity->vm) return;
+    JNIEnv* env=nullptr;
+    bool attached=false;
+    if(app->activity->vm->GetEnv(reinterpret_cast<void**>(&env),JNI_VERSION_1_6)!=JNI_OK){
+        if(app->activity->vm->AttachCurrentThread(&env,nullptr)!=JNI_OK)return;
+        attached=true;
+    }
+    jclass cls=env->GetObjectClass(app->activity->clazz);
+    jmethodID method=cls?env->GetMethodID(cls,"openModelPicker","()V"):nullptr;
+    if(method)env->CallVoidMethod(app->activity->clazz,method);
+    if(env->ExceptionCheck()){env->ExceptionDescribe();env->ExceptionClear();}
+    if(cls)env->DeleteLocalRef(cls);
+    if(attached)app->activity->vm->DetachCurrentThread();
+}
 
 void ShutdownEditorUI(State& state) {
     if (!state.uiReady) return;
@@ -87,6 +107,7 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
 void android_main(android_app* app) {
     app_dummy();
     State state;
+    gState=&state;
     state.engine = std::make_unique<gmc::Engine>(state.application);
     state.scenePath = std::string(app->activity->internalDataPath) + "/GMC_MainScene.gmc";
 
@@ -140,6 +161,7 @@ void android_main(android_app* app) {
                 ImGui_ImplAndroid_NewFrame();
                 ImGui::NewFrame();
                 gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath);
+                if(state.editor.requestModelImport){state.editor.requestModelImport=false;LaunchModelPicker(app);}
                 ImGui::Render();
                 ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
             }
@@ -150,5 +172,28 @@ void android_main(android_app* app) {
     ShutdownEditorUI(state);
     state.renderer.Shutdown();
     state.engine->Stop();
+    gState=nullptr;
     gmc::Log::Write(gmc::LogLevel::Info, "GMC Android Editor shutdown.");
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_gmc_engine_MainActivity_nativeOnModelPicked(JNIEnv* env,jclass,jstring pathValue){
+    if(!gState||!pathValue)return;
+    const char* raw=env->GetStringUTFChars(pathValue,nullptr);
+    if(!raw)return;
+    const std::string path(raw);
+    env->ReleaseStringUTFChars(pathValue,raw);
+    auto mesh=std::make_shared<gmc::graphics::MeshData>();
+    const auto result=gmc::assets::ObjImporter::Load(path,*mesh);
+    if(!result.success){gmc::Log::Write(gmc::LogLevel::Error,result.error);gState->editor.status="OBJ import failed";return;}
+    auto entity=gState->editor.selected;
+    if(!gState->world.Entities().Valid(entity)||!gState->world.Entities().Has<gmc::scene::MeshRendererComponent>(entity)){
+        entity=gState->world.CreateEntity("Imported Model");
+        gState->world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
+    }
+    auto* renderer=gState->world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
+    renderer->meshData=std::move(mesh);
+    renderer->assetPath=path;
+    gState->editor.selected=entity;
+    gState->editor.status="Imported OBJ: "+std::to_string(result.triangles)+" triangles";
 }
