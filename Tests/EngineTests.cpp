@@ -62,7 +62,7 @@ int main(){
     // A malformed scene must not replace the currently loaded world.
     const auto preservedCount=loaded.Entities().Size();
     const std::string badScenePath="gmc_bad_scene.gmcscene";
-    {std::ofstream bad(badScenePath);bad<<"GMC_SCENE 2\\n\\\"Broken\\\"\\n1\\n0 1 \\\"bad\\\" nan 0 0 0 0 0 1 1 1 1 -1\\n";}
+    {std::ofstream bad(badScenePath);bad<<"GMC_SCENE 2\n\\\"Broken\\\"\n1\n0 1 \\\"bad\\\" nan 0 0 0 0 0 1 1 1 1 -1\n";}
     assert(!gmc::scene::SceneSerializer::Load(loaded,badScenePath));
     assert(loaded.Entities().Size()==preservedCount);
     std::filesystem::remove(badScenePath);
