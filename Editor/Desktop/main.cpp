@@ -4,10 +4,13 @@
 #include "gmc/scene/SceneSerializer.hpp"
 #include "gmc/assets/AssetCatalog.hpp"
 #include "gmc/assets/AssetScanner.hpp"
+#include "gmc/assets/ObjImporter.hpp"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <string>
+#include <unordered_map>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -68,7 +71,41 @@ void AddCube(World& world, const char* name, gmc::math::Vec3 position = {}) {
     world.Entities().Get<gmc::scene::TransformComponent>(entity)->value.position = position;
     world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
 }
-void DrawViewport(World& world, Rectangle area, Entity selected) {
+Model CreateModelFromMeshData(const gmc::graphics::MeshData& data) {
+    if (!data.IsValid() || data.vertices.size() > std::numeric_limits<unsigned short>::max())
+        return {};
+    Mesh mesh{};
+    mesh.vertexCount = static_cast<int>(data.vertices.size());
+    mesh.triangleCount = static_cast<int>(data.indices.size() / 3);
+    mesh.vertices = static_cast<float*>(MemAlloc(data.vertices.size() * 3 * sizeof(float)));
+    mesh.normals = static_cast<float*>(MemAlloc(data.vertices.size() * 3 * sizeof(float)));
+    mesh.texcoords = static_cast<float*>(MemAlloc(data.vertices.size() * 2 * sizeof(float)));
+    mesh.indices = static_cast<unsigned short*>(MemAlloc(data.indices.size() * sizeof(unsigned short)));
+    if (!mesh.vertices || !mesh.normals || !mesh.texcoords || !mesh.indices) {
+        if (mesh.vertices) MemFree(mesh.vertices);
+        if (mesh.normals) MemFree(mesh.normals);
+        if (mesh.texcoords) MemFree(mesh.texcoords);
+        if (mesh.indices) MemFree(mesh.indices);
+        return {};
+    }
+    for (std::size_t i = 0; i < data.vertices.size(); ++i) {
+        const auto& v = data.vertices[i];
+        mesh.vertices[i * 3] = v.position.x;
+        mesh.vertices[i * 3 + 1] = v.position.y;
+        mesh.vertices[i * 3 + 2] = v.position.z;
+        mesh.normals[i * 3] = v.normal.x;
+        mesh.normals[i * 3 + 1] = v.normal.y;
+        mesh.normals[i * 3 + 2] = v.normal.z;
+        mesh.texcoords[i * 2] = v.uv.x;
+        mesh.texcoords[i * 2 + 1] = v.uv.y;
+    }
+    for (std::size_t i = 0; i < data.indices.size(); ++i)
+        mesh.indices[i] = static_cast<unsigned short>(data.indices[i]);
+    return LoadModelFromMesh(mesh);
+}
+
+void DrawViewport(World& world, Rectangle area, Entity selected,
+                  const std::unordered_map<std::uint32_t, Model>& importedModels) {
     DrawRectangleRec(area, Color{17, 21, 29, 255});
     BeginScissorMode(static_cast<int>(area.x), static_cast<int>(area.y),
                      static_cast<int>(area.width), static_cast<int>(area.height));
@@ -92,8 +129,18 @@ void DrawViewport(World& world, Rectangle area, Entity selected) {
             Color{static_cast<unsigned char>(std::clamp(mesh->color.x, 0.0f, 1.0f) * 255),
                   static_cast<unsigned char>(std::clamp(mesh->color.y, 0.0f, 1.0f) * 255),
                   static_cast<unsigned char>(std::clamp(mesh->color.z, 0.0f, 1.0f) * 255), 255};
-        DrawCubeV(position, size, color);
-        DrawCubeWiresV(position, size, entity == selected ? RAYWHITE : Color{12, 15, 20, 255});
+        const auto imported = importedModels.find(entity.index);
+        if (imported != importedModels.end()) {
+            const auto q = t.rotation.normalized();
+            const float angle = 2.0f * std::acos(std::clamp(q.w, -1.0f, 1.0f));
+            const float axisLength = std::sqrt(std::max(0.0f, 1.0f - q.w * q.w));
+            const Vector3 axis = axisLength < 0.0001f ? Vector3{0.0f, 1.0f, 0.0f} :
+                Vector3{q.x / axisLength, q.y / axisLength, q.z / axisLength};
+            DrawModelEx(imported->second, position, axis, angle * RAD2DEG, size, color);
+        } else {
+            DrawCubeV(position, size, color);
+            DrawCubeWiresV(position, size, entity == selected ? RAYWHITE : Color{12, 15, 20, 255});
+        }
     }
     EndMode3D();
     EndScissorMode();
@@ -115,6 +162,7 @@ int main() {
     AddCube(world, "Cube");
     AddCube(world, "Second Cube", {-2.0f, 0.0f, 0.0f});
     Entity selected = FindEntity(world, 0);
+    std::unordered_map<std::uint32_t, Model> importedModels;
     std::vector<std::string> console{"GMC Engine editor initialized.", "Ready."};
     bool playing = false;
     bool showConsole = true;
@@ -140,7 +188,43 @@ int main() {
         auto* selectedMesh = validSelection ?
             world.Entities().Get<gmc::scene::MeshRendererComponent>(selected) : nullptr;
 
+        if (IsFileDropped() && !playing) {
+            const FilePathList dropped = LoadDroppedFiles();
+            for (unsigned int i = 0; i < dropped.count; ++i) {
+                const std::filesystem::path assetPath(dropped.paths[i]);
+                std::string extension = assetPath.extension().string();
+                std::transform(extension.begin(), extension.end(), extension.begin(),
+                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (extension != ".obj") {
+                    console.emplace_back("Unsupported file: " + assetPath.filename().string());
+                    continue;
+                }
+                gmc::graphics::MeshData meshData;
+                const auto imported = gmc::assets::ObjImporter::Load(assetPath, meshData);
+                if (!imported.success) {
+                    console.emplace_back("OBJ import failed: " + imported.error);
+                    continue;
+                }
+                Model model = CreateModelFromMeshData(meshData);
+                if (model.meshCount == 0) {
+                    console.emplace_back("OBJ import failed: model is too large or GPU allocation failed.");
+                    continue;
+                }
+                const auto entity = world.CreateEntity(assetPath.filename().string());
+                world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
+                importedModels.emplace(entity.index, model);
+                (void)assets.Register(assetPath.generic_string(), "model");
+                selected = entity;
+                console.emplace_back("Imported OBJ: " + assetPath.filename().string());
+            }
+            UnloadDroppedFiles(dropped);
+        }
         if (IsKeyPressed(KEY_DELETE) && validSelection && !playing) {
+            const auto imported = importedModels.find(selected.index);
+            if (imported != importedModels.end()) {
+                UnloadModel(imported->second);
+                importedModels.erase(imported);
+            }
             world.DestroyEntity(selected);
             selected = {};
             console.emplace_back("Deleted selected entity.");
@@ -204,7 +288,7 @@ int main() {
         Label("Project/Scenes/", 18, height - 124, 13, Text);
 
         // Scene viewport
-        DrawViewport(world, viewport, selected);
+        DrawViewport(world, viewport, selected, importedModels);
 
         // Inspector
         DrawRectangleRec(right, Panel);
@@ -243,6 +327,11 @@ int main() {
                 }
             } else Label("No mesh renderer component", static_cast<int>(right.x + 18), 562, 12, Muted);
             if (Button("Delete Entity", {right.x + 14.0f, static_cast<float>(height - 76), rightWidth - 28.0f, 32.0f}) && !playing) {
+                const auto imported = importedModels.find(selected.index);
+                if (imported != importedModels.end()) {
+                    UnloadModel(imported->second);
+                    importedModels.erase(imported);
+                }
                 world.DestroyEntity(selected); selected = {};
                 console.emplace_back("Deleted selected entity.");
             }
@@ -286,6 +375,10 @@ int main() {
         EndDrawing();
     }
 
+    for (auto& [entityIndex, model] : importedModels) {
+        (void)entityIndex;
+        UnloadModel(model);
+    }
     CloseWindow();
     return 0;
 }
