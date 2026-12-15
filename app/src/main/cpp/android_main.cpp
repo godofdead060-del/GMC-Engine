@@ -173,7 +173,7 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                 state->gestureX=x;state->gestureY=y;
             }
         }else if(action==AMOTION_EVENT_ACTION_POINTER_UP){
-            const int lifted=AMotionEvent_getActionIndex(event);
+            const int lifted=(AMotionEvent_getAction(event)&AMOTION_EVENT_ACTION_POINTER_INDEX_MASK)>>AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
             const int remaining=lifted==0?1:0;
             if(count>1){state->gestureX=AMotionEvent_getX(event,remaining);state->gestureY=AMotionEvent_getY(event,remaining);}
             state->gesturePointers=1;state->pinchDistance=0;
