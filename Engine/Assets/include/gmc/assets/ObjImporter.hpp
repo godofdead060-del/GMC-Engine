@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <limits>
+#include <utility>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -78,7 +80,7 @@ public:
                     auto found = vertices.find(key);
                     if (found == vertices.end()) {
                         if (candidate.vertices.size() >=
-                            static_cast<std::size_t>(UINT32_MAX))
+                            static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()))
                             return Failure(lineNumber, "OBJ has too many vertices");
                         graphics::Vertex vertex;
                         vertex.position = positions[static_cast<std::size_t>(key.position)];
@@ -87,6 +89,8 @@ public:
                         const bool suppliedNormal = key.normal >= 0;
                         if (suppliedNormal)
                             vertex.normal = normals[static_cast<std::size_t>(key.normal)];
+                        else
+                            vertex.normal = {};
                         const auto index = static_cast<std::uint32_t>(candidate.vertices.size());
                         candidate.vertices.push_back(vertex);
                         hasNormal.push_back(suppliedNormal);
@@ -156,7 +160,7 @@ private:
     }
 
     static bool ResolveIndex(int source, std::size_t count, int& result) noexcept {
-        if (source == 0 || count > static_cast<std::size_t>(INT32_MAX)) return false;
+        if (source == 0 || count > static_cast<std::size_t>(std::numeric_limits<int>::max())) return false;
         const auto resolved = source > 0
             ? static_cast<long long>(source - 1)
             : static_cast<long long>(count) + source;
