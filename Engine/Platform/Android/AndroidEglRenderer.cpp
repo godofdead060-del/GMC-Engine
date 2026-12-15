@@ -43,15 +43,15 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     static constexpr char vertexShader[] =
         "#version 300 es\n"
         "layout(location=0) in vec3 aPosition; layout(location=1) in vec3 aNormal; layout(location=2) in vec2 aUv;\n"
-        "uniform mat4 uMvp; uniform mat4 uModel; uniform mat4 uLightSpace;\n"
-        "out vec3 vNormal; out vec2 vUv; out vec4 vShadowCoord;\n"
-        "void main(){vNormal=mat3(uModel)*aNormal;vUv=aUv;vShadowCoord=uLightSpace*uModel*vec4(aPosition,1.0);gl_Position=uMvp*vec4(aPosition,1.0);}\n";
+        "uniform mat4 uMvp; uniform mat4 uModel; uniform mat4 uLightSpace; uniform vec3 uCameraPosition;\n"
+        "out vec3 vNormal; out vec2 vUv; out vec4 vShadowCoord; out vec3 vWorldPosition;\n"
+        "void main(){vec4 world=uModel*vec4(aPosition,1.0);vWorldPosition=world.xyz;vNormal=normalize(transpose(inverse(mat3(uModel)))*aNormal);vUv=aUv;vShadowCoord=uLightSpace*world;gl_Position=uMvp*vec4(aPosition,1.0);}\n";
     static constexpr char fragmentShader[] =
         "#version 300 es\nprecision mediump float;\n"
-        "in vec3 vNormal;in vec2 vUv;in vec4 vShadowCoord;\n"
+        "in vec3 vNormal;in vec2 vUv;in vec4 vShadowCoord;in vec3 vWorldPosition;\n"
         "uniform vec3 uLightDirection;uniform vec3 uBaseColor;uniform float uAmbient;uniform float uLightIntensity;\n"
         "uniform float uRoughness;uniform float uMetallic;uniform sampler2D uAlbedoTexture;uniform int uHasTexture;\n"
-        "uniform sampler2D uShadowMap;uniform int uShadowsEnabled;out vec4 outColor;\n"
+        "uniform sampler2D uShadowMap;uniform int uShadowsEnabled;uniform vec3 uCameraPosition;out vec4 outColor;\n"
         "void main(){vec3 n=normalize(vNormal);vec3 l=normalize(-uLightDirection);float diffuse=max(dot(n,l),0.0);"
         "vec3 v=normalize(uCameraPosition-vWorldPosition);float specPower=mix(96.0,4.0,clamp(uRoughness,0.0,1.0));"
         "float spec=pow(max(dot(reflect(-l,n),v),0.0),specPower)*mix(0.04,1.0,uMetallic);"
