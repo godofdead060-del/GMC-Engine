@@ -2,6 +2,7 @@
 #include "gmc/ecs/Registry.hpp"
 #include "gmc/math/Math.hpp"
 #include "gmc/graphics/Mesh.hpp"
+#include "gmc/graphics/Texture.hpp"
 #include <memory>
 #include <string>
 #include <utility>
@@ -17,6 +18,8 @@ struct MeshRendererComponent {
     bool visible{true};
     std::string assetPath;
     std::shared_ptr<graphics::MeshData> meshData{};
+    std::shared_ptr<graphics::TextureData> albedoTexture{};
+    std::string texturePath;
     float roughness{0.55f};
     float metallic{0.0f};
 };
