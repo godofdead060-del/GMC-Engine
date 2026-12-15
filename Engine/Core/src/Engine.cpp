@@ -5,7 +5,7 @@ namespace gmc {
 Engine::Engine(Application& app) noexcept:app_(app),previous_(Clock::now()){}
 void Engine::Start(){if(running_)return;running_=true;ResetClock();app_.OnStart();}
 FrameTime Engine::Tick(){
-    Profiler::Scope profile("Engine.Tick");
+    core::Profiler::Scope profile("Engine.Tick");
     if(!running_)Start();
     const auto now=Clock::now();
     const std::chrono::duration<double> elapsed=now-previous_;previous_=now;
