@@ -259,6 +259,7 @@ void android_main(android_app* app) {
             state.renderer.SetCamera(state.editor.cameraTarget + cameraOffset, state.editor.cameraTarget);
             state.renderer.SetLighting(state.editor.ambientLight, state.editor.directionalLight,
                                        state.editor.lightDirection);
+            state.renderer.SetShadowsEnabled(state.editor.shadowsEnabled);
             state.renderer.BeginFrame({0.025f, 0.04f, 0.075f, 1.0f});
             for (const auto entity : state.world.Entities().Entities()) {
                 const auto* mesh = state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
