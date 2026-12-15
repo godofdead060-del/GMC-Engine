@@ -143,8 +143,9 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::End();
 }
 void DrawHierarchy(::gmc::scene::World& world,EditorState& state,float h){
-    ImGui::SetNextWindowPos({0,58},ImGuiCond_Always);ImGui::SetNextWindowSize({245,h-164},ImGuiCond_Always);
-    ImGui::Begin("Hierarchy",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse);
+    ImGui::SetNextWindowPos({0,58},ImGuiCond_FirstUseEver);ImGui::SetNextWindowSize({245,h-164},ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSizeConstraints({180,180},{620,1200});
+    ImGui::Begin("Hierarchy",nullptr,ImGuiWindowFlags_NoCollapse);
     ImGui::TextDisabled("SCENE OBJECTS");
     static char filter[96]{};
     ImGui::SetNextItemWidth(-1);
@@ -163,8 +164,9 @@ void DrawHierarchy(::gmc::scene::World& world,EditorState& state,float h){
 }
 void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h){
     const float pw=std::clamp(w*0.25f,250.0f,330.0f);
-    ImGui::SetNextWindowPos({w-pw,58},ImGuiCond_Always);ImGui::SetNextWindowSize({pw,h-164},ImGuiCond_Always);
-    ImGui::Begin("Inspector",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse);
+    ImGui::SetNextWindowPos({w-pw,58},ImGuiCond_FirstUseEver);ImGui::SetNextWindowSize({pw,h-164},ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSizeConstraints({200,180},{620,1200});
+    ImGui::Begin("Inspector",nullptr,ImGuiWindowFlags_NoCollapse);
     ImGui::TextDisabled("SELECTED OBJECT");ImGui::Separator();
     if(!world.Entities().Valid(state.selected)){ImGui::TextDisabled("Select an object in Hierarchy.");ImGui::End();return;}
     auto* name=world.Entities().Get<scene::Name>(state.selected);auto* tr=world.Entities().Get<scene::TransformComponent>(state.selected);
@@ -217,7 +219,8 @@ void DrawViewportControls(EditorState& state,float w,float h){
     ImGui::SetNextWindowBgAlpha(0.88f);
     // Keep the scene viewport clear by default. Camera and lighting controls are
     // available on demand instead of permanently covering the 3D view.
-    ImGui::Begin("Camera & Lighting",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+    ImGui::SetNextWindowSizeConstraints({220,120},{640,760});
+    ImGui::Begin("Camera & Lighting",nullptr,ImGuiWindowFlags_None);
     ImGui::TextDisabled("3D VIEWPORT CONTROLS");
     ImGui::Separator();
     ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Orbit",&state.orbitYaw,-math::pi,math::pi);
@@ -234,8 +237,9 @@ void DrawViewportControls(EditorState& state,float w,float h){
 }
 void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float h){
     const float right=std::clamp(w*0.25f,250.0f,330.0f);
-    ImGui::SetNextWindowPos({245,h-106},ImGuiCond_Always);ImGui::SetNextWindowSize({std::max(220.0f,w-245.0f-right),106},ImGuiCond_Always);
-    ImGui::Begin("Content Browser",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse);
+    ImGui::SetNextWindowPos({245,h-106},ImGuiCond_FirstUseEver);ImGui::SetNextWindowSize({std::max(220.0f,w-245.0f-right),106},ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSizeConstraints({220,100},{1200,760});
+    ImGui::Begin("Content Browser",nullptr,ImGuiWindowFlags_NoCollapse);
     ImGui::TextDisabled("CONTENT BROWSER  |  OBJ MODELS  |  IMAGE TEXTURES");ImGui::Separator();
     bool found=false;
     for(const auto entity:world.Entities().Entities()){
@@ -265,9 +269,10 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     // viewport. Use a full-width 3D view with a touch-sized bottom workspace.
     if(d.x<900.0f){
         const float dockHeight=std::clamp(d.y*0.42f,280.0f,410.0f);
-        ImGui::SetNextWindowPos({0.0f,std::max(104.0f,d.y-dockHeight)},ImGuiCond_Always);
-        ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_Always);
-        ImGui::Begin("Mobile Workspace",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoSavedSettings);
+        ImGui::SetNextWindowPos({0.0f,std::max(104.0f,d.y-dockHeight)},ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSizeConstraints({d.x,220.0f},{d.x,std::max(220.0f,d.y-104.0f)});
+        ImGui::Begin("Mobile Workspace",nullptr,ImGuiWindowFlags_NoCollapse);
         const char* tabs[]={"Hierarchy","Inspector","Assets","Camera"};
         const float tabWidth=std::max(70.0f,(d.x-30.0f)/4.0f);
         for(int i=0;i<4;++i){if(i)ImGui::SameLine();if(ImGui::Button(tabs[i],{tabWidth,62.0f}))state.mobilePanel=i;}
