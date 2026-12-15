@@ -415,9 +415,128 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     static bool styled=false;if(!styled){SetEditorStyle();styled=true;}
     const auto d=ImGui::GetIO().DisplaySize;
     DrawToolbar(world,state,scenePath,projectPath);
-    // A phone cannot fit a 245px hierarchy and a 250px inspector beside its
-    // viewport. Use a full-width 3D view with a touch-sized bottom workspace.
-    if(true){ // Android editor always uses the touch-first workspace, including landscape phones.
+
+    // Landscape Android uses an Unreal-style editor arrangement: actor palette
+    // and outliner on the left, viewport in the middle, details on the right,
+    // and a full-width content browser along the bottom.
+    if(d.x>d.y*1.25f){
+        const float leftWidth=std::clamp(d.x*0.19f,190.0f,270.0f);
+        const float rightWidth=std::clamp(d.x*0.24f,260.0f,340.0f);
+        const float top=142.0f;
+        const float bottomHeight=std::clamp(d.y*0.27f,150.0f,210.0f);
+        const float workspaceBottom=d.y-bottomHeight;
+        const float rightX=d.x-rightWidth;
+
+        ImGui::SetNextWindowPos({0.0f,top},ImGuiCond_Always);
+        ImGui::SetNextWindowSize({leftWidth,workspaceBottom-top},ImGuiCond_Always);
+        ImGui::Begin("Place Actors",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::TextDisabled("PLACE ACTORS");
+        ImGui::Separator();
+        ImGui::Text("BASIC");
+        const float actorButton=ImGui::GetContentRegionAvail().x;
+        if(ImGui::Button("+ Cube",{actorButton,46})&&!state.playing){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
+        if(ImGui::Button("+ Sphere",{actorButton,46})&&!state.playing){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
+        if(ImGui::Button("+ Plane",{actorButton,46})&&!state.playing){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
+        if(ImGui::Button("+ Terrain",{actorButton,46})&&!state.playing){auto e=world.CreateEntity("Terrain");scene::MeshRendererComponent m;m.color={0.24f,0.42f,0.20f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Terrain());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
+        if(ImGui::Button("+ Empty",{actorButton,46})&&!state.playing)SelectEntity(state,world.CreateEntity("Empty Object"));
+        ImGui::Separator();
+        ImGui::TextDisabled("WORLD OUTLINER");
+        static char outlinerFilter[80]{};
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputTextWithHint("##actor_search","Search actors...",outlinerFilter,sizeof(outlinerFilter));
+        ImGui::BeginChild("ActorOutliner",ImVec2(0,ImGui::GetContentRegionAvail().y),true);
+        for(const auto e:world.Entities().Entities()){
+            const auto* n=world.Entities().Get<scene::Name>(e);if(!n)continue;
+            if(outlinerFilter[0]&&n->value.find(outlinerFilter)==std::string::npos)continue;
+            char label[160]{};std::snprintf(label,sizeof(label),"%s  [%u]",n->value.c_str(),e.index);
+            if(ImGui::Selectable(label,IsSelected(state,e)||state.selected==e,0,ImVec2(0,38)))SelectEntity(state,e);
+        }
+        ImGui::EndChild();
+        ImGui::End();
+
+        ImGui::SetNextWindowPos({rightX,top},ImGuiCond_Always);
+        ImGui::SetNextWindowSize({rightWidth,workspaceBottom-top},ImGuiCond_Always);
+        ImGui::Begin("Details",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::TextDisabled("DETAILS");
+        ImGui::Separator();
+        if(!world.Entities().Valid(state.selected))ImGui::TextDisabled("Select an actor to edit its properties.");
+        else{
+            auto* name=world.Entities().Get<scene::Name>(state.selected);
+            auto* tr=world.Entities().Get<scene::TransformComponent>(state.selected);
+            auto* mesh=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
+            ImGui::BeginChild("DetailsProperties",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
+            ImGui::BeginDisabled(state.playing);
+            if(name){char value[128]{};std::snprintf(value,sizeof(value),"%s",name->value.c_str());if(ImGui::InputText("Name",value,sizeof(value)))name->value=value;}
+            if(tr){
+                ImGui::Separator();ImGui::Text("Transform");
+                ImGui::DragFloat3("Location",&tr->value.position.x,0.04f);
+                ImGui::DragFloat3("Scale",&tr->value.scale.x,0.04f,0.01f,100.0f);
+                math::Quaternion q=tr->value.rotation.normalized();
+                const float sr=2.0f*(q.w*q.x+q.y*q.z),cr=1.0f-2.0f*(q.x*q.x+q.y*q.y);
+                const float sp=2.0f*(q.w*q.y-q.z*q.x);
+                const float pitch=std::abs(sp)>=1.0f?std::copysign(math::pi/2.0f,sp):std::asin(sp);
+                const float sy=2.0f*(q.w*q.z+q.x*q.y),cy=1.0f-2.0f*(q.y*q.y+q.z*q.z);
+                float e[3]={math::degrees(std::atan2(sr,cr)),math::degrees(pitch),math::degrees(std::atan2(sy,cy))};
+                if(ImGui::DragFloat3("Rotation",&e[0],0.7f)){
+                    const auto x=math::Quaternion::axisAngle({1,0,0},math::radians(e[0]));
+                    const auto y=math::Quaternion::axisAngle({0,1,0},math::radians(e[1]));
+                    const auto z=math::Quaternion::axisAngle({0,0,1},math::radians(e[2]));
+                    tr->value.rotation=(z*y*x).normalized();
+                }
+            }
+            if(mesh){
+                ImGui::Separator();ImGui::Text("Mesh Renderer");
+                ImGui::Checkbox("Visible",&mesh->visible);
+                ImGui::ColorEdit3("Albedo",&mesh->color.x);
+                ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);
+                ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);
+                DrawTerrainBrush(state,mesh);
+            }
+            ImGui::EndDisabled();
+            DrawHistoryControls(world,state);
+            if(ImGui::Button("Duplicate Actor",{ImGui::GetContentRegionAvail().x*0.48f,48})&&!state.playing){
+                const auto src=state.selected;const auto* sn=world.Entities().Get<scene::Name>(src);
+                const auto* st=world.Entities().Get<scene::TransformComponent>(src);const auto* sm=world.Entities().Get<scene::MeshRendererComponent>(src);
+                const auto copy=world.CreateEntity((sn?sn->value:std::string("Actor"))+" Copy");
+                if(st)world.Entities().Get<scene::TransformComponent>(copy)->value=st->value;
+                if(auto* ct=world.Entities().Get<scene::TransformComponent>(copy))ct->value.position.x+=1.0f;
+                if(sm)world.Entities().Add<scene::MeshRendererComponent>(copy,*sm);
+                SelectEntity(state,copy);
+            }
+            ImGui::SameLine();
+            if(ImGui::Button("Delete Actor",{ImGui::GetContentRegionAvail().x,48})&&!state.playing){world.DestroyEntity(state.selected);state.selected={};state.selection.clear();}
+            ImGui::EndChild();
+        }
+        ImGui::End();
+
+        // Unreal-like Content Browser strip: asset folders plus imported files.
+        ImGui::SetNextWindowPos({0.0f,workspaceBottom},ImGuiCond_Always);
+        ImGui::SetNextWindowSize({d.x,bottomHeight},ImGuiCond_Always);
+        ImGui::Begin("Content Browser",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::TextDisabled("CONTENT BROWSER");
+        ImGui::SameLine();
+        ImGui::TextDisabled("  /  Assets");
+        ImGui::SameLine();
+        if(ImGui::SmallButton("+ Import OBJ"))state.requestModelImport=true;
+        ImGui::SameLine();
+        if(ImGui::SmallButton("+ Import Texture"))state.requestTextureImport=true;
+        ImGui::Separator();
+        const float folderWidth=std::max(105.0f,d.x*0.11f);
+        const char* folders[]={"All","Models","Textures","Materials","Audio","Scenes"};
+        for(int i=0;i<6;++i){
+            if(i)ImGui::SameLine();
+            if(ImGui::Button(folders[i],{folderWidth,42}))state.status=std::string("Content filter: ")+folders[i];
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("Imported assets appear here");
+        ImGui::End();
+
+        DrawTransformGizmo(world,state,d.x,d.y);
+        return;
+    }
+
+    // Portrait mode retains the touch-first tabbed workspace.
+    if(true){ // Portrait Android workspace.
         const float dockHeight=std::clamp(d.y*0.42f,280.0f,410.0f);
         ImGui::SetNextWindowPos({0.0f,std::max(104.0f,d.y-dockHeight)},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_FirstUseEver);
