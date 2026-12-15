@@ -121,8 +121,8 @@ void DrawHistoryControls(::gmc::scene::World& world, EditorState& state) {
 }
 void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath) {
     const float width=ImGui::GetIO().DisplaySize.x;
-    ImGui::SetNextWindowPos({0,0},ImGuiCond_Always);
-    ImGui::SetNextWindowSize({width,104},ImGuiCond_Always);
+    ImGui::SetNextWindowPos({0,38},ImGuiCond_Always); // Reserve the Android status-bar strip.
+    ImGui::SetNextWindowSize({width,96},ImGuiCond_Always);
     ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar);
     ImGui::TextColored({0.30f,0.68f,1.0f,1.0f},"GMC ENGINE");
     ImGui::SameLine();
@@ -247,7 +247,7 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
     const float right=mobile?0.0f:std::clamp(w*0.25f,250.0f,330.0f);
     const float viewLeft=mobile?0.0f:245.0f;
     const float viewRight=std::max(viewLeft+120.0f,w-right);
-    const float viewTop=104.0f;
+    const float viewTop=142.0f;
     const float viewBottom=mobile?std::max(viewTop+100.0f,h-std::clamp(h*0.42f,280.0f,410.0f)):h-106.0f;
     if(viewBottom<=viewTop+80.0f)return;
 
@@ -267,14 +267,16 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
         state.orbitDistance*std::cos(state.orbitPitch)*std::sin(state.orbitYaw),
         state.orbitDistance*std::sin(state.orbitPitch),
         state.orbitDistance*std::cos(state.orbitPitch)*std::cos(state.orbitYaw)};
-    const float aspect=std::max(0.1f,(viewRight-viewLeft)/(viewBottom-viewTop));
+    // The Android renderer currently draws the 3D scene across the full surface;
+    // project gizmo coordinates against that same full-surface viewport.
+    const float aspect=std::max(0.1f,w/std::max(1.0f,h));
     const auto vp=math::Mat4::perspective(math::radians(55.0f),aspect,0.1f,100.0f)*
                   math::Mat4::lookAt(camera,state.cameraTarget,{0,1,0});
     const auto worldPos=world.WorldMatrix(state.selected).transformPoint({0,0,0});
     const auto ndc=vp.transformPoint(worldPos);
     if(ndc.z>1.0f||ndc.z< -1.0f)return;
-    const ImVec2 center{viewLeft+(ndc.x*0.5f+0.5f)*(viewRight-viewLeft),
-                        viewTop+(1.0f-(ndc.y*0.5f+0.5f))*(viewBottom-viewTop)};
+    const ImVec2 center{(ndc.x*0.5f+0.5f)*w,
+                        (1.0f-(ndc.y*0.5f+0.5f))*h};
     const math::Vec3 axes[3]={{1,0,0},{0,1,0},{0,0,1}};
     const ImU32 colors[3]={IM_COL32(245,75,75,255),IM_COL32(90,225,120,255),IM_COL32(80,155,255,255)};
     ImVec2 directions[3]{};
@@ -288,8 +290,8 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
         directions[i]=delta;
     }
 
-    const ImVec2 windowPos{std::clamp(center.x-140.0f,viewLeft,viewRight-280.0f),
-                           std::clamp(center.y-140.0f,viewTop,viewBottom-280.0f)};
+    const ImVec2 windowPos{std::clamp(center.x-140.0f,0.0f,std::max(0.0f,w-280.0f)),
+                           std::clamp(center.y-140.0f,0.0f,std::max(0.0f,h-280.0f))};
     ImGui::SetNextWindowPos(windowPos,ImGuiCond_Always);
     ImGui::SetNextWindowSize({280.0f,280.0f},ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(0.0f);
