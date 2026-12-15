@@ -16,6 +16,7 @@
 #include "gmc/scene/SceneSerializer.hpp"
 #include "gmc/scene/ProjectSerializer.hpp"
 #include "gmc/core/EventBus.hpp"
+#include "gmc/core/Profiler.hpp"
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -133,5 +134,13 @@ int main(){
     {gmc::jobs::JobSystem jobs(1);auto future=jobs.SubmitTask([](int a,int b){return a+b;},19,23);assert(future.get()==42);}
     // Typed event dispatch.
     struct TestEvent{int value;};gmc::EventBus bus;int received=0;bus.Subscribe<TestEvent>([&](const TestEvent& e){received=e.value;});bus.Publish(TestEvent{73});assert(received==73);
+    // Thread-safe CPU profiler aggregates named RAII scopes.
+    gmc::core::Profiler::Reset();
+    { gmc::core::Profiler::Scope scope("unit-test"); }
+    { gmc::core::Profiler::Scope scope("unit-test"); }
+    const auto profile=gmc::core::Profiler::Snapshot();
+    assert(profile.size()==1&&profile[0].name=="unit-test"&&profile[0].calls==2);
+    assert(profile[0].totalMilliseconds>=0.0&&profile[0].AverageMilliseconds()>=0.0);
+    gmc::core::Profiler::Reset();assert(gmc::core::Profiler::Snapshot().empty());
     return 0;
 }
