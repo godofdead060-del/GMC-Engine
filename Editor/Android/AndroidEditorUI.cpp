@@ -35,10 +35,13 @@ void SetEditorStyle() {
 }
 void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath) {
     const float width=ImGui::GetIO().DisplaySize.x;
-    ImGui::SetNextWindowPos({0,0},ImGuiCond_Always); ImGui::SetNextWindowSize({width,58},ImGuiCond_Always);
-    ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings);
-    ImGui::TextColored({0.30f,0.68f,1.0f,1.0f},"GMC"); ImGui::SameLine(); ImGui::TextDisabled("ENGINE | ANDROID EDITOR");
+    ImGui::SetNextWindowPos({0,0},ImGuiCond_Always);
+    ImGui::SetNextWindowSize({width,64},ImGuiCond_Always);
+    ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar);
+    ImGui::TextColored({0.30f,0.68f,1.0f,1.0f},"GMC ENGINE");
     ImGui::SameLine();
+    const float actionsWidth=std::max(120.0f,width-ImGui::GetCursorPosX()-12.0f);
+    ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,42.0f),false,ImGuiWindowFlags_HorizontalScrollbar);
     if(ImGui::Button("+ Cube")&&!state.playing){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.status="Cube created";}
     ImGui::SameLine();
     if(ImGui::Button("+ Sphere")&&!state.playing){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.status="Sphere created";}
@@ -47,9 +50,9 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::SameLine();
     if(ImGui::Button("+ Empty")&&!state.playing){state.selected=world.CreateEntity("Empty Object");state.status="Empty object created";}
     ImGui::SameLine();
-    if(ImGui::Button("Import OBJ")&&!state.playing){state.requestModelImport=true;}
+    if(ImGui::Button("Import OBJ")&&!state.playing)state.requestModelImport=true;
     ImGui::SameLine();
-    if(ImGui::Button("Import Texture")&&!state.playing){state.requestTextureImport=true;}
+    if(ImGui::Button("Import Texture")&&!state.playing)state.requestTextureImport=true;
     ImGui::SameLine();
     if(ImGui::Button(state.playing?"Stop":"Play")){
         if(!state.playing){
@@ -74,7 +77,8 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
             state.selected={};const auto entities=world.Entities().Entities();if(!entities.empty())state.selected=entities.front();state.resetRenderResources=true;state.status="Project loaded";
         }else state.status="Project load failed";
     }
-    ImGui::SameLine(); ImGui::TextDisabled("%s",state.status.c_str());
+    ImGui::EndChild();
+    ImGui::TextDisabled("%s",state.status.c_str());
     ImGui::End();
 }
 void DrawHierarchy(::gmc::scene::World& world,EditorState& state,float h){
