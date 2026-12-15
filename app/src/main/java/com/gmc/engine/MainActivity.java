@@ -3,6 +3,8 @@ package com.gmc.engine;
 import android.app.NativeActivity;
 import android.content.Intent;
 import android.net.Uri;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.os.Bundle;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -31,6 +33,16 @@ public final class MainActivity extends NativeActivity {
         });
     }
 
+    private String getDisplayName(Uri uri) {
+        try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (index >= 0) return cursor.getString(index);
+            }
+        } catch (Exception ignored) { }
+        return "model.obj";
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -43,7 +55,8 @@ public final class MainActivity extends NativeActivity {
                 int width=bitmap.getWidth(),height=bitmap.getHeight();
                 if ((long)width*height > 16L*1024L*1024L) { bitmap.recycle(); return; }
                 int[] pixels=new int[width*height];bitmap.getPixels(pixels,0,width,0,0,width,height);bitmap.recycle();
-                File destination=new File(getCacheDir(),"gmc_import.rgba");
+                File directory=new File(getFilesDir(),"Assets/Textures");if(!directory.exists()&&!directory.mkdirs())throw new java.io.IOException("Cannot create texture asset folder");
+                File destination=new File(directory,System.currentTimeMillis()+".rgba");
                 try(java.io.DataOutputStream output=new java.io.DataOutputStream(new FileOutputStream(destination))){
                     output.writeInt(width);output.writeInt(height);
                     for(int pixel:pixels){output.writeByte((pixel>>16)&255);output.writeByte((pixel>>8)&255);output.writeByte(pixel&255);output.writeByte((pixel>>>24)&255);}
@@ -54,7 +67,11 @@ public final class MainActivity extends NativeActivity {
         }
         try (InputStream input = getContentResolver().openInputStream(uri)) {
             if (input == null) return;
-            File destination = new File(getCacheDir(), "gmc_import.obj");
+            File directory = new File(getFilesDir(), "Assets/Models");
+            if (!directory.exists() && !directory.mkdirs()) throw new java.io.IOException("Cannot create model asset folder");
+            String displayName = getDisplayName(uri).replaceAll("[^A-Za-z0-9._-]", "_");
+            if (!displayName.toLowerCase(java.util.Locale.ROOT).endsWith(".obj")) displayName += ".obj";
+            File destination = new File(directory, System.currentTimeMillis() + "_" + displayName);
             try (FileOutputStream output = new FileOutputStream(destination)) {
                 byte[] buffer = new byte[16384];
                 int count;
