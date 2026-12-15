@@ -24,8 +24,8 @@ void SetEditorStyle() {
     // Scale the complete widget geometry as well as the font, not just labels.
     // Phone-first sizing: the previous 1.35 font scale was too subtle on
     // high-density Android screens. Enlarge text, fields, sliders and hit areas.
-    s.ScaleAllSizes(1.55f);
-    ImGui::GetIO().FontGlobalScale = 1.90f;
+    s.ScaleAllSizes(1.72f);
+    ImGui::GetIO().FontGlobalScale = 2.20f;
     ImVec4* c = s.Colors;
     c[ImGuiCol_WindowBg] = ImVec4(0.075f,0.090f,0.120f,0.97f);
     c[ImGuiCol_ChildBg] = ImVec4(0.055f,0.067f,0.090f,0.94f);
@@ -243,7 +243,7 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
     auto* selectedTransform=world.Entities().Get<scene::TransformComponent>(state.selected);
     if(!selectedTransform)return;
 
-    const bool mobile=w<900.0f;
+    const bool mobile=true;
     const float right=mobile?0.0f:std::clamp(w*0.25f,250.0f,330.0f);
     const float viewLeft=mobile?0.0f:245.0f;
     const float viewRight=std::max(viewLeft+120.0f,w-right);
@@ -288,25 +288,25 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
         directions[i]=delta;
     }
 
-    const ImVec2 windowPos{std::clamp(center.x-105.0f,viewLeft,viewRight-210.0f),
-                           std::clamp(center.y-105.0f,viewTop,viewBottom-210.0f)};
+    const ImVec2 windowPos{std::clamp(center.x-140.0f,viewLeft,viewRight-280.0f),
+                           std::clamp(center.y-140.0f,viewTop,viewBottom-280.0f)};
     ImGui::SetNextWindowPos(windowPos,ImGuiCond_Always);
-    ImGui::SetNextWindowSize({210.0f,210.0f},ImGuiCond_Always);
+    ImGui::SetNextWindowSize({280.0f,280.0f},ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,{0.0f,0.0f});
     ImGui::Begin("Viewport Transform Gizmo",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|ImGuiWindowFlags_NoFocusOnAppearing);
-    const ImVec2 localCenter{105.0f,105.0f};
+    const ImVec2 localCenter{140.0f,140.0f};
     auto* draw=ImGui::GetWindowDrawList();
     for(int i=0;i<3;++i){
-        const ImVec2 end{localCenter.x+directions[i].x*76.0f,localCenter.y+directions[i].y*76.0f};
+        const ImVec2 end{localCenter.x+directions[i].x*102.0f,localCenter.y+directions[i].y*102.0f};
         draw->AddLine({windowPos.x+localCenter.x,windowPos.y+localCenter.y},
-                      {windowPos.x+end.x,windowPos.y+end.y},colors[i],5.0f);
-        ImGui::SetCursorPos({end.x-19.0f,end.y-19.0f});
+                      {windowPos.x+end.x,windowPos.y+end.y},colors[i],7.0f);
+        ImGui::SetCursorPos({end.x-27.0f,end.y-27.0f});
         ImGui::PushID(i);
-        ImGui::InvisibleButton("axis_handle",{38.0f,38.0f});
-        if(ImGui::IsItemHovered()||ImGui::IsItemActive())draw->AddCircle({windowPos.x+end.x,windowPos.y+end.y},20.0f,IM_COL32(255,255,255,230),20,2.0f);
-        draw->AddCircleFilled({windowPos.x+end.x,windowPos.y+end.y},14.0f,colors[i],20);
-        draw->AddText({windowPos.x+end.x-4.0f,windowPos.y+end.y-7.0f},IM_COL32(15,20,28,255),i==0?"X":(i==1?"Y":"Z"));
+        ImGui::InvisibleButton("axis_handle",{54.0f,54.0f});
+        if(ImGui::IsItemHovered()||ImGui::IsItemActive())draw->AddCircle({windowPos.x+end.x,windowPos.y+end.y},29.0f,IM_COL32(255,255,255,230),24,3.0f);
+        draw->AddCircleFilled({windowPos.x+end.x,windowPos.y+end.y},21.0f,colors[i],24);
+        draw->AddText({windowPos.x+end.x-5.0f,windowPos.y+end.y-9.0f},IM_COL32(15,20,28,255),i==0?"X":(i==1?"Y":"Z"));
         if(ImGui::IsItemActivated())RecordTransformChange(world,state);
         if(ImGui::IsItemActive()){
             const ImVec2 mouseDelta=ImGui::GetIO().MouseDelta;
@@ -415,7 +415,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     DrawToolbar(world,state,scenePath,projectPath);
     // A phone cannot fit a 245px hierarchy and a 250px inspector beside its
     // viewport. Use a full-width 3D view with a touch-sized bottom workspace.
-    if(d.x<900.0f){
+    if(true){ // Android editor always uses the touch-first workspace, including landscape phones.
         const float dockHeight=std::clamp(d.y*0.42f,280.0f,410.0f);
         ImGui::SetNextWindowPos({0.0f,std::max(104.0f,d.y-dockHeight)},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_FirstUseEver);
