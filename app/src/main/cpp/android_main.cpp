@@ -161,9 +161,9 @@ void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWi
     const float tanHalf=std::tan(radians(55.0f)*0.5f);
     const float aspect=vw/vh;
     float bestDepth=std::numeric_limits<float>::max();
-    ecs::Entity best{};
+    gmc::ecs::Entity best{};
     for(const auto entity:state.world.Entities().Entities()){
-        const auto* mesh=state.world.Entities().Get<scene::MeshRendererComponent>(entity);
+        const auto* mesh=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
         if(!mesh||!mesh->visible)continue;
         const Vec3 center=state.world.WorldMatrix(entity).transformPoint({0,0,0});
         const Vec3 delta=center-eye;
@@ -173,7 +173,7 @@ void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWi
         const float ndcY=Vec3::dot(delta,up)/(depth*tanHalf);
         const float sx=vx+(ndcX+1.0f)*0.5f*vw;
         const float sy=vy+(1.0f-ndcY)*0.5f*vh;
-        const auto* transform=state.world.Entities().Get<scene::TransformComponent>(entity);
+        const auto* transform=state.world.Entities().Get<gmc::scene::TransformComponent>(entity);
         const float scale=transform?std::max({std::abs(transform->value.scale.x),std::abs(transform->value.scale.y),std::abs(transform->value.scale.z)}):1.0f;
         const float radius=std::max(26.0f,(scale*0.85f/(depth*tanHalf))*0.5f*vh+14.0f);
         const float dx=touchX-sx,dy=touchY-sy;
