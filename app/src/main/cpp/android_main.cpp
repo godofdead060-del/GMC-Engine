@@ -382,7 +382,7 @@ void android_main(android_app* app) {
             state.renderer.SetCamera(state.editor.cameraTarget + cameraOffset, state.editor.cameraTarget);
             state.renderer.SetLighting(state.editor.ambientLight, state.editor.directionalLight,
                                        state.editor.lightDirection);
-            state.renderer.SetEnvironmentLighting(state.editor.environmentColor,state.editor.environmentIntensity);
+            state.renderer.SetEnvironmentLighting(state.editor.environmentColor,state.editor.environmentGroundColor,state.editor.environmentIntensity);
             const int displayWidth = ANativeWindow_getWidth(app->window);
             const int displayHeight = ANativeWindow_getHeight(app->window);
             const bool landscape=displayWidth>displayHeight*1.25f;
