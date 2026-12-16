@@ -663,7 +663,7 @@ void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float
     const float right=std::clamp(w*0.25f,250.0f,330.0f);
     ImGui::SetNextWindowPos({245,h-106},ImGuiCond_FirstUseEver);ImGui::SetNextWindowSize({std::max(220.0f,w-245.0f-right),106},ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSizeConstraints({220,100},{1200,760});
-    ImGui::Begin("Content Browser",nullptr,ImGuiWindowFlags_NoCollapse);
+    ImGui::Begin("Content Browser##UnrealLayout",nullptr,ImGuiWindowFlags_NoCollapse);
     ImGui::TextDisabled("CONTENT BROWSER  |  OBJ MODELS  |  IMAGE TEXTURES");ImGui::Separator();
     bool found=false;
     for(const auto entity:world.Entities().Entities()){
@@ -716,17 +716,19 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     // and a full-width content browser along the bottom.
     if(d.x>d.y*1.25f){
         DrawWorkspaceDockspace(d);
-        const float leftWidth=std::clamp(d.x*0.19f,190.0f,270.0f);
-        const float rightWidth=std::clamp(d.x*0.24f,260.0f,340.0f);
+        const float leftWidth=std::clamp(d.x*0.17f,190.0f,250.0f);
+        const float detailsWidth=std::clamp(d.x*0.21f,250.0f,330.0f);
+        const float outlinerWidth=std::clamp(d.x*0.17f,190.0f,260.0f);
         const float top=174.0f;
         const float bottomHeight=std::clamp(d.y*0.27f,150.0f,210.0f);
         const float workspaceBottom=d.y-bottomHeight;
-        const float rightX=d.x-rightWidth;
+        const float outlinerX=d.x-outlinerWidth;
+        const float detailsX=outlinerX-detailsWidth;
 
         ImGui::SetNextWindowPos({0.0f,top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({leftWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSizeConstraints({150.0f,180.0f},{520.0f,1200.0f});
-        ImGui::Begin("Place Actors",nullptr,ImGuiWindowFlags_NoCollapse);
+        ImGui::Begin("Place Actors##UnrealLayout",nullptr,ImGuiWindowFlags_NoCollapse);
         ImGui::TextDisabled("PLACE ACTORS");
         ImGui::Separator();
         ImGui::Text("BASIC");
@@ -736,25 +738,12 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         if(ImGui::Button("+ Plane",{actorButton,46})&&!state.playing){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
         if(ImGui::Button("+ Terrain",{actorButton,46})&&!state.playing){auto e=world.CreateEntity("Terrain");scene::MeshRendererComponent m;m.color={0.24f,0.42f,0.20f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Terrain());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
         if(ImGui::Button("+ Empty",{actorButton,46})&&!state.playing)SelectEntity(state,world.CreateEntity("Empty Object"));
-        ImGui::Separator();
-        ImGui::TextDisabled("WORLD OUTLINER");
-        static char outlinerFilter[80]{};
-        ImGui::SetNextItemWidth(-1);
-        ImGui::InputTextWithHint("##actor_search","Search actors...",outlinerFilter,sizeof(outlinerFilter));
-        ImGui::BeginChild("ActorOutliner",ImVec2(0,ImGui::GetContentRegionAvail().y),true);
-        for(const auto e:world.Entities().Entities()){
-            const auto* n=world.Entities().Get<scene::Name>(e);if(!n)continue;
-            if(outlinerFilter[0]&&n->value.find(outlinerFilter)==std::string::npos)continue;
-            char label[160]{};std::snprintf(label,sizeof(label),"%s  [%u]",n->value.c_str(),e.index);
-            if(ImGui::Selectable(label,IsSelected(state,e)||state.selected==e,0,ImVec2(0,38)))SelectEntity(state,e);
-        }
-        ImGui::EndChild();
         ImGui::End();
 
-        ImGui::SetNextWindowPos({rightX,top},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize({rightWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSizeConstraints({180.0f,180.0f},{560.0f,1200.0f});
-        ImGui::Begin("Details",nullptr,ImGuiWindowFlags_NoCollapse);
+        ImGui::SetNextWindowPos({detailsX,top},ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize({detailsWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSizeConstraints({220.0f,180.0f},{520.0f,1200.0f});
+        ImGui::Begin("Details##UnrealLayout",nullptr,ImGuiWindowFlags_NoCollapse);
         ImGui::TextDisabled("DETAILS");
         ImGui::Separator();
         if(!world.Entities().Valid(state.selected))ImGui::TextDisabled("Select an actor to edit its properties.");
@@ -803,6 +792,29 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             if(ImGui::Button("Delete Actor",{ImGui::GetContentRegionAvail().x,48})&&!state.playing){world.DestroyEntity(state.selected);state.selected={};state.selection.clear();}
             ImGui::EndChild();
         }
+        ImGui::End();
+
+        // Separate World Outliner panel, matching the right-side Unreal workflow.
+        ImGui::SetNextWindowPos({outlinerX,top},ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize({outlinerWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSizeConstraints({170.0f,180.0f},{420.0f,1200.0f});
+        ImGui::Begin("World Outliner##UnrealLayout",nullptr,ImGuiWindowFlags_NoCollapse);
+        ImGui::TextDisabled("SCENE HIERARCHY");
+        static char outlinerFilter[96]{};
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputTextWithHint("##world_outliner_search","Search actors...",outlinerFilter,sizeof(outlinerFilter));
+        ImGui::Separator();
+        ImGui::BeginChild("WorldOutlinerItems",ImVec2(0,0),true);
+        for(const auto entity:world.Entities().Entities()){
+            const auto* entityName=world.Entities().Get<scene::Name>(entity);
+            if(!entityName)continue;
+            if(outlinerFilter[0]&&entityName->value.find(outlinerFilter)==std::string::npos)continue;
+            char itemLabel[160]{};
+            std::snprintf(itemLabel,sizeof(itemLabel),"%s  [%u]",entityName->value.c_str(),entity.index);
+            if(ImGui::Selectable(itemLabel,IsSelected(state,entity)||state.selected==entity,0,ImVec2(0,38)))
+                SelectEntity(state,entity);
+        }
+        ImGui::EndChild();
         ImGui::End();
 
         // Unreal-like Content Browser strip: asset folders plus imported files.
