@@ -152,8 +152,8 @@ void HandleCommand(android_app* app, int32_t command) {
 void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWidth,float displayHeight) {
     using namespace gmc::math;
     const bool landscape=displayWidth>displayHeight*1.25f;
-    const float vx=landscape?std::clamp(displayWidth*0.19f,190.0f,270.0f):0.0f;
-    const float rightPanel=landscape?std::clamp(displayWidth*0.24f,260.0f,340.0f):0.0f;
+    const float vx=landscape?std::clamp(displayWidth*0.155f,180.0f,230.0f):0.0f;
+    const float rightPanel=landscape?std::clamp(displayWidth*0.34f,415.0f,520.0f):0.0f;
     const float vy=landscape?174.0f:64.0f;
     const float bottom=landscape?std::clamp(displayHeight*0.27f,150.0f,210.0f):210.0f;
     const float vw=displayWidth-vx-rightPanel,vh=displayHeight-vy-bottom;
@@ -224,8 +224,8 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
         if(action==AMOTION_EVENT_ACTION_DOWN){
             const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
             const bool landscape=width>height*1.25f;
-            const float rightPanel=landscape?std::clamp(width*0.24f,260.0f,340.0f):0.0f;
-            const float leftPanel=landscape?std::clamp(width*0.19f,190.0f,270.0f):0.0f;
+            const float rightPanel=landscape?std::clamp(width*0.34f,415.0f,520.0f):0.0f;
+            const float leftPanel=landscape?std::clamp(width*0.155f,180.0f,230.0f):0.0f;
             const float topPanel=landscape?174.0f:64.0f;
             const float bottomPanel=landscape?std::clamp(height*0.27f,150.0f,210.0f):210.0f;
             state->cameraGesture=(x>leftPanel&&x<width-rightPanel&&y>topPanel&&y<height-bottomPanel);
