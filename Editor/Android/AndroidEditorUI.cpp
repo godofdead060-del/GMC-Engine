@@ -1,5 +1,6 @@
 #include "AndroidEditorUI.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
+#include "gmc/scene/MaterialSerializer.hpp"
 #include "gmc/scene/ProjectSerializer.hpp"
 #include "gmc/graphics/Mesh.hpp"
 #include "gmc/graphics/TerrainTools.hpp"
@@ -97,7 +98,7 @@ void ApplyMaterialPreset(scene::MeshRendererComponent& mesh,int preset){
     default: break;
     }
 }
-void DrawMaterialEditor(scene::MeshRendererComponent& mesh){
+void DrawMaterialEditor(scene::MeshRendererComponent& mesh,const std::string& scenePath,std::string* status=nullptr){
     ImGui::Separator();
     ImGui::Text("PBR MATERIAL");
     ImGui::ColorEdit3("Base color",&mesh.color.x);
@@ -114,6 +115,33 @@ void DrawMaterialEditor(scene::MeshRendererComponent& mesh){
     ImGui::SameLine();
     if(ImGui::Button("Metal",{half,42}))ApplyMaterialPreset(mesh,3);
     if(ImGui::Button("Gold",{half,42}))ApplyMaterialPreset(mesh,4);
+    ImGui::Separator();
+    ImGui::Text("MATERIAL ASSET");
+    static char materialName[96]="NewMaterial";
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputText("Asset name",materialName,sizeof(materialName));
+    auto safeName=[](const char* value){
+        std::string result;
+        for(const unsigned char ch:std::string(value)) {
+            if(std::isalnum(ch)||ch=='_'||ch=='-') result.push_back(static_cast<char>(ch));
+        }
+        return result.empty()?std::string("Material"):result;
+    };
+    const auto materialDirectory=std::filesystem::path(scenePath).parent_path()/"Assets"/"Materials";
+    const auto materialFile=materialDirectory/(safeName(materialName)+".gmcmtl");
+    const float materialButton=(ImGui::GetContentRegionAvail().x-8.0f)*0.5f;
+    if(ImGui::Button("Save Material",{materialButton,42})){
+        std::error_code ec;
+        std::filesystem::create_directories(materialDirectory,ec);
+        const bool saved=!ec&&scene::MaterialSerializer::Save(mesh,materialFile.string());
+        if(status)*status=saved?"Material saved: "+materialFile.filename().string():"Could not save material asset";
+    }
+    ImGui::SameLine();
+    if(ImGui::Button("Load Material",{materialButton,42})){
+        const bool loaded=scene::MaterialSerializer::Load(mesh,materialFile.string());
+        if(status)*status=loaded?"Material loaded: "+materialFile.filename().string():"Could not load material asset";
+    }
+    ImGui::TextDisabled("%s",materialFile.generic_string().c_str());
     ImGui::Separator();
     ImGui::Text("ALBEDO TEXTURE");
     if(mesh.albedoTexture){
@@ -727,7 +755,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             if(mesh){
                 ImGui::Separator();ImGui::Text("MESH RENDERER");
                 ImGui::Checkbox("Visible",&mesh->visible);
-                DrawMaterialEditor(*mesh);
+                DrawMaterialEditor(*mesh,scenePath,&state.status);
                 DrawTerrainBrush(state,mesh);
             }
             ImGui::EndDisabled();
@@ -907,7 +935,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                         if(ImGui::Button(plus.c_str(),{halfWidth,52}))applyAxis(axis,1.0f);
                     }
                 }
-                if(mesh){ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);DrawTerrainBrush(state,mesh);}
+                if(mesh){ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::Checkbox("Visible",&mesh->visible);DrawMaterialEditor(*mesh,scenePath,&state.status);DrawTerrainBrush(state,mesh);}
                 ImGui::EndDisabled();
                 if(ImGui::Button("Duplicate",{ImGui::GetContentRegionAvail().x*0.48f,58})&&!state.playing){
                     const auto source=state.selected;const auto* sn=world.Entities().Get<scene::Name>(source);
