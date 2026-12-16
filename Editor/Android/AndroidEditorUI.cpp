@@ -828,8 +828,14 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 const char* kind=model?"MODEL":texture?"TEXTURE":material?"MATERIAL":audio?"AUDIO":sceneFile?"SCENE":"FILE";
                 const std::string relative=assetPath.lexically_relative(assetsRoot).generic_string();
                 const std::string label=std::string("[")+kind+"]  "+relative+"##content_"+std::to_string(shownAssets);
-                if(ImGui::Selectable(label.c_str(),false,0,ImVec2(0,36)))
-                    state.status="Selected asset: "+relative;
+                if(ImGui::Selectable(label.c_str(),false,0,ImVec2(0,36))){
+                    if(material&&world.Entities().Valid(state.selected)){
+                        auto* target=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
+                        if(target&&scene::MaterialSerializer::Load(*target,assetPath.string()))
+                            state.status="Applied material: "+relative;
+                        else state.status="Could not apply material to selected actor: "+relative;
+                    }else state.status="Selected asset: "+relative;
+                }
                 ++shownAssets;
             }
         }
