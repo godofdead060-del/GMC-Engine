@@ -251,9 +251,10 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
             ImGui::EndMenu();
         }
         if(ImGui::BeginMenu("Window")){
-            ImGui::MenuItem("Place Actors");
-            ImGui::MenuItem("Details");
-            ImGui::MenuItem("Content Browser##GMC2026_Content");
+            ImGui::MenuItem("Place Actors",nullptr,&state.showPlaceActors);
+            ImGui::MenuItem("Details",nullptr,&state.showDetails);
+            ImGui::MenuItem("World Outliner",nullptr,&state.showWorldOutliner);
+            ImGui::MenuItem("Content Browser",nullptr,&state.showContentBrowser);
             ImGui::EndMenu();
         }
         if(ImGui::BeginMenu("Help")){
@@ -730,6 +731,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SetNextWindowPos({0.0f,top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({leftWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSizeConstraints({150.0f,180.0f},{520.0f,1200.0f});
+        if(state.showPlaceActors){
         ImGui::Begin("Place Actors##GMC2026_PlaceActors",nullptr,ImGuiWindowFlags_NoCollapse);
         ImGui::TextDisabled("PLACE ACTORS");
         ImGui::Separator();
@@ -741,10 +743,12 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         if(ImGui::Button("+ Terrain",{actorButton,46})&&!state.playing){auto e=world.CreateEntity("Terrain");scene::MeshRendererComponent m;m.color={0.24f,0.42f,0.20f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Terrain());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
         if(ImGui::Button("+ Empty",{actorButton,46})&&!state.playing)SelectEntity(state,world.CreateEntity("Empty Object"));
         ImGui::End();
+        }
 
         ImGui::SetNextWindowPos({detailsX,top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({detailsWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSizeConstraints({220.0f,180.0f},{520.0f,1200.0f});
+        if(state.showDetails){
         ImGui::Begin("Details##GMC2026_Details",nullptr,ImGuiWindowFlags_NoCollapse);
         ImGui::TextDisabled("DETAILS");
         ImGui::Separator();
@@ -795,11 +799,13 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             ImGui::EndChild();
         }
         ImGui::End();
+        }
 
         // Separate World Outliner panel, matching the right-side Unreal workflow.
         ImGui::SetNextWindowPos({outlinerX,top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({outlinerWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSizeConstraints({170.0f,180.0f},{420.0f,1200.0f});
+        if(state.showWorldOutliner){
         ImGui::Begin("World Outliner##GMC2026_Outliner",nullptr,ImGuiWindowFlags_NoCollapse);
         ImGui::TextDisabled("WORLD  /  ACTORS");
         ImGui::SameLine();
@@ -830,11 +836,13 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         }
         ImGui::EndChild();
         ImGui::End();
+        }
 
         // Unreal-like Content Browser strip: asset folders plus imported files.
         ImGui::SetNextWindowPos({0.0f,workspaceBottom},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({d.x,bottomHeight},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSizeConstraints({220.0f,100.0f},{1800.0f,700.0f});
+        if(state.showContentBrowser){
         ImGui::Begin("Content Browser##GMC2026_Content",nullptr,ImGuiWindowFlags_NoCollapse);
         ImGui::TextDisabled("CONTENT DRAWER");
         ImGui::SameLine();
@@ -935,6 +943,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::EndChild();
         ImGui::EndChild();
         ImGui::End();
+        }
 
         DrawTransformGizmo(world,state,d.x,d.y);
         return;
