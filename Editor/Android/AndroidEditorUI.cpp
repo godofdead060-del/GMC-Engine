@@ -16,29 +16,40 @@ namespace gmc::editor::android {
 namespace {
 void SetEditorStyle() {
     ImGuiStyle& s = ImGui::GetStyle();
-    s.WindowRounding = 7.0f; s.ChildRounding = 6.0f; s.FrameRounding = 5.0f;
-    s.PopupRounding = 5.0f; s.ScrollbarRounding = 8.0f; s.GrabRounding = 5.0f;
-    s.WindowBorderSize = 1.0f; s.FrameBorderSize = 0.0f;
-    s.WindowPadding = ImVec2(12.0f, 10.0f); s.FramePadding = ImVec2(10.0f, 7.0f);
-    s.ItemSpacing = ImVec2(10.0f, 10.0f);
-    // Android touch targets and text need to be comfortable on a phone.
-    // Scale the complete widget geometry as well as the font, not just labels.
-    // Phone-first sizing: the previous 1.35 font scale was too subtle on
-    // high-density Android screens. Enlarge text, fields, sliders and hit areas.
-    s.ScaleAllSizes(1.72f);
-    ImGui::GetIO().FontGlobalScale = 2.20f;
+    s.WindowRounding = 8.0f; s.ChildRounding = 7.0f; s.FrameRounding = 6.0f;
+    s.PopupRounding = 6.0f; s.ScrollbarRounding = 9.0f; s.GrabRounding = 6.0f;
+    s.WindowBorderSize = 1.0f; s.FrameBorderSize = 1.0f;
+    s.WindowPadding = ImVec2(12.0f, 10.0f); s.FramePadding = ImVec2(11.0f, 9.0f);
+    s.ItemSpacing = ImVec2(9.0f, 9.0f);
+    // Balanced phone sizing: keep labels readable without making panels overflow.
+    s.ScaleAllSizes(1.38f);
+    ImGui::GetIO().FontGlobalScale = 1.55f;
     ImVec4* c = s.Colors;
-    c[ImGuiCol_WindowBg] = ImVec4(0.075f,0.090f,0.120f,0.97f);
-    c[ImGuiCol_ChildBg] = ImVec4(0.055f,0.067f,0.090f,0.94f);
-    c[ImGuiCol_Border] = ImVec4(0.18f,0.22f,0.29f,1.0f);
-    c[ImGuiCol_FrameBg] = ImVec4(0.13f,0.16f,0.21f,1.0f);
-    c[ImGuiCol_FrameBgHovered] = ImVec4(0.19f,0.27f,0.38f,1.0f);
-    c[ImGuiCol_Button] = ImVec4(0.13f,0.31f,0.52f,1.0f);
-    c[ImGuiCol_ButtonHovered] = ImVec4(0.18f,0.42f,0.68f,1.0f);
-    c[ImGuiCol_ButtonActive] = ImVec4(0.10f,0.25f,0.43f,1.0f);
-    c[ImGuiCol_Header] = ImVec4(0.13f,0.29f,0.46f,1.0f);
-    c[ImGuiCol_HeaderHovered] = ImVec4(0.17f,0.37f,0.57f,1.0f);
-    c[ImGuiCol_CheckMark] = ImVec4(0.30f,0.68f,1.0f,1.0f);
+    c[ImGuiCol_Text] = ImVec4(0.91f,0.93f,0.97f,1.0f);
+    c[ImGuiCol_TextDisabled] = ImVec4(0.48f,0.54f,0.63f,1.0f);
+    c[ImGuiCol_WindowBg] = ImVec4(0.075f,0.083f,0.102f,0.98f);
+    c[ImGuiCol_ChildBg] = ImVec4(0.055f,0.063f,0.079f,0.98f);
+    c[ImGuiCol_PopupBg] = ImVec4(0.085f,0.098f,0.122f,0.99f);
+    c[ImGuiCol_Border] = ImVec4(0.20f,0.23f,0.29f,1.0f);
+    c[ImGuiCol_FrameBg] = ImVec4(0.12f,0.14f,0.18f,1.0f);
+    c[ImGuiCol_FrameBgHovered] = ImVec4(0.17f,0.22f,0.30f,1.0f);
+    c[ImGuiCol_FrameBgActive] = ImVec4(0.13f,0.25f,0.39f,1.0f);
+    c[ImGuiCol_TitleBg] = ImVec4(0.055f,0.063f,0.079f,1.0f);
+    c[ImGuiCol_TitleBgActive] = ImVec4(0.085f,0.105f,0.14f,1.0f);
+    c[ImGuiCol_MenuBarBg] = ImVec4(0.09f,0.105f,0.135f,1.0f);
+    c[ImGuiCol_Button] = ImVec4(0.12f,0.25f,0.39f,1.0f);
+    c[ImGuiCol_ButtonHovered] = ImVec4(0.17f,0.36f,0.55f,1.0f);
+    c[ImGuiCol_ButtonActive] = ImVec4(0.10f,0.30f,0.49f,1.0f);
+    c[ImGuiCol_Header] = ImVec4(0.12f,0.25f,0.39f,1.0f);
+    c[ImGuiCol_HeaderHovered] = ImVec4(0.17f,0.34f,0.50f,1.0f);
+    c[ImGuiCol_HeaderActive] = ImVec4(0.13f,0.29f,0.45f,1.0f);
+    c[ImGuiCol_Separator] = ImVec4(0.19f,0.23f,0.29f,1.0f);
+    c[ImGuiCol_SliderGrab] = ImVec4(0.25f,0.55f,0.82f,1.0f);
+    c[ImGuiCol_SliderGrabActive] = ImVec4(0.38f,0.69f,0.96f,1.0f);
+    c[ImGuiCol_CheckMark] = ImVec4(0.38f,0.70f,1.0f,1.0f);
+    c[ImGuiCol_Tab] = ImVec4(0.09f,0.13f,0.19f,1.0f);
+    c[ImGuiCol_TabHovered] = ImVec4(0.17f,0.36f,0.55f,1.0f);
+    c[ImGuiCol_TabActive] = ImVec4(0.12f,0.25f,0.39f,1.0f);
 }
 bool IsSelected(const EditorState& state, ecs::Entity entity) {
     return std::find(state.selection.begin(), state.selection.end(), entity) != state.selection.end();
@@ -291,13 +302,19 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
     ImGui::SetNextWindowPos({viewLeft+8.0f,viewTop+8.0f},ImGuiCond_Always);
     ImGui::SetNextWindowSize({std::max(190.0f,viewRight-viewLeft-16.0f),48.0f},ImGuiCond_Always);
     ImGui::Begin("Transform Mode",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_AlwaysAutoResize);
-    ImGui::TextDisabled("GIZMO");
+    ImGui::TextDisabled("TRANSFORM");
     ImGui::SameLine();
-    if(ImGui::SmallButton("MOVE"))state.gizmoMode=GizmoMode::Move;
+    auto modeButton = [&](const char* label, GizmoMode mode) {
+        const bool active = state.gizmoMode == mode;
+        if (active) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.16f,0.43f,0.68f,1.0f));
+        if (ImGui::Button(label, ImVec2(78.0f, 34.0f))) state.gizmoMode = mode;
+        if (active) ImGui::PopStyleColor();
+    };
+    modeButton("MOVE", GizmoMode::Move);
     ImGui::SameLine();
-    if(ImGui::SmallButton("ROTATE"))state.gizmoMode=GizmoMode::Rotate;
+    modeButton("ROTATE", GizmoMode::Rotate);
     ImGui::SameLine();
-    if(ImGui::SmallButton("SCALE"))state.gizmoMode=GizmoMode::Scale;
+    modeButton("SCALE", GizmoMode::Scale);
     ImGui::End();
 
     const math::Vec3 camera=state.cameraTarget+math::Vec3{
