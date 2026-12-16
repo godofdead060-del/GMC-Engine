@@ -1028,7 +1028,14 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                     ImGui::SameLine();
                     if(ImGui::Button("SCALE",{ImGui::GetContentRegionAvail().x,52}))mobileTransformMode=2;
                     ImGui::SetNextItemWidth(-1);
-                    ImGui::SliderFloat("Step",&mobileTransformStep,0.01f,5.0f,"%.2f");
+                    ImGui::SliderFloat("Transform step",&mobileTransformStep,0.01f,5.0f,"%.2f");
+                    if(ImGui::Button("RESET TRANSFORM",{ImGui::GetContentRegionAvail().x,50.0f})){
+                        RecordTransformChange(world,state);
+                        tr->value.position={0.0f,0.0f,0.0f};
+                        tr->value.rotation=math::Quaternion{};
+                        tr->value.scale={1.0f,1.0f,1.0f};
+                        state.status="Transform reset";
+                    }
                     const float halfWidth=(ImGui::GetContentRegionAvail().x-12.0f)/2.0f;
                     auto applyAxis=[&](int axis,float direction){
                         RecordTransformChange(world,state);
