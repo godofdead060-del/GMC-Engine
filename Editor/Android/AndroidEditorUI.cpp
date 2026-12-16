@@ -564,7 +564,7 @@ void DrawViewportGrid(const EditorState& state,const ImVec2& display){
     const float left=landscape?(state.showPlaceActors?std::clamp(w*0.155f,180.0f,230.0f):0.0f):0.0f;
     const float right=landscape?((state.showDetails?std::clamp(w*0.185f,230.0f,285.0f):0.0f)+(state.showWorldOutliner?std::clamp(w*0.155f,185.0f,235.0f):0.0f)):0.0f;
     const float top=landscape?174.0f:64.0f;
-    const float bottom=landscape?(state.showContentBrowser?std::clamp(h*0.27f,150.0f,210.0f):0.0f):210.0f;
+    const float bottom=landscape?(state.showContentBrowser?std::clamp(h*0.27f,150.0f,210.0f):0.0f):std::clamp(h*0.42f,280.0f,410.0f);
     const float vw=w-left-right,vh=h-top-bottom;
     if(vw<80.0f||vh<80.0f)return;
     const math::Vec3 eye=state.cameraTarget+math::Vec3{
@@ -956,7 +956,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSizeConstraints({d.x,220.0f},{d.x,std::max(220.0f,d.y-104.0f)});
         ImGui::Begin("Mobile Workspace",nullptr,ImGuiWindowFlags_NoCollapse);
-        const char* tabs[]={"Hierarchy","Inspector","Assets","Camera","Profiler"};
+        const char* tabs[]={"OUTLINER","DETAILS","CONTENT","VIEW","PROFILER"};
         const float tabWidth=std::max(62.0f,(d.x-30.0f)/5.0f);
         for(int i=0;i<5;++i){
             if(i)ImGui::SameLine();
@@ -967,12 +967,26 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         }
         ImGui::Separator();
         if(state.mobilePanel==0){
-            ImGui::TextDisabled("SCENE OBJECTS");
+            ImGui::TextDisabled("WORLD OUTLINER  /  SCENE ACTORS");
+            if(ImGui::Button("+ ADD ACTOR",{ImGui::GetContentRegionAvail().x,52.0f})&&!state.playing)
+                ImGui::OpenPopup("MobileAddActor");
+            if(ImGui::BeginPopup("MobileAddActor")){
+                if(ImGui::MenuItem("Cube")){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Cube created";}
+                if(ImGui::MenuItem("Sphere")){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Sphere created";}
+                if(ImGui::MenuItem("Plane")){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Plane created";}
+                if(ImGui::MenuItem("Terrain")){auto e=world.CreateEntity("Terrain");scene::MeshRendererComponent m;m.color={0.24f,0.42f,0.20f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Terrain());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Terrain created";}
+                if(ImGui::MenuItem("Empty Actor")){auto e=world.CreateEntity("Empty Actor");SelectEntity(state,e);state.status="Empty actor created";}
+                ImGui::EndPopup();
+            }
             ImGui::Checkbox("Multi-select", &state.multiSelect);
-            ImGui::SameLine();ImGui::TextDisabled("%zu selected",state.selection.size());
+            ImGui::SameLine();ImGui::TextDisabled("%zu selected  /  %zu actors",state.selection.size(),world.Entities().Entities().size());
+            static char mobileOutlinerSearch[96]{};
+            ImGui::SetNextItemWidth(-1.0f);
+            ImGui::InputTextWithHint("##mobile_outliner_search","Search actors by name...",mobileOutlinerSearch,sizeof(mobileOutlinerSearch));
             ImGui::BeginChild("MobileHierarchyList",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
             for(const auto e:world.Entities().Entities()){
                 const auto* n=world.Entities().Get<scene::Name>(e);if(!n)continue;
+                if(mobileOutlinerSearch[0]&&n->value.find(mobileOutlinerSearch)==std::string::npos)continue;
                 char label[160]{};std::snprintf(label,sizeof(label),"%s  [%u]",n->value.c_str(),e.index);
                 if(ImGui::Selectable(label,IsSelected(state,e)||state.selected==e,0,ImVec2(0,54)))SelectEntity(state,e);
             }
