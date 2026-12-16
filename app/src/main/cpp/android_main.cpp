@@ -36,6 +36,7 @@ struct State {
     gmc::editor::android::EditorState editor;
     std::string scenePath;
     std::string projectPath;
+    std::string imguiLayoutPath;
     bool ready{false};
     bool uiReady{false};
     std::mutex importMutex;
@@ -116,7 +117,11 @@ void HandleCommand(android_app* app, int32_t command) {
             if (state->ready) {
                 IMGUI_CHECKVERSION();
                 ImGui::CreateContext();
-                ImGui::GetIO().IniFilename = nullptr;
+                state->imguiLayoutPath = std::string(app->activity->internalDataPath) + "/GMC_EditorLayout.ini";
+                ImGuiIO& imguiIO = ImGui::GetIO();
+                imguiIO.IniFilename = state->imguiLayoutPath.c_str();
+                imguiIO.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+                imguiIO.ConfigDockingWithShift = false;
                 ImGui::StyleColorsDark();
                 const bool androidBackend = ImGui_ImplAndroid_Init(app->window);
                 const bool glBackend = ImGui_ImplOpenGL3_Init("#version 300 es");
