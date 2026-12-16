@@ -7,6 +7,7 @@
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
