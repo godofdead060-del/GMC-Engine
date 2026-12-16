@@ -230,7 +230,7 @@ void DrawHistoryControls(::gmc::scene::World& world, EditorState& state) {
 }
 void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
     const float width=ImGui::GetIO().DisplaySize.x;
-    ImGui::SetNextWindowPos({0.0f,38.0f},ImGuiCond_Always);
+    ImGui::SetNextWindowPos({0.0f,52.0f},ImGuiCond_Always);
     ImGui::SetNextWindowSize({width,34.0f},ImGuiCond_Always);
     ImGui::Begin("GMC Main Menu",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_MenuBar);
     if(ImGui::BeginMenuBar()){
@@ -266,8 +266,8 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
 }
 void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath) {
     const float width=ImGui::GetIO().DisplaySize.x;
-    ImGui::SetNextWindowPos({0,74},ImGuiCond_Always); // Status bar + dedicated menu row above toolbar.
-    ImGui::SetNextWindowSize({width,96},ImGuiCond_Always);
+    ImGui::SetNextWindowPos({0,88},ImGuiCond_Always); // Status bar + dedicated menu row above toolbar.
+    ImGui::SetNextWindowSize({width,86},ImGuiCond_Always);
     ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar);
     ImGui::TextColored({1.00f,0.53f,0.18f,1.0f},"GMC  /  ENGINE EDITOR");
     ImGui::SameLine();
