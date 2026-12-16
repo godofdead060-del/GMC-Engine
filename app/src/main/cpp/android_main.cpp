@@ -151,10 +151,11 @@ void HandleCommand(android_app* app, int32_t command) {
 
 void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWidth,float displayHeight) {
     using namespace gmc::math;
-    const bool mobile=displayWidth<900.0f;
-    const float rightPanel=mobile?0.0f:std::clamp(displayWidth*0.25f,250.0f,330.0f);
-    const float vx=mobile?0.0f:245.0f,vy=mobile?64.0f:58.0f;
-    const float bottom=mobile?210.0f:106.0f;
+    const bool landscape=displayWidth>displayHeight*1.25f;
+    const float vx=landscape?std::clamp(displayWidth*0.19f,190.0f,270.0f):0.0f;
+    const float rightPanel=landscape?std::clamp(displayWidth*0.24f,260.0f,340.0f):0.0f;
+    const float vy=landscape?174.0f:64.0f;
+    const float bottom=landscape?std::clamp(displayHeight*0.27f,150.0f,210.0f):210.0f;
     const float vw=displayWidth-vx-rightPanel,vh=displayHeight-vy-bottom;
     if(vw<=1.0f||vh<=1.0f||touchX<vx||touchX>vx+vw||touchY<vy||touchY>vy+vh)return;
     const float cp=std::cos(state.editor.orbitPitch);
@@ -222,11 +223,11 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
         const float height=static_cast<float>(ANativeWindow_getHeight(app->window));
         if(action==AMOTION_EVENT_ACTION_DOWN){
             const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
-            const bool mobile=width<900.0f;
-            const float rightPanel=mobile?0.0f:std::clamp(width*0.25f,250.0f,330.0f);
-            const float leftPanel=mobile?0.0f:245.0f;
-            const float topPanel=mobile?64.0f:106.0f;
-            const float bottomPanel=mobile?210.0f:106.0f;
+            const bool landscape=width>height*1.25f;
+            const float rightPanel=landscape?std::clamp(width*0.24f,260.0f,340.0f):0.0f;
+            const float leftPanel=landscape?std::clamp(width*0.19f,190.0f,270.0f):0.0f;
+            const float topPanel=landscape?174.0f:64.0f;
+            const float bottomPanel=landscape?std::clamp(height*0.27f,150.0f,210.0f):210.0f;
             state->cameraGesture=(x>leftPanel&&x<width-rightPanel&&y>topPanel&&y<height-bottomPanel);
             state->cameraGestureMoved=false;state->gestureStartX=x;state->gestureStartY=y;
             state->gestureX=x;state->gestureY=y;state->gesturePointers=1;state->pinchDistance=0;
@@ -371,13 +372,13 @@ void android_main(android_app* app) {
             state.renderer.SetEnvironmentLighting(state.editor.environmentColor,state.editor.environmentIntensity);
             const int displayWidth = ANativeWindow_getWidth(app->window);
             const int displayHeight = ANativeWindow_getHeight(app->window);
-            const bool mobile=displayWidth<900;
-            const int viewportLeft=mobile?0:245;
-            const int viewportTop=mobile?64:106;
-            const int panelRight=mobile?0:static_cast<int>(gmc::math::clamp(static_cast<float>(displayWidth)*0.25f,250.0f,330.0f));
-            const int bottomPanel=mobile?210:106;
-            state.renderer.SetSceneViewport(viewportLeft,viewportTop,std::max(1,displayWidth-viewportLeft-panelRight),
-                                            std::max(1,displayHeight-viewportTop-bottomPanel));
+            const bool landscape=displayWidth>displayHeight*1.25f;
+            const int viewportLeft=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayWidth)*0.19f,190.0f,270.0f)):0;
+            const int viewportTop=landscape?174:64;
+            const int panelRight=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayWidth)*0.24f,260.0f,340.0f)):0;
+            const int bottomPanel=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayHeight)*0.27f,150.0f,210.0f)):210;
+            const int viewportHeight=std::max(1,displayHeight-viewportTop-bottomPanel);
+            state.renderer.SetSceneViewport(viewportLeft,bottomPanel,std::max(1,displayWidth-viewportLeft-panelRight),viewportHeight);
             state.renderer.SetShadowsEnabled(state.editor.shadowsEnabled);
             state.renderer.BeginFrame({0.025f, 0.04f, 0.075f, 1.0f});
             for (const auto entity : state.world.Entities().Entities()) {
