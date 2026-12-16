@@ -238,10 +238,18 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                 const float distance=std::sqrt(dx*dx+dy*dy);
                 const float cx=(x0+x1)*0.5f,cy=(y0+y1)*0.5f;
                 if(state->gesturePointers>=2&&state->pinchDistance>1.0f&&distance>1.0f){
-                    state->editor.orbitDistance=gmc::math::clamp(state->editor.orbitDistance*state->pinchDistance/distance,2.0f,30.0f);
-                    const float panScale=state->editor.orbitDistance*0.0025f;
-                    state->editor.cameraTarget.x-=(cx-state->pinchCenterX)*panScale;
-                    state->editor.cameraTarget.y+=(cy-state->pinchCenterY)*panScale;
+                    state->editor.orbitDistance=gmc::math::clamp(state->editor.orbitDistance*state->pinchDistance/distance,1.0f,100.0f);
+                    const float cp=std::cos(state->editor.orbitPitch);
+                    const gmc::math::Vec3 offset{
+                        std::sin(state->editor.orbitYaw)*cp,
+                        std::sin(state->editor.orbitPitch),
+                        std::cos(state->editor.orbitYaw)*cp};
+                    const auto forward=(-offset).normalized();
+                    const auto right=gmc::math::Vec3::cross(forward,{0,1,0}).normalized();
+                    const auto up=gmc::math::Vec3::cross(right,forward).normalized();
+                    const float worldPerPixel=2.0f*state->editor.orbitDistance*std::tan(gmc::math::radians(55.0f)*0.5f)/std::max(1.0f,height);
+                    const float dx=cx-state->pinchCenterX,dy=cy-state->pinchCenterY;
+                    state->editor.cameraTarget+=right*(-dx*worldPerPixel)+up*(dy*worldPerPixel);
                 }
                 state->pinchDistance=distance;state->pinchCenterX=cx;state->pinchCenterY=cy;state->gesturePointers=2;
             }else if(state->cameraGesture&&count==1&&action==AMOTION_EVENT_ACTION_MOVE&&state->gesturePointers==1){
