@@ -5,6 +5,7 @@
 #include "gmc/graphics/TerrainTools.hpp"
 #include "gmc/core/Profiler.hpp"
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <algorithm>
 #include <cmath>
 #include <cctype>
@@ -465,6 +466,34 @@ void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float
     ImGui::End();
 }
 }
+void DrawWorkspaceDockspace(const ImVec2& display) {
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const ImGuiID dockspaceId = ImGui::GetID("GMC_Editor_Dockspace");
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 174.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(display.x, std::max(1.0f, display.y - 174.0f)), ImGuiCond_Always);
+    ImGui::SetNextWindowViewport(viewport->ID);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings;
+    ImGui::Begin("GMC Workspace Dockspace", nullptr, flags);
+    ImGui::PopStyleVar(3);
+    const ImGuiDockNodeFlags dockFlags = ImGuiDockNodeFlags_PassthruCentralNode;
+    ImGui::DockSpace(dockspaceId, ImVec2(0.0f, 0.0f), dockFlags);
+    if (ImGui::DockBuilderGetNode(dockspaceId) == nullptr) {
+        ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace | dockFlags);
+        ImGui::DockBuilderSetNodeSize(dockspaceId, ImVec2(display.x, std::max(1.0f, display.y - 174.0f)));
+        ImGuiID center = dockspaceId, left = 0, right = 0, bottom = 0;
+        ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.21f, &left, &center);
+        ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, 0.27f, &right, &center);
+        ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 0.25f, &bottom, &center);
+        ImGui::DockBuilderDockWindow("Place Actors", left);
+        ImGui::DockBuilderDockWindow("Details", right);
+        ImGui::DockBuilderDockWindow("Content Browser", bottom);
+        ImGui::DockBuilderFinish(dockspaceId);
+    }
+    ImGui::End();
+}
 void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
     static bool styled=false;if(!styled){SetEditorStyle();styled=true;}
     const auto d=ImGui::GetIO().DisplaySize;
@@ -475,6 +504,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     // and outliner on the left, viewport in the middle, details on the right,
     // and a full-width content browser along the bottom.
     if(d.x>d.y*1.25f){
+        DrawWorkspaceDockspace(d);
         const float leftWidth=std::clamp(d.x*0.19f,190.0f,270.0f);
         const float rightWidth=std::clamp(d.x*0.24f,260.0f,340.0f);
         const float top=174.0f;
