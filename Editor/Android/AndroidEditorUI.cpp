@@ -388,12 +388,12 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
     auto* selectedTransform=world.Entities().Get<scene::TransformComponent>(state.selected);
     if(!selectedTransform)return;
 
-    const bool mobile=true;
-    const float right=mobile?0.0f:std::clamp(w*0.25f,250.0f,330.0f);
-    const float viewLeft=mobile?0.0f:245.0f;
+    const bool mobile=w<=h*1.25f;
+    const float viewLeft=mobile?0.0f:std::clamp(w*0.155f,180.0f,230.0f);
+    const float right=mobile?0.0f:std::clamp(w*0.34f,415.0f,520.0f);
     const float viewRight=std::max(viewLeft+120.0f,w-right);
     const float viewTop=174.0f;
-    const float viewBottom=mobile?std::max(viewTop+100.0f,h-std::clamp(h*0.42f,280.0f,410.0f)):h-106.0f;
+    const float viewBottom=mobile?std::max(viewTop+100.0f,h-std::clamp(h*0.42f,280.0f,410.0f)):h-std::clamp(h*0.27f,150.0f,210.0f);
     if(viewBottom<=viewTop+80.0f)return;
 
     ImGui::SetNextWindowPos({viewLeft+8.0f,viewTop+8.0f},ImGuiCond_Always);
@@ -560,8 +560,8 @@ void DrawViewportGrid(const EditorState& state,const ImVec2& display){
     if(!state.showGrid)return;
     const float w=display.x,h=display.y;
     const bool landscape=w>h*1.25f;
-    const float left=landscape?std::clamp(w*0.19f,190.0f,270.0f):0.0f;
-    const float right=landscape?std::clamp(w*0.24f,260.0f,340.0f):0.0f;
+    const float left=landscape?std::clamp(w*0.155f,180.0f,230.0f):0.0f;
+    const float right=landscape?std::clamp(w*0.34f,415.0f,520.0f):0.0f;
     const float top=landscape?174.0f:64.0f;
     const float bottom=landscape?std::clamp(h*0.27f,150.0f,210.0f):210.0f;
     const float vw=w-left-right,vh=h-top-bottom;
