@@ -482,9 +482,10 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         const float workspaceBottom=d.y-bottomHeight;
         const float rightX=d.x-rightWidth;
 
-        ImGui::SetNextWindowPos({0.0f,top},ImGuiCond_Always);
-        ImGui::SetNextWindowSize({leftWidth,workspaceBottom-top},ImGuiCond_Always);
-        ImGui::Begin("Place Actors",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::SetNextWindowPos({0.0f,top},ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize({leftWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSizeConstraints({150.0f,180.0f},{520.0f,1200.0f});
+        ImGui::Begin("Place Actors",nullptr,ImGuiWindowFlags_NoCollapse);
         ImGui::TextDisabled("PLACE ACTORS");
         ImGui::Separator();
         ImGui::Text("BASIC");
@@ -509,9 +510,10 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::EndChild();
         ImGui::End();
 
-        ImGui::SetNextWindowPos({rightX,top},ImGuiCond_Always);
-        ImGui::SetNextWindowSize({rightWidth,workspaceBottom-top},ImGuiCond_Always);
-        ImGui::Begin("Details",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::SetNextWindowPos({rightX,top},ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize({rightWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSizeConstraints({180.0f,180.0f},{560.0f,1200.0f});
+        ImGui::Begin("Details",nullptr,ImGuiWindowFlags_NoCollapse);
         ImGui::TextDisabled("DETAILS");
         ImGui::Separator();
         if(!world.Entities().Valid(state.selected))ImGui::TextDisabled("Select an actor to edit its properties.");
@@ -565,9 +567,10 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::End();
 
         // Unreal-like Content Browser strip: asset folders plus imported files.
-        ImGui::SetNextWindowPos({0.0f,workspaceBottom},ImGuiCond_Always);
-        ImGui::SetNextWindowSize({d.x,bottomHeight},ImGuiCond_Always);
-        ImGui::Begin("Content Browser",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::SetNextWindowPos({0.0f,workspaceBottom},ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize({d.x,bottomHeight},ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSizeConstraints({220.0f,100.0f},{1800.0f,700.0f});
+        ImGui::Begin("Content Browser",nullptr,ImGuiWindowFlags_NoCollapse);
         ImGui::TextDisabled("CONTENT BROWSER");
         ImGui::SameLine();
         ImGui::TextDisabled("  /  Assets");
