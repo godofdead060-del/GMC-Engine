@@ -153,11 +153,10 @@ void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWi
     using namespace gmc::math;
     const bool mobile=displayWidth<900.0f;
     const float rightPanel=mobile?0.0f:std::clamp(displayWidth*0.25f,250.0f,330.0f);
-    // Touch coordinates use a top-left origin; GL viewport y is bottom-left.
     const float vx=mobile?0.0f:245.0f,vy=mobile?64.0f:58.0f;
     const float bottom=mobile?210.0f:106.0f;
     const float vw=displayWidth-vx-rightPanel,vh=displayHeight-vy-bottom;
-    if(vw<=1.0f||vh<=1.0f)return;
+    if(vw<=1.0f||vh<=1.0f||touchX<vx||touchX>vx+vw||touchY<vy||touchY>vy+vh)return;
     const float cp=std::cos(state.editor.orbitPitch);
     const Vec3 offset{std::sin(state.editor.orbitYaw)*cp*state.editor.orbitDistance,
                       std::sin(state.editor.orbitPitch)*state.editor.orbitDistance,
@@ -167,28 +166,50 @@ void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWi
     const Vec3 right=Vec3::cross(forward,{0,1,0}).normalized();
     const Vec3 up=Vec3::cross(right,forward).normalized();
     const float tanHalf=std::tan(radians(55.0f)*0.5f);
-    const float aspect=vw/vh;
-    float bestDepth=std::numeric_limits<float>::max();
+    const float ndcX=((touchX-vx)/vw)*2.0f-1.0f;
+    const float ndcY=1.0f-((touchY-vy)/vh)*2.0f;
+    const Vec3 rayDirection=(forward+right*(ndcX*tanHalf*vw/vh)+up*(ndcY*tanHalf)).normalized();
+    auto rayTriangle=[&](Vec3 a,Vec3 b,Vec3 c,float& distance){
+        const Vec3 edge1=b-a,edge2=c-a;
+        const Vec3 p=Vec3::cross(rayDirection,edge2);
+        const float determinant=Vec3::dot(edge1,p);
+        if(std::abs(determinant)<1.0e-7f)return false;
+        const float inverse=1.0f/determinant;
+        const Vec3 t=eye-a;
+        const float u=Vec3::dot(t,p)*inverse;
+        if(u<0.0f||u>1.0f)return false;
+        const Vec3 q=Vec3::cross(t,edge1);
+        const float v=Vec3::dot(rayDirection,q)*inverse;
+        if(v<0.0f||u+v>1.0f)return false;
+        const float hit=Vec3::dot(edge2,q)*inverse;
+        if(hit<=0.001f)return false;
+        distance=hit;return true;
+    };
+    static const gmc::graphics::MeshData fallbackCube=gmc::graphics::MeshFactory::Cube();
+    float nearest=std::numeric_limits<float>::max();
     gmc::ecs::Entity best{};
     for(const auto entity:state.world.Entities().Entities()){
-        const auto* mesh=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
-        if(!mesh||!mesh->visible)continue;
-        const Vec3 center=state.world.WorldMatrix(entity).transformPoint({0,0,0});
-        const Vec3 delta=center-eye;
-        const float depth=Vec3::dot(delta,forward);
-        if(depth<=0.05f)continue;
-        const float ndcX=Vec3::dot(delta,right)/(depth*tanHalf*aspect);
-        const float ndcY=Vec3::dot(delta,up)/(depth*tanHalf);
-        const float sx=vx+(ndcX+1.0f)*0.5f*vw;
-        const float sy=vy+(1.0f-ndcY)*0.5f*vh;
-        const auto* transform=state.world.Entities().Get<gmc::scene::TransformComponent>(entity);
-        const float scale=transform?std::max({std::abs(transform->value.scale.x),std::abs(transform->value.scale.y),std::abs(transform->value.scale.z)}):1.0f;
-        const float radius=std::max(26.0f,(scale*0.85f/(depth*tanHalf))*0.5f*vh+14.0f);
-        const float dx=touchX-sx,dy=touchY-sy;
-        if(dx*dx+dy*dy<=radius*radius&&depth<bestDepth){bestDepth=depth;best=entity;}
+        const auto* component=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
+        if(!component||!component->visible)continue;
+        const auto* mesh=(component->meshData&&component->meshData->IsValid())?component->meshData.get():&fallbackCube;
+        const auto world=state.world.WorldMatrix(entity);
+        for(std::size_t i=0;i+2<mesh->indices.size();i+=3){
+            const auto a=world.transformPoint(mesh->vertices[mesh->indices[i]].position);
+            const auto b=world.transformPoint(mesh->vertices[mesh->indices[i+1]].position);
+            const auto c=world.transformPoint(mesh->vertices[mesh->indices[i+2]].position);
+            float hit=0.0f;
+            if(rayTriangle(a,b,c,hit)&&hit<nearest){nearest=hit;best=entity;}
+        }
     }
-    if(state.world.Entities().Valid(best)){state.editor.selected=best;state.editor.status="Selected object in viewport";}
-    else {state.editor.selected={};state.editor.status="No object at that position";}
+    if(state.world.Entities().Valid(best)){
+        state.editor.selected=best;
+        state.editor.selection={best};
+        state.editor.status="Selected object by mesh intersection";
+    }else{
+        state.editor.selected={};
+        state.editor.selection.clear();
+        state.editor.status="No object at that position";
+    }
 }
 
 int32_t HandleInput(android_app* app, AInputEvent* event) {
