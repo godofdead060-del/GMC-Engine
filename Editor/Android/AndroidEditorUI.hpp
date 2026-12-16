@@ -22,6 +22,14 @@ struct EditorState {
     float orbitYaw{0.72f};
     float orbitPitch{0.42f};
     float orbitDistance{6.0f};
+    bool showGrid{true};
+    float gridSpacing{1.0f};
+    bool translationSnapEnabled{false};
+    float translationSnap{0.5f};
+    bool rotationSnapEnabled{false};
+    float rotationSnapDegrees{15.0f};
+    bool scaleSnapEnabled{false};
+    float scaleSnap{0.1f};
     math::Vec3 cameraTarget{0.0f, 0.0f, 0.0f};
     float ambientLight{0.22f};
     float directionalLight{0.78f};
