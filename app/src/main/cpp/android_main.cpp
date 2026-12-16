@@ -269,7 +269,7 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                 const float viewportHeight=std::max(1.0f,height-(width>height*1.25f?174.0f:64.0f)-
                     (width>height*1.25f?std::clamp(height*0.27f,150.0f,210.0f):210.0f));
                 const float orbitSensitivity=2.0f* gmc::math::pi / viewportHeight;
-                state->editor.orbitYaw=std::remainder(state->editor.orbitYaw-(x-state->gestureX)*orbitSensitivity,gmc::math::twoPi);
+                state->editor.orbitYaw=std::remainder(state->editor.orbitYaw-(x-state->gestureX)*orbitSensitivity,(2.0f*gmc::math::pi));
                 state->editor.orbitPitch=gmc::math::clamp(state->editor.orbitPitch+(y-state->gestureY)*orbitSensitivity,-1.50f,1.50f);
                 state->editor.orbitDistance=gmc::math::clamp(state->editor.orbitDistance,1.0f,100.0f);
                 state->gestureX=x;state->gestureY=y;
