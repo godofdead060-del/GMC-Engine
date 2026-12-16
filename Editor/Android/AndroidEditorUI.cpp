@@ -594,15 +594,16 @@ void DrawViewportControls(::gmc::scene::World& world,EditorState& state,float w,
     ImGui::SliderFloat("Ambient",&state.ambientLight,0.0f,1.0f);
     ImGui::SliderFloat("Sun intensity",&state.directionalLight,0.0f,2.0f);
     ImGui::Separator();ImGui::TextDisabled("ENVIRONMENT LIGHT");
-    ImGui::ColorEdit3("Environment tint",&state.environmentColor.x);
+    ImGui::ColorEdit3("Sky / upper tint",&state.environmentColor.x);
+    ImGui::ColorEdit3("Ground / lower tint",&state.environmentGroundColor.x);
     ImGui::SliderFloat("Environment intensity",&state.environmentIntensity,0.0f,4.0f);
     const float envHalf=(ImGui::GetContentRegionAvail().x-8.0f)*0.5f;
-    if(ImGui::Button("Neutral",{envHalf,40})) {state.environmentColor={0.28f,0.34f,0.45f};state.environmentIntensity=0.35f;}
+    if(ImGui::Button("Neutral",{envHalf,40})) {state.environmentColor={0.28f,0.34f,0.45f};state.environmentGroundColor={0.12f,0.11f,0.10f};state.environmentIntensity=0.35f;}
     ImGui::SameLine();
-    if(ImGui::Button("Warm",{envHalf,40})) {state.environmentColor={0.85f,0.48f,0.22f};state.environmentIntensity=0.55f;}
-    if(ImGui::Button("Cool",{envHalf,40})) {state.environmentColor={0.22f,0.42f,0.85f};state.environmentIntensity=0.5f;}
+    if(ImGui::Button("Warm",{envHalf,40})) {state.environmentColor={0.85f,0.48f,0.22f};state.environmentGroundColor={0.30f,0.13f,0.06f};state.environmentIntensity=0.55f;}
+    if(ImGui::Button("Cool",{envHalf,40})) {state.environmentColor={0.22f,0.42f,0.85f};state.environmentGroundColor={0.07f,0.11f,0.24f};state.environmentIntensity=0.5f;}
     ImGui::SameLine();
-    if(ImGui::Button("Bright",{envHalf,40})) {state.environmentColor={0.75f,0.78f,0.82f};state.environmentIntensity=0.9f;}
+    if(ImGui::Button("Bright",{envHalf,40})) {state.environmentColor={0.75f,0.78f,0.82f};state.environmentGroundColor={0.30f,0.31f,0.32f};state.environmentIntensity=0.9f;}
     ImGui::Checkbox("Shadows",&state.shadowsEnabled);
     ImGui::DragFloat3("Light direction",&state.lightDirection.x,0.02f,-1.0f,1.0f);
     ImGui::End();
@@ -1011,7 +1012,8 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             ImGui::SliderFloat("Ambient",&state.ambientLight,0.0f,1.0f);
             ImGui::SliderFloat("Sun intensity",&state.directionalLight,0.0f,2.0f);
             ImGui::Separator();ImGui::Text("Environment Lighting");
-            ImGui::ColorEdit3("Environment tint",&state.environmentColor.x);
+            ImGui::ColorEdit3("Sky / upper tint",&state.environmentColor.x);
+            ImGui::ColorEdit3("Ground / lower tint",&state.environmentGroundColor.x);
             ImGui::SliderFloat("Environment intensity",&state.environmentIntensity,0.0f,4.0f);
             ImGui::EndChild();
         }else{
