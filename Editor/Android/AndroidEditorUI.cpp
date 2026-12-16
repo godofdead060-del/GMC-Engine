@@ -157,7 +157,7 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
 }
 void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath) {
     const float width=ImGui::GetIO().DisplaySize.x;
-    ImGui::SetNextWindowPos({0,38},ImGuiCond_Always); // Reserve the Android status-bar strip.
+    ImGui::SetNextWindowPos({0,74},ImGuiCond_Always); // Status bar + dedicated menu row above toolbar.
     ImGui::SetNextWindowSize({width,96},ImGuiCond_Always);
     ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar);
     ImGui::TextColored({0.30f,0.68f,1.0f,1.0f},"GMC ENGINE");
@@ -283,7 +283,7 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
     const float right=mobile?0.0f:std::clamp(w*0.25f,250.0f,330.0f);
     const float viewLeft=mobile?0.0f:245.0f;
     const float viewRight=std::max(viewLeft+120.0f,w-right);
-    const float viewTop=142.0f;
+    const float viewTop=174.0f;
     const float viewBottom=mobile?std::max(viewTop+100.0f,h-std::clamp(h*0.42f,280.0f,410.0f)):h-106.0f;
     if(viewBottom<=viewTop+80.0f)return;
 
@@ -459,7 +459,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     if(d.x>d.y*1.25f){
         const float leftWidth=std::clamp(d.x*0.19f,190.0f,270.0f);
         const float rightWidth=std::clamp(d.x*0.24f,260.0f,340.0f);
-        const float top=142.0f;
+        const float top=174.0f;
         const float bottomHeight=std::clamp(d.y*0.27f,150.0f,210.0f);
         const float workspaceBottom=d.y-bottomHeight;
         const float rightX=d.x-rightWidth;
@@ -558,14 +558,54 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SameLine();
         if(ImGui::SmallButton("+ Import Texture"))state.requestTextureImport=true;
         ImGui::Separator();
-        const float folderWidth=std::max(105.0f,d.x*0.11f);
+        static int activeContentFilter=0;
         const char* folders[]={"All","Models","Textures","Materials","Audio","Scenes"};
+        const float folderWidth=std::max(68.0f,(ImGui::GetContentRegionAvail().x-50.0f)/6.0f);
         for(int i=0;i<6;++i){
             if(i)ImGui::SameLine();
-            if(ImGui::Button(folders[i],{folderWidth,42}))state.status=std::string("Content filter: ")+folders[i];
+            if(activeContentFilter==i)ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0.16f,0.40f,0.66f,1.0f));
+            if(ImGui::Button(folders[i],{folderWidth,42}))activeContentFilter=i;
+            if(activeContentFilter==i)ImGui::PopStyleColor();
         }
-        ImGui::SameLine();
-        ImGui::TextDisabled("Imported assets appear here");
+        ImGui::BeginChild("ContentBrowserAssets",ImVec2(0,ImGui::GetContentRegionAvail().y),true);
+        namespace fs = std::filesystem;
+        std::error_code contentError;
+        const fs::path assetsRoot=fs::path(scenePath).parent_path()/"Assets";
+        fs::create_directories(assetsRoot,contentError);
+        int shownAssets=0;
+        if(!contentError){
+            for(fs::recursive_directory_iterator it(assetsRoot,fs::directory_options::skip_permission_denied,contentError),end;
+                it!=end&&shownAssets<250;it.increment(contentError)){
+                if(contentError){contentError.clear();continue;}
+                if(it.depth()>5){it.disable_recursion_pending();continue;}
+                if(!it->is_regular_file(contentError))continue;
+                const fs::path assetPath=it->path();
+                std::string ext=assetPath.extension().string();
+                std::transform(ext.begin(),ext.end(),ext.begin(),[](unsigned char ch){return static_cast<char>(std::tolower(ch));});
+                const bool model=ext==".obj"||ext==".fbx"||ext==".gltf"||ext==".glb";
+                const bool texture=ext==".png"||ext==".jpg"||ext==".jpeg"||ext==".bmp"||ext==".tga";
+                const bool material=ext==".mat"||ext==".gmcmtl";
+                const bool audio=ext==".wav"||ext==".ogg"||ext==".mp3";
+                const bool sceneFile=ext==".scene"||ext==".gmcscene"||ext==".json";
+                const bool matches=activeContentFilter==0
+                    ||(activeContentFilter==1&&model)
+                    ||(activeContentFilter==2&&texture)
+                    ||(activeContentFilter==3&&material)
+                    ||(activeContentFilter==4&&audio)
+                    ||(activeContentFilter==5&&sceneFile);
+                if(!matches)continue;
+                const char* kind=model?"MODEL":texture?"TEXTURE":material?"MATERIAL":audio?"AUDIO":sceneFile?"SCENE":"FILE";
+                const std::string relative=assetPath.lexically_relative(assetsRoot).generic_string();
+                const std::string label=std::string("[")+kind+"]  "+relative+"##content_"+std::to_string(shownAssets);
+                if(ImGui::Selectable(label.c_str(),false,0,ImVec2(0,36)))
+                    state.status="Selected asset: "+relative;
+                ++shownAssets;
+            }
+        }
+        if(contentError)ImGui::TextWrapped("Content Browser error: %s",contentError.message().c_str());
+        else if(shownAssets==0)ImGui::TextDisabled(activeContentFilter==0?"Assets folder is empty. Import or copy files into project/Assets.":"No assets in this category yet.");
+        if(shownAssets>=250)ImGui::TextDisabled("Showing the first 250 matching assets.");
+        ImGui::EndChild();
         ImGui::End();
 
         DrawTransformGizmo(world,state,d.x,d.y);
