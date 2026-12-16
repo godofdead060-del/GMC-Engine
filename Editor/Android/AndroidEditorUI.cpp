@@ -480,18 +480,9 @@ void DrawWorkspaceDockspace(const ImVec2& display) {
     ImGui::PopStyleVar(3);
     const ImGuiDockNodeFlags dockFlags = ImGuiDockNodeFlags_PassthruCentralNode;
     ImGui::DockSpace(dockspaceId, ImVec2(0.0f, 0.0f), dockFlags);
-    if (ImGui::DockBuilderGetNode(dockspaceId) == nullptr) {
-        ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace | dockFlags);
-        ImGui::DockBuilderSetNodeSize(dockspaceId, ImVec2(display.x, std::max(1.0f, display.y - 174.0f)));
-        ImGuiID center = dockspaceId, left = 0, right = 0, bottom = 0;
-        ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.21f, &left, &center);
-        ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, 0.27f, &right, &center);
-        ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 0.25f, &bottom, &center);
-        ImGui::DockBuilderDockWindow("Place Actors", left);
-        ImGui::DockBuilderDockWindow("Details", right);
-        ImGui::DockBuilderDockWindow("Content Browser", bottom);
-        ImGui::DockBuilderFinish(dockspaceId);
-    }
+    // Panels are dockable by dragging their title bars into this workspace.
+    // Avoid DockBuilder APIs: they are internal and not exported by all ImGui builds.
+
     ImGui::End();
 }
 void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
