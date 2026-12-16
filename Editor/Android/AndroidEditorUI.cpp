@@ -831,6 +831,8 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         if(ImGui::SmallButton("+ Import Texture"))state.requestTextureImport=true;
         ImGui::Separator();
         static int activeContentFilter=0;
+        static std::string currentAssetFolder;
+        static char assetSearch[128]{};
         const char* folders[]={"All","Models","Textures","Materials","Audio","Scenes"};
         const float folderWidth=std::max(68.0f,(ImGui::GetContentRegionAvail().x-50.0f)/6.0f);
         for(int i=0;i<6;++i){
@@ -839,19 +841,41 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             if(ImGui::Button(folders[i],{folderWidth,42}))activeContentFilter=i;
             if(activeContentFilter==i)ImGui::PopStyleColor();
         }
-        ImGui::BeginChild("ContentBrowserAssets",ImVec2(0,ImGui::GetContentRegionAvail().y),true);
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::InputTextWithHint("##asset_search","Search project assets...",assetSearch,sizeof(assetSearch));
+        ImGui::BeginChild("ContentBrowserSplit",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
         namespace fs = std::filesystem;
-        std::error_code contentError;
         const fs::path assetsRoot=fs::path(scenePath).parent_path()/"Assets";
+        std::error_code contentError;
         fs::create_directories(assetsRoot,contentError);
-        int shownAssets=0;
+        const float treeWidth=std::clamp(ImGui::GetContentRegionAvail().x*0.22f,150.0f,250.0f);
+        ImGui::BeginChild("ContentFolderTree",ImVec2(treeWidth,0),true);
+        ImGui::Text("PROJECT");
+        if(ImGui::Selectable("  Content",currentAssetFolder.empty()))currentAssetFolder.clear();
         if(!contentError){
-            for(fs::recursive_directory_iterator it(assetsRoot,fs::directory_options::skip_permission_denied,contentError),end;
-                it!=end&&shownAssets<250;it.increment(contentError)){
+            for(fs::directory_iterator it(assetsRoot,contentError),last;it!=last&&!contentError;it.increment(contentError)){
+                if(!it->is_directory(contentError))continue;
+                const std::string folder=it->path().filename().string();
+                const bool selected=currentAssetFolder==folder;
+                const std::string label=std::string("  [Folder] ")+folder;
+                if(ImGui::Selectable(label.c_str(),selected))currentAssetFolder=folder;
+            }
+        }
+        ImGui::EndChild();
+        ImGui::SameLine();
+        ImGui::BeginChild("ContentAssetGrid",ImVec2(0,0),true);
+        const fs::path activeFolder=currentAssetFolder.empty()?assetsRoot:(assetsRoot/currentAssetFolder);
+        ImGui::TextDisabled("CONTENT  /  Assets%s%s",currentAssetFolder.empty()?"": " / ",currentAssetFolder.c_str());
+        ImGui::Separator();
+        int shownAssets=0;
+        if(!contentError&&fs::exists(activeFolder,contentError)){
+            const float tileWidth=std::clamp((ImGui::GetContentRegionAvail().x-24.0f)/4.0f,105.0f,170.0f);
+            int column=0;
+            for(fs::directory_iterator it(activeFolder,fs::directory_options::skip_permission_denied,contentError),last;
+                it!=last&&shownAssets<250;it.increment(contentError)){
                 if(contentError){contentError.clear();continue;}
-                if(it.depth()>5){it.disable_recursion_pending();continue;}
-                if(!it->is_regular_file(contentError))continue;
                 const fs::path assetPath=it->path();
+                const bool isFolder=it->is_directory(contentError);
                 std::string ext=assetPath.extension().string();
                 std::transform(ext.begin(),ext.end(),ext.begin(),[](unsigned char ch){return static_cast<char>(std::tolower(ch));});
                 const bool model=ext==".obj"||ext==".fbx"||ext==".gltf"||ext==".glb";
@@ -859,30 +883,40 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 const bool material=ext==".mat"||ext==".gmcmtl";
                 const bool audio=ext==".wav"||ext==".ogg"||ext==".mp3";
                 const bool sceneFile=ext==".scene"||ext==".gmcscene"||ext==".json";
-                const bool matches=activeContentFilter==0
-                    ||(activeContentFilter==1&&model)
-                    ||(activeContentFilter==2&&texture)
-                    ||(activeContentFilter==3&&material)
-                    ||(activeContentFilter==4&&audio)
-                    ||(activeContentFilter==5&&sceneFile);
-                if(!matches)continue;
-                const char* kind=model?"MODEL":texture?"TEXTURE":material?"MATERIAL":audio?"AUDIO":sceneFile?"SCENE":"FILE";
-                const std::string relative=assetPath.lexically_relative(assetsRoot).generic_string();
-                const std::string label=std::string("[")+kind+"]  "+relative+"##content_"+std::to_string(shownAssets);
-                if(ImGui::Selectable(label.c_str(),false,0,ImVec2(0,36))){
-                    if(material&&world.Entities().Valid(state.selected)){
+                const bool matches=isFolder||activeContentFilter==0||(activeContentFilter==1&&model)
+                    ||(activeContentFilter==2&&texture)||(activeContentFilter==3&&material)
+                    ||(activeContentFilter==4&&audio)||(activeContentFilter==5&&sceneFile);
+                const std::string filename=assetPath.filename().string();
+                if(!matches||(!assetSearch[0]?false:filename.find(assetSearch)==std::string::npos))continue;
+                const char* kind=isFolder?"FOLDER":model?"3D MODEL":texture?"TEXTURE":material?"MATERIAL":audio?"AUDIO":sceneFile?"SCENE":"FILE";
+                ImGui::PushID(shownAssets);
+                ImGui::BeginGroup();
+                ImGui::PushStyleColor(ImGuiCol_Button,isFolder?ImVec4(0.20f,0.22f,0.26f,1.0f):ImVec4(0.13f,0.15f,0.18f,1.0f));
+                if(ImGui::Button(isFolder?"[+]":(model?"3D":texture?"IMG":material?"MAT":audio?"SND":sceneFile?"SCN":"FILE"),ImVec2(tileWidth,62))){
+                    if(isFolder){currentAssetFolder=assetPath.filename().string();activeContentFilter=0;}
+                    else if(material&&world.Entities().Valid(state.selected)){
                         auto* target=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
-                        if(target&&scene::MaterialSerializer::Load(*target,assetPath.string()))
-                            state.status="Applied material: "+relative;
-                        else state.status="Could not apply material to selected actor: "+relative;
-                    }else state.status="Selected asset: "+relative;
+                        if(target&&scene::MaterialSerializer::Load(*target,assetPath.string()))state.status="Applied material: "+filename;
+                        else state.status="Could not apply material: "+filename;
+                    }else state.status="Selected asset: "+filename;
                 }
+                ImGui::PopStyleColor();
+                ImGui::PushTextWrapPos(ImGui::GetCursorPosX()+tileWidth);
+                ImGui::TextWrapped("%s",filename.c_str());
+                ImGui::TextDisabled("%s",kind);
+                ImGui::PopTextWrapPos();
+                ImGui::EndGroup();
+                ImGui::PopID();
                 ++shownAssets;
+                ++column;
+                if(column<4)ImGui::SameLine();
+                else column=0;
             }
         }
         if(contentError)ImGui::TextWrapped("Content Browser error: %s",contentError.message().c_str());
-        else if(shownAssets==0)ImGui::TextDisabled(activeContentFilter==0?"Assets folder is empty. Import or copy files into project/Assets.":"No assets in this category yet.");
-        if(shownAssets>=250)ImGui::TextDisabled("Showing the first 250 matching assets.");
+        else if(shownAssets==0)ImGui::TextDisabled("No matching assets in this folder. Import files or choose another category.");
+        if(shownAssets>=250)ImGui::TextDisabled("Showing the first 250 assets.");
+        ImGui::EndChild();
         ImGui::EndChild();
         ImGui::End();
 
