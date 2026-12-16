@@ -463,11 +463,11 @@ void DrawCameraPresets(::gmc::scene::World& world,EditorState& state){
 void DrawViewportGrid(const EditorState& state,const ImVec2& display){
     if(!state.showGrid)return;
     const float w=display.x,h=display.y;
-    const bool mobile=w<900.0f;
-    const float left=mobile?0.0f:245.0f;
-    const float right=mobile?0.0f:std::clamp(w*0.25f,250.0f,330.0f);
-    const float top=mobile?64.0f:106.0f;
-    const float bottom=mobile?210.0f:106.0f;
+    const bool landscape=w>h*1.25f;
+    const float left=landscape?std::clamp(w*0.19f,190.0f,270.0f):0.0f;
+    const float right=landscape?std::clamp(w*0.24f,260.0f,340.0f):0.0f;
+    const float top=landscape?174.0f:64.0f;
+    const float bottom=landscape?std::clamp(h*0.27f,150.0f,210.0f):210.0f;
     const float vw=w-left-right,vh=h-top-bottom;
     if(vw<80.0f||vh<80.0f)return;
     const math::Vec3 eye=state.cameraTarget+math::Vec3{
