@@ -34,6 +34,7 @@ struct EditorState {
     float ambientLight{0.22f};
     float directionalLight{0.78f};
     math::Vec3 environmentColor{0.28f,0.34f,0.45f};
+    math::Vec3 environmentGroundColor{0.12f,0.11f,0.10f};
     float environmentIntensity{0.35f};
     bool shadowsEnabled{true};
     bool resetRenderResources{false};
