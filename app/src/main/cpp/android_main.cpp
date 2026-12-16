@@ -232,6 +232,10 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
             state->cameraGestureMoved=false;state->gestureStartX=x;state->gestureStartY=y;
             state->gestureX=x;state->gestureY=y;state->gesturePointers=1;state->pinchDistance=0;
         }else if(action==AMOTION_EVENT_ACTION_POINTER_DOWN||action==AMOTION_EVENT_ACTION_MOVE){
+            if(action==AMOTION_EVENT_ACTION_POINTER_DOWN&&state->cameraGesture){
+                // A multi-touch gesture is navigation, never an object-selection tap.
+                state->cameraGestureMoved=true;
+            }
             if(state->cameraGesture&&count>=2){
                 const float x0=AMotionEvent_getX(event,0),y0=AMotionEvent_getY(event,0);
                 const float x1=AMotionEvent_getX(event,1),y1=AMotionEvent_getY(event,1);
@@ -248,7 +252,12 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                     const auto forward=(-offset).normalized();
                     const auto right=gmc::math::Vec3::cross(forward,{0,1,0}).normalized();
                     const auto up=gmc::math::Vec3::cross(right,forward).normalized();
-                    const float worldPerPixel=2.0f*state->editor.orbitDistance*std::tan(gmc::math::radians(55.0f)*0.5f)/std::max(1.0f,height);
+                    const bool landscape=width>height*1.25f;
+                    const float topPanel=landscape?174.0f:64.0f;
+                    const float bottomPanel=landscape?std::clamp(height*0.27f,150.0f,210.0f):210.0f;
+                    const float viewportHeight=std::max(1.0f,height-topPanel-bottomPanel);
+                    const float worldPerPixel=2.0f*state->editor.orbitDistance*
+                        std::tan(gmc::math::radians(55.0f)*0.5f)/viewportHeight;
                     const float dx=cx-state->pinchCenterX,dy=cy-state->pinchCenterY;
                     state->editor.cameraTarget+=right*(-dx*worldPerPixel)+up*(dy*worldPerPixel);
                 }
@@ -257,8 +266,12 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                 const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
                 const float totalX=x-state->gestureStartX,totalY=y-state->gestureStartY;
                 if(totalX*totalX+totalY*totalY>144.0f)state->cameraGestureMoved=true;
-                state->editor.orbitYaw-=(x-state->gestureX)*0.008f;
-                state->editor.orbitPitch=gmc::math::clamp(state->editor.orbitPitch+(y-state->gestureY)*0.008f,-1.35f,1.35f);
+                const float viewportHeight=std::max(1.0f,height-(width>height*1.25f?174.0f:64.0f)-
+                    (width>height*1.25f?std::clamp(height*0.27f,150.0f,210.0f):210.0f));
+                const float orbitSensitivity=2.0f* gmc::math::pi / viewportHeight;
+                state->editor.orbitYaw=std::remainder(state->editor.orbitYaw-(x-state->gestureX)*orbitSensitivity,gmc::math::twoPi);
+                state->editor.orbitPitch=gmc::math::clamp(state->editor.orbitPitch+(y-state->gestureY)*orbitSensitivity,-1.50f,1.50f);
+                state->editor.orbitDistance=gmc::math::clamp(state->editor.orbitDistance,1.0f,100.0f);
                 state->gestureX=x;state->gestureY=y;
             }
         }else if(action==AMOTION_EVENT_ACTION_POINTER_UP){
