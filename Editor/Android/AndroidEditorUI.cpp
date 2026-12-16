@@ -269,7 +269,7 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::SetNextWindowPos({0,74},ImGuiCond_Always); // Status bar + dedicated menu row above toolbar.
     ImGui::SetNextWindowSize({width,96},ImGuiCond_Always);
     ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar);
-    ImGui::TextColored({0.30f,0.68f,1.0f,1.0f},"GMC ENGINE");
+    ImGui::TextColored({1.00f,0.53f,0.18f,1.0f},"GMC  /  ENGINE EDITOR");
     ImGui::SameLine();
     const float actionsWidth=std::max(120.0f,width-ImGui::GetCursorPosX()-12.0f);
     ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,44.0f),false,ImGuiWindowFlags_HorizontalScrollbar);
@@ -887,7 +887,13 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::Begin("Mobile Workspace",nullptr,ImGuiWindowFlags_NoCollapse);
         const char* tabs[]={"Hierarchy","Inspector","Assets","Camera","Profiler"};
         const float tabWidth=std::max(62.0f,(d.x-30.0f)/5.0f);
-        for(int i=0;i<5;++i){if(i)ImGui::SameLine();if(ImGui::Button(tabs[i],{tabWidth,62.0f}))state.mobilePanel=i;}
+        for(int i=0;i<5;++i){
+            if(i)ImGui::SameLine();
+            const bool active=state.mobilePanel==i;
+            if(active)ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0.48f,0.25f,0.12f,1.0f));
+            if(ImGui::Button(tabs[i],{tabWidth,62.0f}))state.mobilePanel=i;
+            if(active)ImGui::PopStyleColor();
+        }
         ImGui::Separator();
         if(state.mobilePanel==0){
             ImGui::TextDisabled("SCENE OBJECTS");
