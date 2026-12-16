@@ -496,7 +496,7 @@ void DrawViewportGrid(const EditorState& state,const ImVec2& display){
     }
     draw->PopClipRect();
 }
-void DrawViewportControls(EditorState& state,float w,float h){
+void DrawViewportControls(::gmc::scene::World& world,EditorState& state,float w,float h){
     const float left=258.0f,right=std::clamp(w*0.25f,250.0f,330.0f);
     ImGui::SetNextWindowPos({left,62},ImGuiCond_Once);
     ImGui::SetNextWindowSize({std::max(220.0f,std::min(310.0f,w-left-right)),48},ImGuiCond_Once);
@@ -952,7 +952,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         return;
     }
     DrawTransformGizmo(world,state,d.x,d.y);
-    DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(world,state,d.x,d.y);DrawViewportControls(state,d.x,d.y);DrawProfilerPanel();
+    DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(world,state,d.x,d.y);DrawViewportControls(world,state,d.x,d.y);DrawProfilerPanel();
 }
 
 } // namespace gmc::editor::android
