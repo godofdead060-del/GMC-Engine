@@ -367,14 +367,26 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
         if(ImGui::IsItemActivated())RecordTransformChange(world,state);
         if(ImGui::IsItemActive()){
             const ImVec2 mouseDelta=ImGui::GetIO().MouseDelta;
-            const float amount=(mouseDelta.x*directions[i].x+mouseDelta.y*directions[i].y)*0.0125f;
+            float amount=(mouseDelta.x*directions[i].x+mouseDelta.y*directions[i].y)*0.0125f;
+            if(state.gizmoMode==GizmoMode::Move&&state.translationSnapEnabled)
+                amount=std::round(amount/std::max(0.001f,state.translationSnap))*std::max(0.001f,state.translationSnap);
+            if(state.gizmoMode==GizmoMode::Rotate&&state.rotationSnapEnabled){
+                const float step=math::radians(std::max(1.0f,state.rotationSnapDegrees));
+                amount=std::round(amount/step)*step;
+            }
             std::vector<ecs::Entity> targets=state.selection;
             if(targets.empty())targets.push_back(state.selected);
             for(const auto entity:targets){
                 auto* transform=world.Entities().Get<scene::TransformComponent>(entity);
                 if(!transform)continue;
-                if(state.gizmoMode==GizmoMode::Move)transform->value.position+=axes[i]*amount;
-                else if(state.gizmoMode==GizmoMode::Rotate){
+                if(state.gizmoMode==GizmoMode::Move){
+                    transform->value.position+=axes[i]*amount;
+                    if(state.translationSnapEnabled){
+                        const float step=std::max(0.001f,state.translationSnap);
+                        float* component=i==0?&transform->value.position.x:(i==1?&transform->value.position.y:&transform->value.position.z);
+                        *component=std::round(*component/step)*step;
+                    }
+                }else if(state.gizmoMode==GizmoMode::Rotate){
                     const auto delta=math::Quaternion::axisAngle(axes[i],amount);
                     transform->value.rotation=(delta*transform->value.rotation).normalized();
                 }else{
@@ -382,6 +394,11 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
                     if(i==0)transform->value.scale.x=std::clamp(transform->value.scale.x*factor,0.01f,100.0f);
                     if(i==1)transform->value.scale.y=std::clamp(transform->value.scale.y*factor,0.01f,100.0f);
                     if(i==2)transform->value.scale.z=std::clamp(transform->value.scale.z*factor,0.01f,100.0f);
+                    if(state.scaleSnapEnabled){
+                        const float step=std::max(0.001f,state.scaleSnap);
+                        float* component=i==0?&transform->value.scale.x:(i==1?&transform->value.scale.y:&transform->value.scale.z);
+                        *component=std::clamp(std::round(*component/step)*step,0.01f,100.0f);
+                    }
                 }
             }
             state.status=state.gizmoMode==GizmoMode::Move?"Moving selected objects":(state.gizmoMode==GizmoMode::Rotate?"Rotating selected objects":"Scaling selected objects");
@@ -390,6 +407,64 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
     }
     ImGui::End();
     ImGui::PopStyleVar();
+}
+void ApplyCameraPreset(EditorState& state,int preset){
+    switch(preset){
+    case 0: state.orbitYaw=0.0f;state.orbitPitch=0.0f;break;       // Front
+    case 1: state.orbitYaw=math::pi;state.orbitPitch=0.0f;break;  // Back
+    case 2: state.orbitYaw=-math::pi*0.5f;state.orbitPitch=0.0f;break;
+    case 3: state.orbitYaw=math::pi*0.5f;state.orbitPitch=0.0f;break;
+    case 4: state.orbitYaw=0.0f;state.orbitPitch=1.48f;break;
+    case 5: state.orbitYaw=0.0f;state.orbitPitch=-1.48f;break;
+    default: state.orbitYaw=0.72f;state.orbitPitch=0.55f;break;
+    }
+}
+void DrawCameraPresets(EditorState& state){
+    const char* names[]={"Front","Back","Left","Right","Top","Bottom","Iso"};
+    for(int i=0;i<7;++i){
+        if(i)ImGui::SameLine();
+        if(ImGui::Button(names[i],ImVec2(66.0f,38.0f)))ApplyCameraPreset(state,i);
+    }
+    if(ImGui::Button("Focus Selected",ImVec2(-1.0f,42.0f))){
+        // The caller supplies the selection focus target through the inspector below.
+        state.status="Select an object, then use Focus Selected in the viewport controls.";
+    }
+}
+void DrawViewportGrid(const EditorState& state,const ImVec2& display){
+    if(!state.showGrid)return;
+    const float w=display.x,h=display.y;
+    const bool mobile=w<900.0f;
+    const float left=mobile?0.0f:245.0f;
+    const float right=mobile?0.0f:std::clamp(w*0.25f,250.0f,330.0f);
+    const float top=mobile?64.0f:106.0f;
+    const float bottom=mobile?210.0f:106.0f;
+    const float vw=w-left-right,vh=h-top-bottom;
+    if(vw<80.0f||vh<80.0f)return;
+    const math::Vec3 eye=state.cameraTarget+math::Vec3{
+        std::sin(state.orbitYaw)*std::cos(state.orbitPitch)*state.orbitDistance,
+        std::sin(state.orbitPitch)*state.orbitDistance,
+        std::cos(state.orbitYaw)*std::cos(state.orbitPitch)*state.orbitDistance};
+    const auto vp=math::Mat4::perspective(math::radians(55.0f),vw/vh,0.1f,250.0f)*
+                  math::Mat4::lookAt(eye,state.cameraTarget,{0,1,0});
+    auto project=[&](math::Vec3 p,ImVec2& out){
+        const auto q=vp.transformPoint(p);
+        if(q.z< -1.0f||q.z>1.0f)return false;
+        out={left+(q.x*0.5f+0.5f)*vw,top+(1.0f-(q.y*0.5f+0.5f))*vh};
+        return true;
+    };
+    ImDrawList* draw=ImGui::GetBackgroundDrawList();
+    draw->PushClipRect({left,top},{left+vw,top+vh},true);
+    const float spacing=std::clamp(state.gridSpacing,0.1f,100.0f);
+    const int extent=20;
+    for(int i=-extent;i<=extent;++i){
+        const float p=static_cast<float>(i)*spacing;
+        ImVec2 a,b;
+        if(project({p,0.0f,-extent*spacing},a)&&project({p,0.0f,extent*spacing},b))
+            draw->AddLine(a,b,i==0?IM_COL32(230,90,90,150):IM_COL32(145,160,180,48),i==0?2.0f:1.0f);
+        if(project({-extent*spacing,0.0f,p},a)&&project({extent*spacing,0.0f,p},b))
+            draw->AddLine(a,b,i==0?IM_COL32(90,150,245,160):IM_COL32(145,160,180,48),i==0?2.0f:1.0f);
+    }
+    draw->PopClipRect();
 }
 void DrawViewportControls(EditorState& state,float w,float h){
     const float left=258.0f,right=std::clamp(w*0.25f,250.0f,330.0f);
@@ -405,9 +480,19 @@ void DrawViewportControls(EditorState& state,float w,float h){
     ImGui::Separator();
     ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Orbit",&state.orbitYaw,-math::pi,math::pi);
     ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Elevation",&state.orbitPitch,-1.35f,1.35f);
-    ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Distance",&state.orbitDistance,2.0f,30.0f);
+    ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Distance",&state.orbitDistance,1.0f,100.0f);
     ImGui::SetNextItemWidth(-1);ImGui::DragFloat3("Focus target",&state.cameraTarget.x,0.05f);
     if(ImGui::Button("Reset Camera")){state.orbitYaw=0.72f;state.orbitPitch=0.42f;state.orbitDistance=6.0f;state.cameraTarget={0,0,0};}
+    ImGui::Separator();ImGui::TextDisabled("VIEW PRESETS");DrawCameraPresets(state);
+    ImGui::Separator();ImGui::TextDisabled("VIEWPORT GRID & SNAPPING");
+    ImGui::Checkbox("Show grid",&state.showGrid);
+    ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Grid spacing",&state.gridSpacing,0.1f,10.0f);
+    ImGui::Checkbox("Translation snap",&state.translationSnapEnabled);
+    ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Move increment",&state.translationSnap,0.05f,5.0f);
+    ImGui::Checkbox("Rotation snap",&state.rotationSnapEnabled);
+    ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Rotation increment",&state.rotationSnapDegrees,1.0f,90.0f);
+    ImGui::Checkbox("Scale snap",&state.scaleSnapEnabled);
+    ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Scale increment",&state.scaleSnap,0.01f,1.0f);
     ImGui::Separator();ImGui::TextDisabled("LIGHTING");
     ImGui::SliderFloat("Ambient",&state.ambientLight,0.0f,1.0f);
     ImGui::SliderFloat("Sun intensity",&state.directionalLight,0.0f,2.0f);
@@ -490,6 +575,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     const auto d=ImGui::GetIO().DisplaySize;
     DrawMainMenu(world,state,scenePath,projectPath);
     DrawToolbar(world,state,scenePath,projectPath);
+    DrawViewportGrid(state,d);
 
     // Landscape Android uses an Unreal-style editor arrangement: actor palette
     // and outliner on the left, viewport in the middle, details on the right,
