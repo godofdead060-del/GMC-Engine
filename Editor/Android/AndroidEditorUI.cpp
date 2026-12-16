@@ -419,16 +419,46 @@ void ApplyCameraPreset(EditorState& state,int preset){
     default: state.orbitYaw=0.72f;state.orbitPitch=0.55f;break;
     }
 }
-void DrawCameraPresets(EditorState& state){
+void FocusSelectedObject(::gmc::scene::World& world,EditorState& state){
+    std::vector<ecs::Entity> targets;
+    if(!state.selection.empty())targets=state.selection;
+    else if(world.Entities().Valid(state.selected))targets.push_back(state.selected);
+    math::Vec3 minimum{1.0e30f,1.0e30f,1.0e30f},maximum{-1.0e30f,-1.0e30f,-1.0e30f};
+    bool found=false;
+    for(const auto entity:targets){
+        if(!world.Entities().Valid(entity))continue;
+        const auto matrix=world.WorldMatrix(entity);
+        const auto* component=world.Entities().Get<scene::MeshRendererComponent>(entity);
+        if(component&&component->meshData&&component->meshData->IsValid()){
+            const auto bounds=component->meshData->CalculateBounds();
+            for(int mask=0;mask<8;++mask){
+                const math::Vec3 corner{(mask&1)?bounds.max.x:bounds.min.x,
+                    (mask&2)?bounds.max.y:bounds.min.y,(mask&4)?bounds.max.z:bounds.min.z};
+                const auto p=matrix.transformPoint(corner);
+                minimum={std::min(minimum.x,p.x),std::min(minimum.y,p.y),std::min(minimum.z,p.z)};
+                maximum={std::max(maximum.x,p.x),std::max(maximum.y,p.y),std::max(maximum.z,p.z)};
+                found=true;
+            }
+        }else{
+            const auto p=matrix.transformPoint({});
+            minimum={std::min(minimum.x,p.x-0.5f),std::min(minimum.y,p.y-0.5f),std::min(minimum.z,p.z-0.5f)};
+            maximum={std::max(maximum.x,p.x+0.5f),std::max(maximum.y,p.y+0.5f),std::max(maximum.z,p.z+0.5f)};
+            found=true;
+        }
+    }
+    if(!found){state.status="Select an object before focusing the camera";return;}
+    state.cameraTarget=(minimum+maximum)*0.5f;
+    const float radius=std::max(0.5f,(maximum-minimum).length()*0.5f);
+    state.orbitDistance=math::clamp(radius*2.8f,1.5f,100.0f);
+    state.status=targets.size()>1?"Camera focused on selection":"Camera focused on selected object";
+}
+void DrawCameraPresets(::gmc::scene::World& world,EditorState& state){
     const char* names[]={"Front","Back","Left","Right","Top","Bottom","Iso"};
     for(int i=0;i<7;++i){
         if(i)ImGui::SameLine();
         if(ImGui::Button(names[i],ImVec2(66.0f,38.0f)))ApplyCameraPreset(state,i);
     }
-    if(ImGui::Button("Focus Selected",ImVec2(-1.0f,42.0f))){
-        // The caller supplies the selection focus target through the inspector below.
-        state.status="Select an object, then use Focus Selected in the viewport controls.";
-    }
+    if(ImGui::Button("Focus Selected",ImVec2(-1.0f,42.0f)))FocusSelectedObject(world,state);
 }
 void DrawViewportGrid(const EditorState& state,const ImVec2& display){
     if(!state.showGrid)return;
@@ -483,7 +513,7 @@ void DrawViewportControls(EditorState& state,float w,float h){
     ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Distance",&state.orbitDistance,1.0f,100.0f);
     ImGui::SetNextItemWidth(-1);ImGui::DragFloat3("Focus target",&state.cameraTarget.x,0.05f);
     if(ImGui::Button("Reset Camera")){state.orbitYaw=0.72f;state.orbitPitch=0.42f;state.orbitDistance=6.0f;state.cameraTarget={0,0,0};}
-    ImGui::Separator();ImGui::TextDisabled("VIEW PRESETS");DrawCameraPresets(state);
+    ImGui::Separator();ImGui::TextDisabled("VIEW PRESETS");DrawCameraPresets(world,state);
     ImGui::Separator();ImGui::TextDisabled("VIEWPORT GRID & SNAPPING");
     ImGui::Checkbox("Show grid",&state.showGrid);
     ImGui::SetNextItemWidth(-1);ImGui::SliderFloat("Grid spacing",&state.gridSpacing,0.1f,10.0f);
