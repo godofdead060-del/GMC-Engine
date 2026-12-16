@@ -40,6 +40,10 @@ struct EditorState {
     bool resetRenderResources{false};
     math::Vec3 lightDirection{-0.5f, -1.0f, -0.4f};
     int mobilePanel{0};
+    bool showPlaceActors{true};
+    bool showDetails{true};
+    bool showWorldOutliner{true};
+    bool showContentBrowser{true};
     bool multiSelect{false};
     GizmoMode gizmoMode{GizmoMode::Move};
     math::Vec2 terrainBrushCenter{};
