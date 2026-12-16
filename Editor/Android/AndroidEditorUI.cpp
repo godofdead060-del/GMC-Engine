@@ -253,7 +253,7 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
         if(ImGui::BeginMenu("Window")){
             ImGui::MenuItem("Place Actors");
             ImGui::MenuItem("Details");
-            ImGui::MenuItem("Content Browser");
+            ImGui::MenuItem("Content Browser##GMC2026_Content");
             ImGui::EndMenu();
         }
         if(ImGui::BeginMenu("Help")){
@@ -687,7 +687,7 @@ void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float
 }
 void DrawWorkspaceDockspace(const ImVec2& display) {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const ImGuiID dockspaceId = ImGui::GetID("GMC_Editor_Dockspace");
+    const ImGuiID dockspaceId = ImGui::GetID("GMC_Editor_Dockspace_2026");
     ImGui::SetNextWindowPos(ImVec2(0.0f, 174.0f), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(display.x, std::max(1.0f, display.y - 174.0f)), ImGuiCond_Always);
     ImGui::SetNextWindowViewport(viewport->ID);
@@ -716,9 +716,11 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     // and a full-width content browser along the bottom.
     if(d.x>d.y*1.25f){
         DrawWorkspaceDockspace(d);
-        const float leftWidth=std::clamp(d.x*0.17f,190.0f,250.0f);
-        const float detailsWidth=std::clamp(d.x*0.21f,250.0f,330.0f);
-        const float outlinerWidth=std::clamp(d.x*0.17f,190.0f,260.0f);
+        // Dedicated Unreal-style four-region layout: actor palette, viewport,
+        // Details and Outliner. Keep the centre viewport dominant on tablets.
+        const float leftWidth=std::clamp(d.x*0.155f,180.0f,230.0f);
+        const float detailsWidth=std::clamp(d.x*0.185f,230.0f,285.0f);
+        const float outlinerWidth=std::clamp(d.x*0.155f,185.0f,235.0f);
         const float top=174.0f;
         const float bottomHeight=std::clamp(d.y*0.27f,150.0f,210.0f);
         const float workspaceBottom=d.y-bottomHeight;
@@ -728,7 +730,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SetNextWindowPos({0.0f,top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({leftWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSizeConstraints({150.0f,180.0f},{520.0f,1200.0f});
-        ImGui::Begin("Place Actors##UnrealLayout",nullptr,ImGuiWindowFlags_NoCollapse);
+        ImGui::Begin("Place Actors##GMC2026_PlaceActors",nullptr,ImGuiWindowFlags_NoCollapse);
         ImGui::TextDisabled("PLACE ACTORS");
         ImGui::Separator();
         ImGui::Text("BASIC");
@@ -743,7 +745,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SetNextWindowPos({detailsX,top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({detailsWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSizeConstraints({220.0f,180.0f},{520.0f,1200.0f});
-        ImGui::Begin("Details##UnrealLayout",nullptr,ImGuiWindowFlags_NoCollapse);
+        ImGui::Begin("Details##GMC2026_Details",nullptr,ImGuiWindowFlags_NoCollapse);
         ImGui::TextDisabled("DETAILS");
         ImGui::Separator();
         if(!world.Entities().Valid(state.selected))ImGui::TextDisabled("Select an actor to edit its properties.");
@@ -798,8 +800,20 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SetNextWindowPos({outlinerX,top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({outlinerWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSizeConstraints({170.0f,180.0f},{420.0f,1200.0f});
-        ImGui::Begin("World Outliner##UnrealLayout",nullptr,ImGuiWindowFlags_NoCollapse);
-        ImGui::TextDisabled("SCENE HIERARCHY");
+        ImGui::Begin("World Outliner##GMC2026_Outliner",nullptr,ImGuiWindowFlags_NoCollapse);
+        ImGui::TextDisabled("WORLD  /  ACTORS");
+        ImGui::SameLine();
+        if(ImGui::SmallButton("+ Add")&&!state.playing){
+            ImGui::OpenPopup("OutlinerAddActor");
+        }
+        if(ImGui::BeginPopup("OutlinerAddActor")){
+            if(ImGui::MenuItem("Cube")){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
+            if(ImGui::MenuItem("Sphere")){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
+            if(ImGui::MenuItem("Empty"))SelectEntity(state,world.CreateEntity("Empty Actor"));
+            ImGui::EndPopup();
+        }
+        ImGui::Checkbox("Multi-select",&state.multiSelect);
+        ImGui::Separator();
         static char outlinerFilter[96]{};
         ImGui::SetNextItemWidth(-1);
         ImGui::InputTextWithHint("##world_outliner_search","Search actors...",outlinerFilter,sizeof(outlinerFilter));
@@ -821,8 +835,10 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SetNextWindowPos({0.0f,workspaceBottom},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({d.x,bottomHeight},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSizeConstraints({220.0f,100.0f},{1800.0f,700.0f});
-        ImGui::Begin("Content Browser",nullptr,ImGuiWindowFlags_NoCollapse);
-        ImGui::TextDisabled("CONTENT BROWSER");
+        ImGui::Begin("Content Browser##GMC2026_Content",nullptr,ImGuiWindowFlags_NoCollapse);
+        ImGui::TextDisabled("CONTENT DRAWER");
+        ImGui::SameLine();
+        ImGui::TextDisabled("  |  Project Assets");
         ImGui::SameLine();
         ImGui::TextDisabled("  /  Assets");
         ImGui::SameLine();
