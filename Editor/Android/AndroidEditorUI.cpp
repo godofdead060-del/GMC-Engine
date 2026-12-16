@@ -87,6 +87,45 @@ void RecordTransformChange(::gmc::scene::World& world, EditorState& state) {
         state.redoStack.clear();
     }
 }
+void ApplyMaterialPreset(scene::MeshRendererComponent& mesh,int preset){
+    switch(preset){
+    case 0: mesh.color={0.12f,0.55f,0.92f};mesh.roughness=0.55f;mesh.metallic=0.0f;break; // Default
+    case 1: mesh.color={0.62f,0.66f,0.72f};mesh.roughness=0.88f;mesh.metallic=0.0f;break; // Matte
+    case 2: mesh.color={0.16f,0.42f,0.82f};mesh.roughness=0.24f;mesh.metallic=0.0f;break; // Plastic
+    case 3: mesh.color={0.72f,0.76f,0.82f};mesh.roughness=0.28f;mesh.metallic=1.0f;break; // Metal
+    case 4: mesh.color={0.83f,0.57f,0.18f};mesh.roughness=0.22f;mesh.metallic=1.0f;break; // Gold
+    default: break;
+    }
+}
+void DrawMaterialEditor(scene::MeshRendererComponent& mesh){
+    ImGui::Separator();
+    ImGui::Text("PBR MATERIAL");
+    ImGui::ColorEdit3("Base color",&mesh.color.x);
+    ImGui::SetNextItemWidth(-1);
+    ImGui::SliderFloat("Roughness",&mesh.roughness,0.045f,1.0f,"%.3f");
+    ImGui::SetNextItemWidth(-1);
+    ImGui::SliderFloat("Metallic",&mesh.metallic,0.0f,1.0f,"%.3f");
+    ImGui::TextDisabled("PRESETS");
+    const float half=(ImGui::GetContentRegionAvail().x-8.0f)*0.5f;
+    if(ImGui::Button("Default",{half,42}))ApplyMaterialPreset(mesh,0);
+    ImGui::SameLine();
+    if(ImGui::Button("Matte",{half,42}))ApplyMaterialPreset(mesh,1);
+    if(ImGui::Button("Plastic",{half,42}))ApplyMaterialPreset(mesh,2);
+    ImGui::SameLine();
+    if(ImGui::Button("Metal",{half,42}))ApplyMaterialPreset(mesh,3);
+    if(ImGui::Button("Gold",{half,42}))ApplyMaterialPreset(mesh,4);
+    ImGui::Separator();
+    ImGui::Text("ALBEDO TEXTURE");
+    if(mesh.albedoTexture){
+        ImGui::TextWrapped("%s",mesh.texturePath.empty()?"Imported texture assigned":mesh.texturePath.c_str());
+        if(ImGui::Button("Clear Albedo Texture",{ -1.0f,40.0f})){
+            mesh.albedoTexture.reset();
+            mesh.texturePath.clear();
+        }
+    }else{
+        ImGui::TextDisabled("No albedo texture assigned. Use Import Texture in the toolbar.");
+    }
+}
 void DrawTerrainBrush(EditorState& state,scene::MeshRendererComponent* mesh){
     if(!mesh||!mesh->meshData)return;
     ImGui::Separator();
@@ -529,6 +568,13 @@ void DrawViewportControls(::gmc::scene::World& world,EditorState& state,float w,
     ImGui::Separator();ImGui::TextDisabled("ENVIRONMENT LIGHT");
     ImGui::ColorEdit3("Environment tint",&state.environmentColor.x);
     ImGui::SliderFloat("Environment intensity",&state.environmentIntensity,0.0f,4.0f);
+    const float envHalf=(ImGui::GetContentRegionAvail().x-8.0f)*0.5f;
+    if(ImGui::Button("Neutral",{envHalf,40})) {state.environmentColor={0.28f,0.34f,0.45f};state.environmentIntensity=0.35f;}
+    ImGui::SameLine();
+    if(ImGui::Button("Warm",{envHalf,40})) {state.environmentColor={0.85f,0.48f,0.22f};state.environmentIntensity=0.55f;}
+    if(ImGui::Button("Cool",{envHalf,40})) {state.environmentColor={0.22f,0.42f,0.85f};state.environmentIntensity=0.5f;}
+    ImGui::SameLine();
+    if(ImGui::Button("Bright",{envHalf,40})) {state.environmentColor={0.75f,0.78f,0.82f};state.environmentIntensity=0.9f;}
     ImGui::Checkbox("Shadows",&state.shadowsEnabled);
     ImGui::DragFloat3("Light direction",&state.lightDirection.x,0.02f,-1.0f,1.0f);
     ImGui::End();
@@ -679,11 +725,9 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 }
             }
             if(mesh){
-                ImGui::Separator();ImGui::Text("Mesh Renderer");
+                ImGui::Separator();ImGui::Text("MESH RENDERER");
                 ImGui::Checkbox("Visible",&mesh->visible);
-                ImGui::ColorEdit3("Albedo",&mesh->color.x);
-                ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);
-                ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);
+                DrawMaterialEditor(*mesh);
                 DrawTerrainBrush(state,mesh);
             }
             ImGui::EndDisabled();
