@@ -390,11 +390,11 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
     if(!selectedTransform)return;
 
     const bool mobile=w<=h*1.25f;
-    const float viewLeft=mobile?0.0f:std::clamp(w*0.155f,180.0f,230.0f);
-    const float right=mobile?0.0f:std::clamp(w*0.34f,415.0f,520.0f);
+    const float viewLeft=mobile?0.0f:(state.showPlaceActors?std::clamp(w*0.155f,180.0f,230.0f):0.0f);
+    const float right=mobile?0.0f:((state.showDetails?std::clamp(w*0.185f,230.0f,285.0f):0.0f)+(state.showWorldOutliner?std::clamp(w*0.155f,185.0f,235.0f):0.0f));
     const float viewRight=std::max(viewLeft+120.0f,w-right);
     const float viewTop=174.0f;
-    const float viewBottom=mobile?std::max(viewTop+100.0f,h-std::clamp(h*0.42f,280.0f,410.0f)):h-std::clamp(h*0.27f,150.0f,210.0f);
+    const float viewBottom=mobile?std::max(viewTop+100.0f,h-std::clamp(h*0.42f,280.0f,410.0f)):h-(state.showContentBrowser?std::clamp(h*0.27f,150.0f,210.0f):0.0f);
     if(viewBottom<=viewTop+80.0f)return;
 
     ImGui::SetNextWindowPos({viewLeft+8.0f,viewTop+8.0f},ImGuiCond_Always);
@@ -561,10 +561,10 @@ void DrawViewportGrid(const EditorState& state,const ImVec2& display){
     if(!state.showGrid)return;
     const float w=display.x,h=display.y;
     const bool landscape=w>h*1.25f;
-    const float left=landscape?std::clamp(w*0.155f,180.0f,230.0f):0.0f;
-    const float right=landscape?std::clamp(w*0.34f,415.0f,520.0f):0.0f;
+    const float left=landscape?(state.showPlaceActors?std::clamp(w*0.155f,180.0f,230.0f):0.0f):0.0f;
+    const float right=landscape?((state.showDetails?std::clamp(w*0.185f,230.0f,285.0f):0.0f)+(state.showWorldOutliner?std::clamp(w*0.155f,185.0f,235.0f):0.0f)):0.0f;
     const float top=landscape?174.0f:64.0f;
-    const float bottom=landscape?std::clamp(h*0.27f,150.0f,210.0f):210.0f;
+    const float bottom=landscape?(state.showContentBrowser?std::clamp(h*0.27f,150.0f,210.0f):0.0f):210.0f;
     const float vw=w-left-right,vh=h-top-bottom;
     if(vw<80.0f||vh<80.0f)return;
     const math::Vec3 eye=state.cameraTarget+math::Vec3{
@@ -719,11 +719,11 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         DrawWorkspaceDockspace(d);
         // Dedicated Unreal-style four-region layout: actor palette, viewport,
         // Details and Outliner. Keep the centre viewport dominant on tablets.
-        const float leftWidth=std::clamp(d.x*0.155f,180.0f,230.0f);
-        const float detailsWidth=std::clamp(d.x*0.185f,230.0f,285.0f);
-        const float outlinerWidth=std::clamp(d.x*0.155f,185.0f,235.0f);
+        const float leftWidth=state.showPlaceActors?std::clamp(d.x*0.155f,180.0f,230.0f):0.0f;
+        const float detailsWidth=state.showDetails?std::clamp(d.x*0.185f,230.0f,285.0f):0.0f;
+        const float outlinerWidth=state.showWorldOutliner?std::clamp(d.x*0.155f,185.0f,235.0f):0.0f;
         const float top=174.0f;
-        const float bottomHeight=std::clamp(d.y*0.27f,150.0f,210.0f);
+        const float bottomHeight=state.showContentBrowser?std::clamp(d.y*0.27f,150.0f,210.0f):0.0f;
         const float workspaceBottom=d.y-bottomHeight;
         const float outlinerX=d.x-outlinerWidth;
         const float detailsX=outlinerX-detailsWidth;
