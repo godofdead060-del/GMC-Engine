@@ -50,7 +50,7 @@ void SetEditorStyle() {
     c[ImGuiCol_CheckMark] = ImVec4(0.38f,0.70f,1.0f,1.0f);
     c[ImGuiCol_Tab] = ImVec4(0.09f,0.13f,0.19f,1.0f);
     c[ImGuiCol_TabHovered] = ImVec4(0.17f,0.36f,0.55f,1.0f);
-    c[ImGuiCol_TabActive] = ImVec4(0.12f,0.25f,0.39f,1.0f);
+    c[ImGuiCol_TabSelected] = ImVec4(0.12f,0.25f,0.39f,1.0f);
 }
 bool IsSelected(const EditorState& state, ecs::Entity entity) {
     return std::find(state.selection.begin(), state.selection.end(), entity) != state.selection.end();
