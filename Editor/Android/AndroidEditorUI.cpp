@@ -1030,9 +1030,9 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_Always);
         ImGui::SetNextWindowSizeConstraints({d.x,220.0f},{d.x,std::max(220.0f,d.y-layout.workspaceTop)});
         ImGui::Begin("Mobile Workspace",nullptr,ImGuiWindowFlags_NoCollapse);
-        const char* tabs[]={"OUTLINER","DETAILS","CONTENT","VIEW","PROFILER"};
-        const float tabWidth=std::max(62.0f,(d.x-30.0f)/5.0f);
-        for(int i=0;i<5;++i){
+        const char* tabs[]={"OUTLINER","DETAILS","CONTENT","VIEW","PROFILER","CONSOLE"};
+        const float tabWidth=std::max(54.0f,(d.x-30.0f)/6.0f);
+        for(int i=0;i<6;++i){
             if(i)ImGui::SameLine();
             const bool active=state.mobilePanel==i;
             if(active)ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0.48f,0.25f,0.12f,1.0f));
@@ -1058,11 +1058,23 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             ImGui::SetNextItemWidth(-1.0f);
             ImGui::InputTextWithHint("##mobile_outliner_search","Search actors by name...",mobileOutlinerSearch,sizeof(mobileOutlinerSearch));
             ImGui::BeginChild("MobileHierarchyList",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
-            for(const auto e:world.Entities().Entities()){
-                const auto* n=world.Entities().Get<scene::Name>(e);if(!n)continue;
-                if(mobileOutlinerSearch[0]&&n->value.find(mobileOutlinerSearch)==std::string::npos)continue;
-                char label[160]{};std::snprintf(label,sizeof(label),"%s  [%u]",n->value.c_str(),e.index);
-                if(ImGui::Selectable(label,IsSelected(state,e)||state.selected==e,0,ImVec2(0,54)))SelectEntity(state,e);
+            if(mobileOutlinerSearch[0]){
+                for(const auto e:world.Entities().Entities()){
+                    const auto* n=world.Entities().Get<scene::Name>(e);if(!n)continue;
+                    if(n->value.find(mobileOutlinerSearch)==std::string::npos)continue;
+                    char label[160]{};std::snprintf(label,sizeof(label),"%s  [%u]",n->value.c_str(),e.index);
+                    if(ImGui::Selectable(label,IsSelected(state,e)||state.selected==e,0,ImVec2(0,54)))SelectEntity(state,e);
+                }
+            }else{
+                std::vector<ecs::Entity> visitedMobileHierarchy;
+                for(const auto e:world.Entities().Entities()){
+                    const auto* parent=world.Entities().Get<scene::Parent>(e);
+                    if(!parent||!world.Entities().Valid(parent->entity))
+                        DrawHierarchyTreeNode(world,state,e,visitedMobileHierarchy);
+                }
+                for(const auto e:world.Entities().Entities())
+                    if(std::find(visitedMobileHierarchy.begin(),visitedMobileHierarchy.end(),e)==visitedMobileHierarchy.end())
+                        DrawHierarchyTreeNode(world,state,e,visitedMobileHierarchy);
             }
             ImGui::EndChild();
         }else if(state.mobilePanel==1){
@@ -1223,9 +1235,29 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             ImGui::ColorEdit3("Ground / lower tint",&state.environmentGroundColor.x);
             ImGui::SliderFloat("Environment intensity",&state.environmentIntensity,0.0f,4.0f);
             ImGui::EndChild();
-        }else{
+        }else if(state.mobilePanel==4){
             ImGui::BeginChild("MobileProfiler",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
             DrawProfilerContents();
+            ImGui::EndChild();
+        }else{
+            ImGui::TextDisabled("RUNTIME LOG");
+            ImGui::SameLine();
+            if(ImGui::SmallButton("Clear Log"))gmc::Log::Clear();
+            ImGui::Separator();
+            ImGui::TextWrapped("%s",state.status.c_str());
+            const auto entries=gmc::Log::Snapshot();
+            ImGui::TextDisabled("%zu / 500 entries",entries.size());
+            ImGui::BeginChild("MobileRuntimeLogEntries",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
+            for(const auto& entry:entries){
+                const char* level=entry.level==gmc::LogLevel::Error?"ERROR":
+                    entry.level==gmc::LogLevel::Warning?"WARN":"INFO";
+                const ImVec4 color=entry.level==gmc::LogLevel::Error?ImVec4(1.0f,0.35f,0.30f,1.0f):
+                    entry.level==gmc::LogLevel::Warning?ImVec4(1.0f,0.72f,0.28f,1.0f):
+                    ImVec4(0.78f,0.83f,0.90f,1.0f);
+                ImGui::PushStyleColor(ImGuiCol_Text,color);
+                ImGui::TextWrapped("[%s] %s",level,entry.message.c_str());
+                ImGui::PopStyleColor();
+            }
             ImGui::EndChild();
         }
         ImGui::End();
