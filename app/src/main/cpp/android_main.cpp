@@ -250,7 +250,9 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                     const auto forward=(-offset).normalized();
                     const auto right=gmc::math::Vec3::cross(forward,{0,1,0}).normalized();
                     const auto up=gmc::math::Vec3::cross(right,forward).normalized();
-                    const gmc::editor::android::AndroidEditorLayout layout(width,height);
+                    const gmc::editor::android::AndroidEditorLayout layout(width,height,
+                    state->editor.hierarchyWidthRatio,state->editor.inspectorWidthRatio,
+                    state->editor.bottomPanelHeightRatio);
                     const float viewportHeight=layout.ViewportHeight();
                     const float worldPerPixel=2.0f*state->editor.orbitDistance*
                         std::tan(gmc::math::radians(55.0f)*0.5f)/viewportHeight;
@@ -262,7 +264,9 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                 const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
                 const float totalX=x-state->gestureStartX,totalY=y-state->gestureStartY;
                 if(totalX*totalX+totalY*totalY>144.0f)state->cameraGestureMoved=true;
-                const gmc::editor::android::AndroidEditorLayout layout(width,height);
+                const gmc::editor::android::AndroidEditorLayout layout(width,height,
+                    state->editor.hierarchyWidthRatio,state->editor.inspectorWidthRatio,
+                    state->editor.bottomPanelHeightRatio);
                 const float viewportHeight=layout.ViewportHeight();
                 const float orbitSensitivity=2.0f* gmc::math::pi / viewportHeight;
                 state->editor.orbitYaw=std::remainder(state->editor.orbitYaw-(x-state->gestureX)*orbitSensitivity,(2.0f*gmc::math::pi));
