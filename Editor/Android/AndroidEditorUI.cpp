@@ -301,11 +301,11 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::Dummy({170.0f,34.0f});
     ImGui::SameLine();
     const float actionsWidth=std::max(120.0f,width-ImGui::GetCursorPosX()-12.0f);
-    ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,44.0f),false,ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,54.0f),false,ImGuiWindowFlags_HorizontalScrollbar);
     auto toolModeButton=[&](const char* label,GizmoMode mode){
         const bool active=state.gizmoMode==mode;
         if(active)ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0.10f,0.38f,0.62f,1.0f));
-        if(ImGui::Button(label,ImVec2(88.0f,38.0f)))state.gizmoMode=mode;
+        if(ImGui::Button(label,ImVec2(112.0f,48.0f)))state.gizmoMode=mode;
         if(active)ImGui::PopStyleColor();
     };
     toolModeButton("SELECT / MOVE",GizmoMode::Move);ImGui::SameLine();
@@ -847,7 +847,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
 
     // Unity-style Android workspace: Hierarchy | Scene | Inspector,
     // with Content Browser and Console sharing the bottom dock.
-    if(d.x>d.y*1.25f){
+    if(d.x>d.y*1.25f && !state.touchWorkspace){
         const float top=layout.workspaceTop;
         const float leftWidth=layout.leftWidth;
         const float rightWidth=layout.detailsWidth;
@@ -1134,15 +1134,15 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         return;
     }
 
-    // Portrait mode retains the touch-first tabbed workspace.
-    if(true){ // Portrait Android workspace.
+    // Touch-first tabbed workspace is used on phones in both orientations.
+    {
         const float dockHeight=layout.bottomHeight;
         ImGui::SetNextWindowPos({0.0f,std::max(layout.workspaceTop,d.y-dockHeight)},ImGuiCond_Always);
         ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_Always);
         ImGui::SetNextWindowSizeConstraints({d.x,220.0f},{d.x,std::max(220.0f,d.y-layout.workspaceTop)});
         ImGui::Begin("Mobile Workspace",nullptr,ImGuiWindowFlags_NoCollapse);
-        const char* tabs[]={"OUTLINER","DETAILS","CONTENT","VIEW","PROFILER","CONSOLE"};
-        const float tabWidth=std::max(54.0f,(d.x-30.0f)/6.0f);
+        const char* tabs[]={"OUTLINER","INSPECTOR","ASSETS","VIEW","PROFILER","CONSOLE"};
+        const float tabWidth=std::max(72.0f,(d.x-30.0f)/6.0f);
         for(int i=0;i<6;++i){
             if(i)ImGui::SameLine();
             const bool active=state.mobilePanel==i;
