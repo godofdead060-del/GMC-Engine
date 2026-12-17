@@ -380,7 +380,7 @@ void AndroidEglRenderer::DrawScene() {
         for(const auto& item:submitted_){
             const Mat4 lm=lightSpace*item.model;if(shadowLightMvpLocation_>=0)glUniformMatrix4fv(shadowLightMvpLocation_,1,GL_FALSE,lm.data.data());
             if(item.mesh&&item.mesh->IsValid()){auto* gpu=UploadMesh(*item.mesh);if(gpu){glBindVertexArray(gpu->vao);glDrawElements(GL_TRIANGLES,gpu->indexCount,GL_UNSIGNED_INT,nullptr);}}
-            else{glBindVertexArray(vao_);glDrawElements(GL_TRIANGLES,36,GL_UNSIGNED_SHORT,nullptr);}
+
         }
         glBindVertexArray(0);glUseProgram(0);glDisable(GL_POLYGON_OFFSET_FILL);glBindFramebuffer(GL_FRAMEBUFFER,0);
     }
@@ -408,7 +408,7 @@ void AndroidEglRenderer::DrawScene() {
         if(textureLocation_>=0)glUniform1i(textureLocation_,0);
         glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tid);
         if(item.mesh&&item.mesh->IsValid()){auto* gpu=UploadMesh(*item.mesh);if(gpu){glBindVertexArray(gpu->vao);glDrawElements(GL_TRIANGLES,gpu->indexCount,GL_UNSIGNED_INT,nullptr);glBindVertexArray(vao_);}}
-        else glDrawElements(GL_TRIANGLES,36,GL_UNSIGNED_SHORT,nullptr);
+
     }
     const GLenum error=glGetError();if(error!=GL_NO_ERROR){char msg[128]{};std::snprintf(msg,sizeof(msg),"ECS scene draw OpenGL error: 0x%04X",static_cast<unsigned int>(error));Log::Write(LogLevel::Error,msg);}
     glBindVertexArray(0);glUseProgram(0);
