@@ -386,10 +386,12 @@ void android_main(android_app* app) {
             const int displayWidth = ANativeWindow_getWidth(app->window);
             const int displayHeight = ANativeWindow_getHeight(app->window);
             const bool landscape=displayWidth>displayHeight*1.25f;
-            const int viewportLeft=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayWidth)*0.19f,190.0f,270.0f)):0;
+            // Keep the OpenGL scene viewport aligned with the Unity-style
+            // Hierarchy (left), Inspector (right), and bottom Project/Console dock.
+            const int viewportLeft=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayWidth)*0.205f,210.0f,300.0f)):0;
             const int viewportTop=landscape?174:64;
-            const int panelRight=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayWidth)*0.24f,260.0f,340.0f)):0;
-            const int bottomPanel=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayHeight)*0.27f,150.0f,210.0f)):210;
+            const int panelRight=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayWidth)*0.255f,250.0f,350.0f)):0;
+            const int bottomPanel=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayHeight)*0.25f,145.0f,205.0f)):210;
             const int viewportHeight=std::max(1,displayHeight-viewportTop-bottomPanel);
             state.renderer.SetSceneViewport(viewportLeft,bottomPanel,std::max(1,displayWidth-viewportLeft-panelRight),viewportHeight);
             state.renderer.SetShadowsEnabled(state.editor.shadowsEnabled);
