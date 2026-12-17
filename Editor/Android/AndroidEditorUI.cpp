@@ -399,7 +399,7 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
     auto* selectedTransform=world.Entities().Get<scene::TransformComponent>(state.selected);
     if(!selectedTransform)return;
 
-    const AndroidEditorLayout layout(w,h);
+    const AndroidEditorLayout layout(w,h,state.hierarchyWidthRatio,state.inspectorWidthRatio,state.bottomPanelHeightRatio);
     const float viewLeft=layout.viewportLeft;
     const float viewRight=layout.viewportRight;
     const float viewTop=layout.viewportTop;
@@ -713,10 +713,41 @@ void DrawWorkspaceDockspace(const ImVec2& display) {
 
     ImGui::End();
 }
+void DrawWorkspaceSplitters(EditorState& state,const AndroidEditorLayout& layout){
+    const float w=layout.displayWidth,h=layout.displayHeight;
+    auto handle=[&](const char* id,ImVec2 pos,ImVec2 size,bool horizontal,float& ratio,float sensitivity,float minRatio,float maxRatio){
+        ImGui::SetNextWindowPos(pos,ImGuiCond_Always);
+        ImGui::SetNextWindowSize(size,ImGuiCond_Always);
+        ImGui::SetNextWindowBgAlpha(0.0f);
+        ImGui::Begin(id,nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
+            ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|
+            ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|
+            ImGuiWindowFlags_NoFocusOnAppearing);
+        ImGui::InvisibleButton("##dock_splitter",size);
+        const bool active=ImGui::IsItemActive();
+        const bool hovered=ImGui::IsItemHovered();
+        if(active){
+            const ImVec2 delta=ImGui::GetIO().MouseDelta;
+            ratio=std::clamp(ratio+(horizontal?-delta.y:delta.x)/sensitivity,minRatio,maxRatio);
+        }
+        const ImU32 color=active?IM_COL32(75,175,245,245):(hovered?IM_COL32(70,145,205,210):IM_COL32(65,90,120,115));
+        ImGui::GetWindowDrawList()->AddRectFilled({pos.x+size.x*0.5f-2.0f,pos.y+size.y*0.5f-2.0f},
+            {pos.x+size.x*0.5f+2.0f,pos.y+size.y*0.5f+2.0f},color,2.0f);
+        ImGui::End();
+    };
+    if(layout.landscape){
+        handle("Hierarchy Dock Splitter",{layout.leftWidth-9.0f,layout.workspaceTop},
+            {18.0f,layout.viewportBottom-layout.viewportTop},false,state.hierarchyWidthRatio,w,0.12f,0.29f);
+        handle("Inspector Dock Splitter",{layout.viewportRight-9.0f,layout.workspaceTop},
+            {18.0f,layout.viewportBottom-layout.viewportTop},false,state.inspectorWidthRatio,w,0.14f,0.32f);
+    }
+    handle("Bottom Dock Splitter",{0.0f,layout.viewportBottom-9.0f},
+        {w,18.0f},true,state.bottomPanelHeightRatio,h,0.20f,0.48f);
+}
 void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
     static bool styled=false;if(!styled){SetEditorStyle();styled=true;}
     const auto d=ImGui::GetIO().DisplaySize;
-    const AndroidEditorLayout layout(d.x,d.y);
+    const AndroidEditorLayout layout(d.x,d.y,state.hierarchyWidthRatio,state.inspectorWidthRatio,state.bottomPanelHeightRatio);
     DrawMainMenu(world,state,scenePath,projectPath);
     DrawToolbar(world,state,scenePath,projectPath);
     DrawViewportGrid(state,d);
@@ -856,6 +887,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::TextDisabled("Runtime diagnostics and build output are not yet connected to this panel.");
         ImGui::End();
 
+        DrawWorkspaceSplitters(state,layout);
         DrawTransformGizmo(world,state,d.x,d.y);
         return;
     }
@@ -1066,6 +1098,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             ImGui::EndChild();
         }
         ImGui::End();
+        DrawWorkspaceSplitters(state,layout);
         DrawTransformGizmo(world,state,d.x,d.y);
         return;
     }
