@@ -25,12 +25,15 @@ public:
 
     [[nodiscard]] static Result Parse(std::istream& input,graphics::MeshData& output) {
         std::string line;
-        if(!std::getline(input,line)||line!="ply")return {false,"Not a PLY file"};
+        if(!std::getline(input,line))return {false,"Not a PLY file"};
+        if(!line.empty()&&line.back()=='\r')line.pop_back();
+        if(line!="ply")return {false,"Not a PLY file"};
         bool ascii=false,ended=false;
         std::size_t vertexCount=0,faceCount=0;
         enum class Element { None,Vertex,Face,Other } current=Element::None;
         std::vector<std::string> vertexProperties;
         while(std::getline(input,line)){
+            if(!line.empty()&&line.back()=='\r')line.pop_back();
             std::istringstream row(line);std::string keyword;
             if(!(row>>keyword)||keyword=="comment"||keyword=="obj_info")continue;
             if(keyword=="format"){
@@ -66,6 +69,7 @@ public:
         std::vector<double> values(vertexProperties.size());
         for(std::size_t i=0;i<vertexCount;++i){
             if(!std::getline(input,line))return {false,"Truncated PLY vertex list"};
+            if(!line.empty()&&line.back()=='\r')line.pop_back();
             std::istringstream row(line);
             for(auto& value:values)if(!(row>>value)||!std::isfinite(value))return {false,"Invalid PLY vertex property"};
             graphics::Vertex vertex;
@@ -84,6 +88,7 @@ public:
         }
         for(std::size_t face=0;face<faceCount;++face){
             if(!std::getline(input,line))return {false,"Truncated PLY face list"};
+            if(!line.empty()&&line.back()=='\r')line.pop_back();
             std::istringstream row(line);std::size_t count=0;
             if(!(row>>count)||count<3||count>1'000'000)return {false,"Invalid PLY face index list"};
             std::vector<std::uint32_t> indices;indices.reserve(count);
