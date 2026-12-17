@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.provider.DocumentsContract;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -55,13 +57,46 @@ public class MainActivity extends Activity {
     private void write(File f,String s)throws Exception{try(FileOutputStream o=new FileOutputStream(f)){o.write(s.getBytes("UTF-8"));}}
     private void pick(String action){pendingAction=action;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,PICK_PROJECT);}
     @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req!=PICK_PROJECT||res!=RESULT_OK||data==null||data.getData()==null)return;Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));}catch(Exception ignored){}
-        if(!"import".equals(pendingAction)){launchEditor(u,displayName(u));return;}
-        new AlertDialog.Builder(this).setTitle("Import project").setMessage("Use the selected project folder? It must contain a project.gmcproject file.").setNegativeButton("Cancel",null).setPositiveButton("Validate & Open",(d,w)->{addRecent(displayName(u),u.toString(),"Imported");launchEditor(u,displayName(u));}).show();
+        String projectName=displayName(u);
+        if(!validateProjectFolder(u)){
+            new AlertDialog.Builder(this).setTitle("Invalid GMC project")
+                .setMessage("This folder does not contain a valid project.gmcproject file. Choose a GMC project folder.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        String template="import".equals(pendingAction)?"Imported":"";
+        addRecent(projectName,u.toString(),template);
+        launchEditor(u,projectName);
+    }
+    private boolean validateProjectFolder(Uri treeUri){
+        Cursor cursor=null;
+        try{
+            String treeId=DocumentsContract.getTreeDocumentId(treeUri);
+            Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(treeUri,treeId);
+            cursor=getContentResolver().query(children,
+                new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE},
+                null,null,null);
+            if(cursor==null)return false;
+            while(cursor.moveToNext()){
+                if("project.gmcproject".equals(cursor.getString(1))){
+                    Uri marker=DocumentsContract.buildDocumentUriUsingTree(treeUri,cursor.getString(0));
+                    try(InputStream in=getContentResolver().openInputStream(marker)){
+                        if(in==null)return false;
+                        ByteArrayOutputStream out=new ByteArrayOutputStream();
+                        byte[] buffer=new byte[4096];int count;
+                        while((count=in.read(buffer))!=-1)out.write(buffer,0,count);
+                        JSONObject meta=new JSONObject(out.toString("UTF-8"));
+                        return "gmc-project".equals(meta.optString("format")) && meta.optInt("version",0)>=1;
+                    }
+                }
+            }
+        }catch(Exception ignored){}finally{if(cursor!=null)cursor.close();}
+        return false;
     }
     private String displayName(Uri u){String p=u.getLastPathSegment();if(p==null||p.isEmpty())p="GMC Project";int x=p.lastIndexOf(':');return x>=0?p.substring(x+1):p;}
     private void addRecent(String n,String path,String template){try{JSONArray a=new JSONArray();JSONObject o=new JSONObject();o.put("name",n);o.put("path",path);o.put("template",template);o.put("opened",System.currentTimeMillis());a.put(o);for(JSONObject old:recent){if(!path.equals(old.optString("path"))&&a.length()<9)a.put(old);}getSharedPreferences(PREF,0).edit().putString("recent",a.toString()).apply();}catch(Exception ignored){}}
     private void loadRecent(){recent.clear();try{JSONArray a=new JSONArray(getSharedPreferences(PREF,0).getString("recent","[]"));for(int i=0;i<a.length();i++)recent.add(a.getJSONObject(i));}catch(Exception ignored){}
-        for(JSONObject o:recent){String n=o.optString("name","Project"),p=o.optString("path");LinearLayout row=new LinearLayout(this);row.setOrientation(0);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(12),dp(7),dp(8),dp(7));row.setBackground(bg(0xff1b293b,12));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(62));rp.bottomMargin=dp(7);recentList.addView(row,rp);TextView label=text(n+"\n"+p,12,0xffe6edf7);label.setMaxLines(2);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));Button open=new Button(this);open.setText("Open");open.setAllCaps(false);open.setTextColor(-1);open.setOnClickListener(v->{Uri u=p.startsWith("content:")?Uri.parse(p):Uri.fromFile(new File(p));launchEditor(u,n);});row.addView(open);}}
+        for(JSONObject o:recent){String n=o.optString("name","Project"),p=o.optString("path");LinearLayout row=new LinearLayout(this);row.setOrientation(0);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(12),dp(7),dp(8),dp(7));row.setBackground(bg(0xff1b293b,12));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(62));rp.bottomMargin=dp(7);recentList.addView(row,rp);TextView label=text(n+"\n"+p,12,0xffe6edf7);label.setMaxLines(2);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));Button open=new Button(this);open.setText("Open");open.setAllCaps(false);open.setTextColor(-1);open.setOnClickListener(v->{Uri u=Uri.parse(p);if("file".equals(u.getScheme()))u=Uri.fromFile(new File(u.getPath()));if(!validateProjectFolder(u)){new AlertDialog.Builder(this).setTitle("Project unavailable").setMessage("This recent location is no longer a valid GMC project.").setPositiveButton("OK",null).show();return;}launchEditor(u,n);});row.addView(open);}}
     private void launchEditor(Uri uri,String name){addRecent(name,uri.toString(),"");Intent i=new Intent(this,android.app.NativeActivity.class);i.setData(uri);i.putExtra("gmc.project.name",name);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);try{startActivity(i);}catch(Exception e){new AlertDialog.Builder(this).setTitle("Cannot open editor").setMessage(e.getMessage()).setPositiveButton("OK",null).show();}}
     private static class GradientDrawableBg extends android.graphics.drawable.GradientDrawable{GradientDrawableBg(int c,int r){setColor(c);setCornerRadius(r);}}
 }
