@@ -125,7 +125,7 @@ private:
         constexpr float correctionPercent = 0.8f;
         const float correction = std::max(penetration-slop,0.0f) *
                                  correctionPercent / invTotal;
-        a.position -= normal * (correction * invA);
+        a.position += (-normal) * (correction * invA);
         b.position += normal * (correction * invB);
 
         const math::Vec3 relativeVelocity = b.body.velocity - a.body.velocity;
@@ -136,7 +136,7 @@ private:
         const float impulseMagnitude = -(1.0f+restitution) *
                                        velocityAlongNormal / invTotal;
         const math::Vec3 impulse = normal * impulseMagnitude;
-        a.body.velocity -= impulse * invA;
+        a.body.velocity += (-impulse) * invA;
         b.body.velocity += impulse * invB;
     }
 };
