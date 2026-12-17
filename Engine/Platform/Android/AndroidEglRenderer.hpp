@@ -1,5 +1,6 @@
 #pragma once
 #include "gmc/graphics/Renderer.hpp"
+#include "gmc/graphics/Sprite2D.hpp"
 #include <EGL/egl.h>
 #include <android/native_window.h>
 #include <cstdint>
@@ -12,6 +13,8 @@ public:
     bool Initialize(void* nativeWindow) override;
     void BeginFrame(const graphics::ClearColor& color) override;
     void Submit(const graphics::RenderItem& item) override;
+    void SubmitSprite(const graphics::SpriteRenderItem& item) override;
+    void SetCamera2D(const graphics::Camera2D& camera) noexcept;
     void EndFrame() override;
     void PresentFrame();
     void SetCamera(math::Vec3 position, math::Vec3 target) noexcept;
@@ -45,6 +48,13 @@ private:
     int hasTextureLocation_{-1};
     int lightSpaceLocation_{-1},shadowMapLocation_{-1},shadowsEnabledLocation_{-1},cameraPositionLocation_{-1};
     unsigned int shadowProgram_{0},shadowFramebuffer_{0},shadowTexture_{0};
+    unsigned int spriteProgram_{0},spriteVao_{0},spriteVbo_{0};
+    int spriteViewportLocation_{-1},spriteCameraLocation_{-1},spriteZoomLocation_{-1};
+    int spriteCameraRotationLocation_{-1},spritePositionLocation_{-1},spriteSizeLocation_{-1};
+    int spriteOriginLocation_{-1},spriteRotationLocation_{-1},spriteTintLocation_{-1};
+    int spriteSourceLocation_{-1},spriteTextureSizeLocation_{-1},spriteFlipLocation_{-1};
+    int spriteTextureLocation_{-1};
+    graphics::Camera2D camera2D_{};
     int shadowLightMvpLocation_{-1};
     int shadowMapSize_{1024};
     int width_{1};
@@ -63,6 +73,7 @@ private:
     float lightIntensity_{0.78f};
     bool shadowsEnabled_{true};
     std::vector<graphics::RenderItem> submitted_;
+    std::vector<graphics::SpriteRenderItem> submittedSprites_;
     struct GpuMesh { unsigned int vao{0},vbo{0},ebo{0}; int indexCount{0}; };
     std::unordered_map<const graphics::MeshData*,GpuMesh> meshCache_;
     std::unordered_map<const graphics::TextureData*,unsigned int> textureCache_;
@@ -70,8 +81,10 @@ private:
     unsigned int UploadTexture(const graphics::TextureData& texture);
 
     bool CreateScenePipeline();
+    bool CreateSpritePipeline();
     bool CreateShadowResources();
     void DestroyScenePipeline() noexcept;
     void DrawScene();
+    void DrawSprites();
 };
 }
