@@ -25,11 +25,14 @@ struct AndroidEditorLayout {
                         float inspectorRatio = 0.22f, float bottomRatio = 0.28f)
         : landscape(width > height * 1.25f), displayWidth(width), displayHeight(height) {
         if (landscape) {
-            leftWidth = std::clamp(width * hierarchyRatio, 180.0f, 330.0f);
-            detailsWidth = std::clamp(width * inspectorRatio, 210.0f, 380.0f);
-            bottomHeight = std::clamp(height * bottomRatio, 150.0f, 300.0f);
-            viewportLeft = leftWidth;
-            viewportRight = std::max(viewportLeft + 140.0f, width - detailsWidth);
+            // Landscape phones use a full-width scene viewport. Hierarchy,
+            // Inspector, Content and Console live in the touch tab dock below.
+            // Never squeeze three desktop columns onto a narrow touchscreen.
+            leftWidth = 0.0f;
+            detailsWidth = 0.0f;
+            bottomHeight = std::clamp(height * 0.31f, 185.0f, 245.0f);
+            viewportLeft = 0.0f;
+            viewportRight = width;
             viewportTop = workspaceTop;
             viewportBottom = std::max(viewportTop + 100.0f, height - bottomHeight);
         } else {
