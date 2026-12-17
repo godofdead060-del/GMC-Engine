@@ -121,6 +121,14 @@ int main(){
     gmc::physics::PhysicsWorld physics;gmc::physics::BodyState body;body.position={0,2,0};body.body.useGravity=true;physics.AddBody(body);physics.Step(0.1f);
     assert(physics.Bodies()[0].position.y<2.0f);
     gmc::physics::BodyState overlapping;overlapping.position={0,1.5f,0};physics.AddBody(overlapping);assert(!physics.BroadphasePairs().empty());
+    // Dynamic AABB body is separated from a static body and receives a restitution impulse.
+    gmc::physics::PhysicsWorld contacts;contacts.gravity={0,0,0};
+    gmc::physics::BodyState wall;wall.body.isStatic=true;wall.body.inverseMass=0.0f;wall.body.useGravity=false;
+    contacts.AddBody(wall);
+    gmc::physics::BodyState moving;moving.position={0.75f,0,0};moving.body.useGravity=false;
+    moving.body.velocity={-1,0,0};moving.body.restitution=1.0f;contacts.AddBody(moving);
+    assert(contacts.BroadphasePairs().size()==1);contacts.Step(0.016f);
+    assert(contacts.Bodies()[1].body.velocity.x>0.9f);
     // Input state transitions.
     gmc::input::InputState input;input.Process({gmc::input::EventType::KeyDown,42,0,0});assert(input.IsKeyDown(42)&&input.WasKeyPressed(42));
     input.BeginFrame();input.Process({gmc::input::EventType::KeyUp,42,0,0});assert(!input.IsKeyDown(42)&&input.WasKeyReleased(42));
