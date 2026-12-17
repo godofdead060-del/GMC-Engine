@@ -1,6 +1,7 @@
 #include "raylib.h"
 #include "raymath.h"
 #include "gmc/core/Log.hpp"
+#include "gmc/audio/AudioDevice.hpp"
 #include "gmc/scene/World.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
 #include "gmc/assets/AssetCatalog.hpp"
@@ -255,6 +256,8 @@ int main() {
     InitWindow(InitialWidth, InitialHeight, "GMC Engine | Game Creator");
     SetTargetFPS(60);
     SetExitKey(KEY_NULL);
+    gmc::audio::AudioDevice audioDevice;
+    const bool audioReady=audioDevice.Start();
 
     World world("My GMC Project");
     gmc::assets::AssetCatalog assets;
@@ -265,7 +268,8 @@ int main() {
     Entity selected = FindEntity(world, 0);
     std::unordered_map<std::uint32_t, Model> importedModels;
     EditorCamera editorCamera;
-    std::vector<std::string> console{"GMC Engine editor initialized.", "Ready."};
+    std::vector<std::string> console{"GMC Engine editor initialized.", "Ready.",
+        audioReady ? "Audio output device ready." : "Audio output device unavailable."};
     bool playing = false;
     bool showConsole = true;
     bool showAssets = true;
@@ -513,6 +517,7 @@ int main() {
     }
 
     ReleaseImportedModels(importedModels);
+    audioDevice.Stop();
     CloseWindow();
     return 0;
 }
