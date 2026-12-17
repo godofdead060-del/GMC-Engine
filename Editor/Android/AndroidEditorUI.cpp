@@ -7,6 +7,7 @@
 #include "gmc/graphics/TerrainTools.hpp"
 #include "gmc/assets/ObjImporter.hpp"
 #include "gmc/core/Profiler.hpp"
+#include "gmc/core/Log.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <algorithm>
@@ -993,10 +994,28 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SetNextWindowPos({leftWidth+contentWidth,bottomY},ImGuiCond_Always);
         ImGui::SetNextWindowSize({consoleWidth+rightWidth,bottomHeight},ImGuiCond_Always);
         ImGui::Begin("Console",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
-        ImGui::TextDisabled("EDITOR LOG");
+        ImGui::TextDisabled("RUNTIME LOG  /  EDITOR STATUS");
+        ImGui::SameLine();
+        if(ImGui::SmallButton("Clear Log"))gmc::Log::Clear();
         ImGui::Separator();
         ImGui::TextWrapped("%s",state.status.c_str());
-        ImGui::TextDisabled("Runtime diagnostics and build output are not yet connected to this panel.");
+        ImGui::Separator();
+        const auto logEntries=gmc::Log::Snapshot();
+        ImGui::TextDisabled("%zu / 500 entries",logEntries.size());
+        ImGui::BeginChild("RuntimeLogEntries",ImVec2(0,0),false);
+        const bool followLog=ImGui::GetScrollY()>=ImGui::GetScrollMaxY()-2.0f;
+        for(const auto& entry:logEntries){
+            const char* level=entry.level==gmc::LogLevel::Error?"ERROR":
+                entry.level==gmc::LogLevel::Warning?"WARN":"INFO";
+            const ImVec4 color=entry.level==gmc::LogLevel::Error?ImVec4(1.0f,0.35f,0.30f,1.0f):
+                entry.level==gmc::LogLevel::Warning?ImVec4(1.0f,0.72f,0.28f,1.0f):
+                ImVec4(0.78f,0.83f,0.90f,1.0f);
+            ImGui::PushStyleColor(ImGuiCol_Text,color);
+            ImGui::TextWrapped("[%s] %s",level,entry.message.c_str());
+            ImGui::PopStyleColor();
+        }
+        if(followLog)ImGui::SetScrollHereY(1.0f);
+        ImGui::EndChild();
         ImGui::End();
 
         DrawWorkspaceSplitters(state,layout);
