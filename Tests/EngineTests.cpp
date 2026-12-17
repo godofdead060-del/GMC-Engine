@@ -154,10 +154,24 @@ int main(){
     assert(contacts.BroadphasePairs().size()==1);contacts.Step(0.016f);
     assert(contacts.CollisionEvents().size()==1);
     assert(contacts.CollisionEvents()[0].phase==gmc::physics::CollisionPhase::Enter);
-    contacts.Step(0.016f);
-    assert(!contacts.CollisionEvents().empty());
-    assert(contacts.CollisionEvents()[0].phase==gmc::physics::CollisionPhase::Stay);
     assert(contacts.Bodies()[1].body.velocity.x>0.9f);
+    // A second step after positional separation correctly reports contact exit.
+    contacts.Step(0.016f);
+    assert(contacts.CollisionEvents().size()==1);
+    assert(contacts.CollisionEvents()[0].phase==gmc::physics::CollisionPhase::Exit);
+    // Persistent overlapping static bodies exercise the Stay transition.
+    gmc::physics::PhysicsWorld persistent;
+    gmc::physics::BodyState fixedA;fixedA.body.isStatic=true;fixedA.body.inverseMass=0.0f;fixedA.body.useGravity=false;
+    gmc::physics::BodyState fixedB=fixedA;fixedB.position={0.25f,0,0};
+    persistent.AddBody(fixedA);persistent.AddBody(fixedB);
+    persistent.Step(0.016f);
+    assert(persistent.CollisionEvents().size()==1);
+    assert(persistent.CollisionEvents()[0].phase==gmc::physics::CollisionPhase::Enter);
+    persistent.Step(0.016f);
+    assert(persistent.CollisionEvents().size()==1);
+    assert(persistent.CollisionEvents()[0].phase==gmc::physics::CollisionPhase::Stay);
+    persistent.Bodies(); // Keep the event test independent of mutable internal storage.
+    
     assert(contacts.Bodies()[1].body.velocity.y<1.1f); // Tangential velocity is reduced by contact friction.
     // Raycasts return the nearest AABB hit, a world-space point and a face normal.
     {
