@@ -154,6 +154,18 @@ int main(){
     assert(contacts.BroadphasePairs().size()==1);contacts.Step(0.016f);
     assert(contacts.Bodies()[1].body.velocity.x>0.9f);
     assert(contacts.Bodies()[1].body.velocity.y<1.1f); // Tangential velocity is reduced by contact friction.
+    // Raycasts return the nearest AABB hit, a world-space point and a face normal.
+    {
+        gmc::physics::PhysicsWorld rayWorld;
+        gmc::physics::BodyState farBody;farBody.position={8,0,0};rayWorld.AddBody(farBody);
+        gmc::physics::BodyState nearBody;nearBody.position={5,0,0};rayWorld.AddBody(nearBody);
+        gmc::physics::RaycastHit hit;
+        assert(rayWorld.Raycast({0,0,0},{2,0,0},10.0f,hit));
+        assert(hit.bodyIndex==1&&near(hit.distance,4.5f));
+        assert(near(hit.position.x,4.5f)&&near(hit.normal.x,-1.0f));
+        assert(!rayWorld.Raycast({0,4,0},{1,0,0},10.0f,hit));
+        assert(!rayWorld.Raycast({0,0,0},{0,0,0},10.0f,hit));
+    }
     // ASCII STL import preserves triangle geometry and computes normals.
     const std::string stlPath="gmc_test_triangle.stl";
     {std::ofstream stl(stlPath);stl<<"solid test\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid test\n";}
