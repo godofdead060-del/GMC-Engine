@@ -71,7 +71,7 @@ struct AudioDevice::Impl {
         SLDataLocator_AndroidSimpleBufferQueue locator{SL_DATALOCATOR_ANDROIDSIMPLEBUFFERQUEUE,2};
         SLDataFormat_PCM format{SL_DATAFORMAT_PCM,2,SL_SAMPLINGRATE_44_1,
             SL_PCMSAMPLEFORMAT_FIXED_16,SL_PCMSAMPLEFORMAT_FIXED_16,
-            SL_PCMSAMPLEFORMAT_STEREO,SL_BYTEORDER_LITTLEENDIAN};
+            (SL_SPEAKER_FRONT_LEFT|SL_SPEAKER_FRONT_RIGHT),SL_BYTEORDER_LITTLEENDIAN};
         SLDataSource audioSource{&locator,&format};
         SLDataLocator_OutputMix outputLocator{SL_DATALOCATOR_OUTPUTMIX,outputMixObject};
         SLDataSink audioSink{&outputLocator,nullptr};
@@ -152,7 +152,10 @@ AudioDevice::~AudioDevice(){Stop();}
 
 bool AudioDevice::Start() {
     if(IsRunning())return true;
-    return impl_&&impl_->Start();
+    if(!impl_)return false;
+    if(impl_->Start())return true;
+    impl_->Stop();
+    return false;
 }
 void AudioDevice::Stop() noexcept {if(impl_)impl_->Stop();}
 bool AudioDevice::IsRunning() const noexcept {return impl_&&impl_->running;}
