@@ -333,14 +333,15 @@ int main() {
     while (!WindowShouldClose()) {
         const int width = GetScreenWidth();
         const int height = GetScreenHeight();
-        const float leftWidth = 220.0f;
-        const float rightWidth = 285.0f;
-        const float topHeight = 48.0f;
-        const float bottomHeight = showConsole ? 150.0f : 34.0f;
+        const float leftWidth = std::clamp(width * 0.19f, 190.0f, 270.0f);
+        const float rightWidth = std::clamp(width * 0.23f, 250.0f, 330.0f);
+        const float topHeight = 86.0f;
+        const float bottomHeight = showAssets || showConsole ? 190.0f : 30.0f;
+        const float workspaceTop = topHeight + 28.0f;
         const Rectangle left{0, topHeight, leftWidth, height - topHeight};
         const Rectangle right{width - rightWidth, topHeight, rightWidth, height - topHeight};
-        const Rectangle viewport{leftWidth, topHeight, width - leftWidth - rightWidth,
-                                  height - topHeight - bottomHeight};
+        const Rectangle viewport{leftWidth, workspaceTop, width - leftWidth - rightWidth,
+                                  height - workspaceTop - bottomHeight};
         const Rectangle bottom{leftWidth, height - bottomHeight,
                                width - leftWidth - rightWidth, bottomHeight};
         editorCamera.Update(viewport);
@@ -451,23 +452,35 @@ int main() {
 
         BeginDrawing();
         ClearBackground(Background);
-        DrawRectangle(0, 0, width, static_cast<int>(topHeight), Panel);
-        DrawLine(0, static_cast<int>(topHeight), width, static_cast<int>(topHeight), Border);
-        Label("GMC", 16, 14, 20, Accent);
-        Label("ENGINE", 66, 17, 15, Text);
-        Label("File", 170, 17, 14, Muted);
-        Label("Edit", 210, 17, 14, Muted);
-        Label("Window", 250, 17, 14, Muted);
-        if (Button("+ Cube", {330, 8, 82, 32}) && !playing) {
+        DrawRectangle(0, 0, width, 48, Panel);
+        DrawLine(0, 47, width, 47, Border);
+        DrawCircle(25, 23, 15, Text);
+        DrawCircle(25, 23, 10, Panel);
+        Label("G", 17, 12, 22, Text);
+        Label("GMC", 52, 8, 17, Text);
+        Label("GAME ENGINE", 53, 27, 9, Muted);
+        Label("File", 190, 17, 13, Muted);
+        Label("Edit", 235, 17, 13, Muted);
+        Label("Assets", 280, 17, 13, Muted);
+        Label("GameObject", 340, 17, 13, Muted);
+        Label("Window", 435, 17, 13, Muted);
+        Label("Help", 505, 17, 13, Muted);
+        DrawRectangle(0, 48, width, 38, PanelAlt);
+        DrawLine(0, 85, width, 85, Border);
+        if (Button("New", {10, 53, 54, 28}) && !playing) {
+            AddCube(world, "GameObject");
+            selected = FindEntity(world, static_cast<std::uint32_t>(world.Entities().Capacity() - 1));
+        }
+        if (Button("Save", {70, 53, 58, 28})) {
+            console.emplace_back(gmc::scene::SceneSerializer::Save(world, scenePath) ?
+                "Scene saved." : "ERROR: scene save failed.");
+        }
+        if (Button("+ Cube", {136, 53, 74, 28}) && !playing) {
             AddCube(world, TextFormat("Cube %i", static_cast<int>(world.Entities().Size() + 1)));
             selected = FindEntity(world, static_cast<std::uint32_t>(world.Entities().Capacity() - 1));
             console.emplace_back("Created cube.");
         }
-        if (Button("Save", {420, 8, 66, 32})) {
-            console.emplace_back(gmc::scene::SceneSerializer::Save(world, scenePath) ?
-                "Scene saved to Project/Scenes/Main.gmcscene." : "ERROR: scene save failed.");
-        }
-        if (Button("Load", {492, 8, 66, 32})) {
+        if (Button("Load", {216, 53, 58, 28})) {
             const bool loaded = gmc::scene::SceneSerializer::Load(world, scenePath);
             if (loaded) {
                 ReleaseImportedModels(importedModels);
@@ -476,14 +489,21 @@ int main() {
             console.emplace_back(loaded ? "Scene loaded." : "ERROR: could not load scene.");
             selected = FindEntity(world, 0);
         }
-        if (Button(playing ? "Stop" : "Play", {width - 170.0f, 8, 72, 32}, playing)) {
+        if (Button(playing ? "Stop" : "Play", {width * 0.5f - 42, 53, 84, 28}, playing)) {
             playing = !playing;
             console.emplace_back(playing ? "Play mode started (editing locked)." : "Play mode stopped.");
         }
-        Label(playing ? "PLAYING" : "EDIT MODE", width - 88, 18, 11,
+        if (Button("Pause", {width * 0.5f + 48, 53, 66, 28})) {
+            console.emplace_back("Pause control selected.");
+        }
+        Label(playing ? "PLAYING" : "EDITOR", width - 90, 61, 11,
               playing ? Color{90, 220, 140, 255} : Muted);
 
-        // Hierarchy panel
+        // Workspace tabs and hierarchy panel
+        DrawRectangle({leftWidth, topHeight, width-leftWidth-rightWidth, 28}, Panel);
+        Label("◈ Scene", static_cast<int>(leftWidth+14), 94, 12, Text);
+        Label("▣ Game", static_cast<int>(leftWidth+94), 94, 12, Muted);
+        DrawLine(static_cast<int>(leftWidth), 113, width-static_cast<int>(rightWidth), 113, Border);
         DrawRectangleRec(left, Panel);
         Label("HIERARCHY", 14, 64, 12, Muted);
         if (Button("+", {leftWidth - 38, 57, 26, 25}) && !playing) {
@@ -503,8 +523,9 @@ int main() {
         }
         DrawLine(0, height - 190, static_cast<int>(leftWidth), height - 190, Border);
         Label("PROJECT", 14, height - 176, 12, Muted);
-        Label("Assets/", 18, height - 148, 13, Text);
-        Label("Project/Scenes/", 18, height - 124, 13, Text);
+        Label("Assets", 18, height - 148, 13, Text);
+        Label("Scenes", 18, height - 124, 13, Text);
+        Label("Packages", 18, height - 100, 13, Text);
 
         // Scene viewport
         DrawViewport(world, viewport, selected, editorCamera.camera, importedModels, spriteTextures);
@@ -581,33 +602,45 @@ int main() {
         DrawRectangleRec(bottom, Panel);
         DrawLine(static_cast<int>(bottom.x), static_cast<int>(bottom.y),
                  width, static_cast<int>(bottom.y), Border);
-        if (Button(showConsole ? "Hide Console" : "Show Console",
-                   {bottom.x + 12, bottom.y + 5, 112, 25})) showConsole = !showConsole;
-        if (Button(showAssets ? "Hide Assets" : "Show Assets",
-                   {bottom.x + 132, bottom.y + 5, 104, 25})) showAssets = !showAssets;
-        if (showAssets && showConsole) {
-            Label("CONTENT", static_cast<int>(bottom.x + 12), static_cast<int>(bottom.y + 38), 11, Accent);
-            Label("Assets/   (drop .OBJ models here)", static_cast<int>(bottom.x + 12),
-                  static_cast<int>(bottom.y + 58), 12, Muted);
-            Label(TextFormat("%i indexed assets", static_cast<int>(assets.Size())),
-                  static_cast<int>(bottom.x + 12), static_cast<int>(bottom.y + 82), 12, Text);
-            Label("CONSOLE", static_cast<int>(bottom.x + 270), static_cast<int>(bottom.y + 38), 11, Accent);
-            int logY = static_cast<int>(bottom.y + 58);
-            const int first = std::max(0, static_cast<int>(console.size()) - 4);
-            for (int i = first; i < static_cast<int>(console.size()); ++i, logY += 18)
-                DrawText(console[static_cast<std::size_t>(i)].c_str(),
-                         static_cast<int>(bottom.x + 270), logY, 12, Muted);
-        } else if (showAssets) {
-            Label("CONTENT", static_cast<int>(bottom.x + 12), static_cast<int>(bottom.y + 39), 11, Accent);
-            Label("Assets/   (drop your models, textures and audio here)", static_cast<int>(bottom.x + 12),
-                  static_cast<int>(bottom.y + 62), 12, Muted);
-        } else if (showConsole) {
-            Label("CONSOLE", static_cast<int>(bottom.x + 12), static_cast<int>(bottom.y + 39), 11, Accent);
-            int logY = static_cast<int>(bottom.y + 60);
-            const int first = std::max(0, static_cast<int>(console.size()) - 4);
-            for (int i = first; i < static_cast<int>(console.size()); ++i, logY += 18)
-                DrawText(console[static_cast<std::size_t>(i)].c_str(),
-                         static_cast<int>(bottom.x + 12), logY, 12, Muted);
+        if (Button(showAssets ? "Project" : "Open Project",
+                   {bottom.x + 8, bottom.y + 4, 82, 25}, showAssets)) showAssets = true;
+        if (Button(showConsole ? "Console" : "Open Console",
+                   {bottom.x + 94, bottom.y + 4, 88, 25}, showConsole)) showConsole = true;
+        if (showAssets) {
+            Label("Assets", static_cast<int>(bottom.x + 14), static_cast<int>(bottom.y + 39), 11, Accent);
+            Label("Materials     Models     Prefabs     Scenes     Scripts     Textures",
+                  static_cast<int>(bottom.x + 14), static_cast<int>(bottom.y + 61), 12, Muted);
+            int assetY = static_cast<int>(bottom.y + 91);
+            std::error_code scanError;
+            const std::filesystem::path assetRoot("Assets");
+            if (std::filesystem::exists(assetRoot, scanError)) {
+                int shown = 0;
+                for (const auto& entry : std::filesystem::directory_iterator(assetRoot,
+                         std::filesystem::directory_options::skip_permission_denied, scanError)) {
+                    if (shown >= 8 || scanError) break;
+                    const std::string name = entry.path().filename().string();
+                    const bool directory = entry.is_directory(scanError);
+                    DrawRectangle({bottom.x + 14 + shown * 118.0f, static_cast<float>(assetY),
+                                   108, 66}, PanelAlt);
+                    Label(directory ? "[DIR]" : "[FILE]",
+                          static_cast<int>(bottom.x + 22 + shown * 118.0f), assetY + 8, 10, Accent);
+                    DrawText(name.c_str(), static_cast<int>(bottom.x + 22 + shown * 118.0f),
+                             assetY + 31, 10, Text);
+                    ++shown;
+                }
+                if (shown == 0) Label("No assets yet — drag files into the Scene view to import.",
+                                      static_cast<int>(bottom.x + 14), assetY + 8, 11, Muted);
+            } else Label("Assets folder will be created when you import files.",
+                         static_cast<int>(bottom.x + 14), assetY + 8, 11, Muted);
+        }
+        if (showConsole) {
+            const int consoleX = static_cast<int>(bottom.x + (showAssets ? 14 : 14));
+            const int consoleY = static_cast<int>(bottom.y + (showAssets ? 162 : 39));
+            Label("CONSOLE", consoleX, consoleY, 11, Accent);
+            const int first = std::max(0, static_cast<int>(console.size()) - 2);
+            int logY = consoleY + 19;
+            for (int i = first; i < static_cast<int>(console.size()); ++i, logY += 16)
+                DrawText(console[static_cast<std::size_t>(i)].c_str(), consoleX, logY, 11, Muted);
         }
         EndDrawing();
     }
