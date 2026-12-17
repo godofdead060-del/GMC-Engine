@@ -222,9 +222,6 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
         const float height=static_cast<float>(ANativeWindow_getHeight(app->window));
         if(action==AMOTION_EVENT_ACTION_DOWN){
             const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
-            const bool landscape=width>height*1.25f;
-            const float rightPanel=landscape?std::clamp(width*0.255f,250.0f,350.0f):0.0f;
-            const float leftPanel=landscape?std::clamp(width*0.205f,210.0f,300.0f):0.0f;
             const gmc::editor::android::AndroidEditorLayout layout(width,height);
             state->cameraGesture=(x>=layout.viewportLeft&&x<=layout.viewportRight&&
                                   y>=layout.viewportTop&&y<=layout.viewportBottom);
@@ -251,11 +248,8 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                     const auto forward=(-offset).normalized();
                     const auto right=gmc::math::Vec3::cross(forward,{0,1,0}).normalized();
                     const auto up=gmc::math::Vec3::cross(right,forward).normalized();
-                    const bool landscape=width>height*1.25f;
-                    const float topPanel=landscape?174.0f:64.0f;
-                    const float bottomPanel=landscape?std::clamp(height*0.25f,145.0f,205.0f):
-                        std::clamp(height*0.42f,280.0f,410.0f);
-                    const float viewportHeight=std::max(1.0f,height-topPanel-bottomPanel);
+                    const gmc::editor::android::AndroidEditorLayout layout(width,height);
+                    const float viewportHeight=layout.ViewportHeight();
                     const float worldPerPixel=2.0f*state->editor.orbitDistance*
                         std::tan(gmc::math::radians(55.0f)*0.5f)/viewportHeight;
                     const float dx=cx-state->pinchCenterX,dy=cy-state->pinchCenterY;
@@ -266,10 +260,8 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                 const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
                 const float totalX=x-state->gestureStartX,totalY=y-state->gestureStartY;
                 if(totalX*totalX+totalY*totalY>144.0f)state->cameraGestureMoved=true;
-                const bool landscape=width>height*1.25f;
-                const float viewportHeight=std::max(1.0f,height-(landscape?174.0f:64.0f)-
-                    (landscape?std::clamp(height*0.25f,145.0f,205.0f):
-                        std::clamp(height*0.42f,280.0f,410.0f)));
+                const gmc::editor::android::AndroidEditorLayout layout(width,height);
+                const float viewportHeight=layout.ViewportHeight();
                 const float orbitSensitivity=2.0f* gmc::math::pi / viewportHeight;
                 state->editor.orbitYaw=std::remainder(state->editor.orbitYaw-(x-state->gestureX)*orbitSensitivity,(2.0f*gmc::math::pi));
                 state->editor.orbitPitch=gmc::math::clamp(state->editor.orbitPitch+(y-state->gestureY)*orbitSensitivity,-1.50f,1.50f);
