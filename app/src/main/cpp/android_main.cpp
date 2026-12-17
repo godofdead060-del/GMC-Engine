@@ -1,5 +1,6 @@
 #include "gmc/core/Engine.hpp"
 #include "gmc/core/Log.hpp"
+#include "gmc/audio/AudioDevice.hpp"
 #include "gmc/graphics/Renderer.hpp"
 #include "gmc/scene/World.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
@@ -32,6 +33,7 @@ public:
 struct State {
     GMCApplication application;
     std::unique_ptr<gmc::Engine> engine;
+    gmc::audio::AudioDevice audioDevice;
     gmc::scene::World world{"GMC Main Scene"};
     gmc::platform::android::AndroidEglRenderer renderer;
     gmc::editor::android::EditorState editor;
@@ -317,6 +319,8 @@ void android_main(android_app* app) {
     State state;
     gState=&state;
     state.engine = std::make_unique<gmc::Engine>(state.application);
+    if(state.audioDevice.Start())gmc::Log::Write(gmc::LogLevel::Info,"Android audio output device started.");
+    else gmc::Log::Write(gmc::LogLevel::Warning,"Android audio output device could not be started.");
     state.scenePath = std::string(app->activity->internalDataPath) + "/GMC_MainScene.gmc";
     state.projectPath = std::string(app->activity->internalDataPath) + "/GMC_Project.gmcproj";
 
@@ -479,6 +483,7 @@ void android_main(android_app* app) {
     }
 
     ShutdownEditorUI(state);
+    state.audioDevice.Stop();
     state.renderer.Shutdown();
     state.engine->Stop();
     gState=nullptr;
