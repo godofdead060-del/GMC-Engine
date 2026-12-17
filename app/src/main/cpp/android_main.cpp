@@ -396,8 +396,23 @@ void android_main(android_app* app) {
                     state.editor.status=modelSizeError?"Cannot read selected model file size":"Selected OBJ file is empty";
                 }else{
                 auto mesh=std::make_shared<gmc::graphics::MeshData>();
-                const auto result=gmc::assets::ObjImporter::Load(importedPath,*mesh);
-                if(result.success){
+                std::string extension=std::filesystem::path(importedPath).extension().string();
+                std::transform(extension.begin(),extension.end(),extension.begin(),
+                    [](unsigned char c){return static_cast<char>(std::tolower(c));});
+                bool imported=false;
+                std::string importError;
+                std::size_t triangleCount=0;
+                if(extension==".obj"){
+                    const auto result=gmc::assets::ObjImporter::Load(importedPath,*mesh);
+                    imported=result.success;importError=result.error;triangleCount=result.triangles;
+                }else if(extension==".stl"){
+                    const auto result=gmc::assets::StlImporter::Load(importedPath,*mesh);
+                    imported=result.success;importError=result.error;triangleCount=result.triangles;
+                }else if(extension==".ply"){
+                    const auto result=gmc::assets::PlyImporter::Load(importedPath,*mesh);
+                    imported=result.success;importError=result.error;triangleCount=result.triangles;
+                }else importError="Unsupported model format";
+                if(imported){
                     auto entity=state.editor.selected;
                     if(!state.world.Entities().Valid(entity)||!state.world.Entities().Has<gmc::scene::MeshRendererComponent>(entity)){
                         entity=state.world.CreateEntity("Imported Model");
@@ -406,8 +421,8 @@ void android_main(android_app* app) {
                     auto* component=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
                     component->meshData=std::move(mesh);component->assetPath=importedPath;
                     state.editor.selected=entity;
-                    state.editor.status="Imported OBJ: "+std::to_string(result.triangles)+" triangles";
-                } else state.editor.status="OBJ import failed: "+result.error;
+                    state.editor.status="Imported "+extension+": "+std::to_string(triangleCount)+" triangles";
+                } else state.editor.status="Model import failed: "+importError;
                 }
             }
             ReloadSceneAssets(state.world);
