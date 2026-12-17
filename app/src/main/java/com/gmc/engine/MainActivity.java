@@ -12,8 +12,10 @@ import java.io.InputStream;
 
 public final class MainActivity extends NativeActivity {
     private static final int REQUEST_MODEL = 7314;
+    private static final int REQUEST_PROJECT = 7316;
     private static native void nativeOnModelPicked(String path);
     private static native void nativeOnTexturePicked(String path);
+    private static native void nativeOnProjectPicked(String path);
 
     public void openModelPicker() {
         runOnUiThread(() -> {
@@ -21,6 +23,15 @@ public final class MainActivity extends NativeActivity {
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("*/*");
             startActivityForResult(intent, REQUEST_MODEL);
+        });
+    }
+
+    public void openProjectPicker() {
+        runOnUiThread(() -> {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            startActivityForResult(intent, REQUEST_PROJECT);
         });
     }
 
@@ -46,8 +57,27 @@ public final class MainActivity extends NativeActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if ((requestCode != REQUEST_MODEL && requestCode != REQUEST_MODEL + 1) || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if ((requestCode != REQUEST_MODEL && requestCode != REQUEST_MODEL + 1 && requestCode != REQUEST_PROJECT) || resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
+        if (requestCode == REQUEST_PROJECT) {
+            String name = getDisplayName(uri).replaceAll("[^A-Za-z0-9._-]", "_");
+            if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".gmcproj")) {
+                android.util.Log.w("GMC", "Select a GMC project file (.gmcproj)");
+                return;
+            }
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) return;
+                File directory = new File(getFilesDir(), "Projects");
+                if (!directory.exists() && !directory.mkdirs()) throw new java.io.IOException("Cannot create project folder");
+                File destination = new File(directory, name);
+                try (FileOutputStream output = new FileOutputStream(destination)) {
+                    byte[] buffer = new byte[8192]; int count; long total = 0;
+                    while ((count = input.read(buffer)) != -1) { total += count; if (total > 1024 * 1024) throw new java.io.IOException("Project file is too large"); output.write(buffer, 0, count); }
+                }
+                nativeOnProjectPicked(destination.getAbsolutePath());
+            } catch (Exception exception) { android.util.Log.e("GMC", "Unable to open GMC project", exception); }
+            return;
+        }
         if (requestCode == REQUEST_MODEL + 1) {
             try (InputStream input = getContentResolver().openInputStream(uri)) {
                 android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(input);
