@@ -8,6 +8,7 @@
 #include "gmc/assets/AssetScanner.hpp"
 #include "gmc/assets/ObjImporter.hpp"
 #include "gmc/assets/StlImporter.hpp"
+#include "gmc/assets/PlyImporter.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -128,6 +129,7 @@ void RestoreImportedModels(World& world,
             [](unsigned char c){return static_cast<char>(std::tolower(c));});
         bool loaded=false;
         if(extension==".stl")loaded=gmc::assets::StlImporter::Load(renderer->assetPath,data).success;
+        else if(extension==".ply")loaded=gmc::assets::PlyImporter::Load(renderer->assetPath,data).success;
         else loaded=gmc::assets::ObjImporter::Load(renderer->assetPath,data).success;
         if (!loaded) {
             console.emplace_back("Could not restore model: " + renderer->assetPath);
@@ -312,7 +314,7 @@ int main() {
                 std::string extension = assetPath.extension().string();
                 std::transform(extension.begin(), extension.end(), extension.begin(),
                     [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-                if (extension != ".obj" && extension != ".stl") {
+                if (extension != ".obj" && extension != ".stl" && extension != ".ply") {
                     console.emplace_back("Unsupported file: " + assetPath.filename().string());
                     continue;
                 }
@@ -320,6 +322,9 @@ int main() {
                 bool imported=false;std::string importError;
                 if(extension==".stl"){
                     const auto result=gmc::assets::StlImporter::Load(assetPath,meshData);
+                    imported=result.success;importError=result.error;
+                }else if(extension==".ply"){
+                    const auto result=gmc::assets::PlyImporter::Load(assetPath,meshData);
                     imported=result.success;importError=result.error;
                 }else{
                     const auto result=gmc::assets::ObjImporter::Load(assetPath,meshData);
