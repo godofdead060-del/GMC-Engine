@@ -291,7 +291,14 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::SetNextWindowPos({0,82},ImGuiCond_Always); // Status bar + dedicated menu row above toolbar.
     ImGui::SetNextWindowSize({width,92},ImGuiCond_Always);
     ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar);
-    ImGui::TextColored({1.00f,0.53f,0.18f,1.0f},"GMC  /  ENGINE EDITOR");
+    const ImVec2 brandOrigin=ImGui::GetCursorScreenPos();
+    ImDrawList* brandDraw=ImGui::GetWindowDrawList();
+    const ImU32 logoWhite=IM_COL32(245,246,250,255);
+    brandDraw->AddCircle({brandOrigin.x+16.0f,brandOrigin.y+16.0f},14.0f,logoWhite,48,2.4f);
+    brandDraw->AddText(ImGui::GetFont(),24.0f,{brandOrigin.x+7.0f,brandOrigin.y+2.0f},logoWhite,"G");
+    brandDraw->AddText(ImGui::GetFont(),20.0f,{brandOrigin.x+42.0f,brandOrigin.y+1.0f},logoWhite,"GMC");
+    brandDraw->AddText(ImGui::GetFont(),10.0f,{brandOrigin.x+43.0f,brandOrigin.y+23.0f},logoWhite,"GAME ENGINE");
+    ImGui::Dummy({170.0f,34.0f});
     ImGui::SameLine();
     const float actionsWidth=std::max(120.0f,width-ImGui::GetCursorPosX()-12.0f);
     ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,44.0f),false,ImGuiWindowFlags_HorizontalScrollbar);
@@ -304,19 +311,20 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     toolModeButton("SELECT / MOVE",GizmoMode::Move);ImGui::SameLine();
     toolModeButton("ROTATE",GizmoMode::Rotate);ImGui::SameLine();
     toolModeButton("SCALE",GizmoMode::Scale);ImGui::SameLine();
-    if(ImGui::Button("+ Cube")&&!state.playing){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.selection={e};state.status="Cube created";}
+    if(ImGui::Button("IMPORT 3D MODEL",ImVec2(142.0f,38.0f))&&!state.playing)state.requestModelImport=true;
     ImGui::SameLine();
-    if(ImGui::Button("+ Sphere")&&!state.playing){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.selection={e};state.status="Sphere created";}
+    if(ImGui::Button("+ Add Object",ImVec2(112.0f,38.0f))&&!state.playing)ImGui::OpenPopup("MobileAddObject");
+    if(ImGui::BeginPopup("MobileAddObject")){
+        if(ImGui::MenuItem("Cube")){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Cube created";}
+        if(ImGui::MenuItem("Sphere")){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Sphere created";}
+        if(ImGui::MenuItem("Plane")){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Plane created";}
+        if(ImGui::MenuItem("Terrain")){auto e=world.CreateEntity("Terrain");scene::MeshRendererComponent m;m.color={0.24f,0.42f,0.20f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Terrain());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Terrain created";}
+        if(ImGui::MenuItem("Empty Object")){SelectEntity(state,world.CreateEntity("Empty Object"));state.status="Empty object created";}
+        ImGui::EndPopup();
+    }
     ImGui::SameLine();
-    if(ImGui::Button("+ Plane")&&!state.playing){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.selection={e};state.status="Plane created";}
+    if(ImGui::Button("Import Texture",ImVec2(112.0f,38.0f))&&!state.playing)state.requestTextureImport=true;
     ImGui::SameLine();
-    if(ImGui::Button("+ Terrain")&&!state.playing){auto e=world.CreateEntity("Terrain");scene::MeshRendererComponent m;m.color={0.24f,0.42f,0.20f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Terrain());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.selection={e};state.status="Procedural terrain created";}
-    ImGui::SameLine();
-    if(ImGui::Button("+ Empty")&&!state.playing){state.selected=world.CreateEntity("Empty Object");state.status="Empty object created";}
-    ImGui::SameLine();
-    if(ImGui::Button("Import OBJ")&&!state.playing)state.requestModelImport=true;
-    ImGui::SameLine();
-    if(ImGui::Button("Import Texture")&&!state.playing)state.requestTextureImport=true;
     ImGui::SameLine();
     if(ImGui::Button(state.playing?"Stop":"Play")){
         if(!state.playing){
@@ -743,7 +751,7 @@ void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float
             ImGui::SameLine();ImGui::TextDisabled("%s",component->texturePath.c_str());
         }
     }
-    if(!found)ImGui::TextDisabled("Import OBJ models or image textures from the toolbar.");
+    if(!found)ImGui::TextDisabled("No imported 3D assets yet. Use IMPORT 3D MODEL to add OBJ, STL or PLY files.");
     ImGui::End();
 }
 }
@@ -942,9 +950,9 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SetNextWindowPos({0.0f,bottomY},ImGuiCond_Always);
         ImGui::SetNextWindowSize({leftWidth+contentWidth,bottomHeight},ImGuiCond_Always);
         ImGui::Begin("Project / Content Browser",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
-        ImGui::TextDisabled("PROJECT  /  ASSETS");
+        ImGui::TextDisabled("PROJECT  /  ASSETS  ·  3D MODELS: OBJ / STL / PLY");
         ImGui::SameLine();
-        if(ImGui::SmallButton("+ Import Model"))state.requestModelImport=true;
+        if(ImGui::SmallButton("+ Import 3D Model"))state.requestModelImport=true;
         ImGui::SameLine();
         if(ImGui::SmallButton("+ Import Texture"))state.requestTextureImport=true;
         ImGui::Separator();
