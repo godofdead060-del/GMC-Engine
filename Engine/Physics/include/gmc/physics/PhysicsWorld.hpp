@@ -110,14 +110,14 @@ private:
         const float overlapZ = std::min(aa.max.z,bb.max.z)-std::max(aa.min.z,bb.min.z);
         math::Vec3 normal{};
         float penetration = overlapX;
-        normal.x = a.position.x < b.position.x ? -1.0f : 1.0f;
+        normal.x = a.position.x < b.position.x ? 1.0f : -1.0f;
         if (overlapY < penetration) {
             penetration = overlapY;
-            normal = {0.0f,a.position.y < b.position.y ? -1.0f : 1.0f,0.0f};
+            normal = {0.0f,a.position.y < b.position.y ? 1.0f : -1.0f,0.0f};
         }
         if (overlapZ < penetration) {
             penetration = overlapZ;
-            normal = {0.0f,0.0f,a.position.z < b.position.z ? -1.0f : 1.0f};
+            normal = {0.0f,0.0f,a.position.z < b.position.z ? 1.0f : -1.0f};
         }
 
         // Positional correction prevents persistent overlap and distributes movement by mass.
