@@ -40,6 +40,10 @@ struct EditorState {
     bool resetRenderResources{false};
     math::Vec3 lightDirection{-0.5f, -1.0f, -0.4f};
     int mobilePanel{0};
+    // User-adjustable dock proportions shared with renderer and touch picking.
+    float hierarchyWidthRatio{0.17f};
+    float inspectorWidthRatio{0.22f};
+    float bottomPanelHeightRatio{0.28f};
     bool showPlaceActors{true};
     bool showDetails{true};
     bool showWorldOutliner{true};
