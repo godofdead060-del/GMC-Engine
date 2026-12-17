@@ -152,7 +152,8 @@ void HandleCommand(android_app* app, int32_t command) {
 
 void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWidth,float displayHeight) {
     using namespace gmc::math;
-    const gmc::editor::android::AndroidEditorLayout layout(displayWidth,displayHeight);
+    const gmc::editor::android::AndroidEditorLayout layout(displayWidth,displayHeight,
+        state.editor.hierarchyWidthRatio,state.editor.inspectorWidthRatio,state.editor.bottomPanelHeightRatio);
     const float vx=layout.viewportLeft;
     const float vy=layout.viewportTop;
     const float vw=layout.ViewportWidth(),vh=layout.ViewportHeight();
@@ -222,7 +223,8 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
         const float height=static_cast<float>(ANativeWindow_getHeight(app->window));
         if(action==AMOTION_EVENT_ACTION_DOWN){
             const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
-            const gmc::editor::android::AndroidEditorLayout layout(width,height);
+            const gmc::editor::android::AndroidEditorLayout layout(width,height,
+                state->editor.hierarchyWidthRatio,state->editor.inspectorWidthRatio,state->editor.bottomPanelHeightRatio);
             state->cameraGesture=(x>=layout.viewportLeft&&x<=layout.viewportRight&&
                                   y>=layout.viewportTop&&y<=layout.viewportBottom);
             state->cameraGestureMoved=false;state->gestureStartX=x;state->gestureStartY=y;
@@ -387,7 +389,9 @@ void android_main(android_app* app) {
             const int displayHeight = ANativeWindow_getHeight(app->window);
             // Render only inside the responsive Scene View, exactly matching UI and touch geometry.
             const gmc::editor::android::AndroidEditorLayout layout(
-                static_cast<float>(displayWidth),static_cast<float>(displayHeight));
+                static_cast<float>(displayWidth),static_cast<float>(displayHeight),
+                state.editor.hierarchyWidthRatio,state.editor.inspectorWidthRatio,
+                state.editor.bottomPanelHeightRatio);
             const int viewportLeft=static_cast<int>(layout.viewportLeft);
             const int viewportTop=static_cast<int>(layout.viewportTop);
             const int viewportBottom=static_cast<int>(layout.viewportBottom);
