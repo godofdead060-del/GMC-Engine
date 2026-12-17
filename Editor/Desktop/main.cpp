@@ -634,12 +634,14 @@ int main() {
                          static_cast<int>(bottom.x + 14), assetY + 8, 11, Muted);
         }
         if (showConsole) {
-            const int consoleX = static_cast<int>(bottom.x + (showAssets ? 14 : 14));
-            const int consoleY = static_cast<int>(bottom.y + (showAssets ? 162 : 39));
+            const int consoleX = static_cast<int>(bottom.x + (showAssets ? bottom.width * 0.58f : 14.0f));
+            const int consoleY = static_cast<int>(bottom.y + 39);
+            if (showAssets) DrawLine(consoleX - 12, consoleY - 8, consoleX - 12,
+                                     static_cast<int>(bottom.y + bottom.height - 10), Border);
             Label("CONSOLE", consoleX, consoleY, 11, Accent);
-            const int first = std::max(0, static_cast<int>(console.size()) - 2);
-            int logY = consoleY + 19;
-            for (int i = first; i < static_cast<int>(console.size()); ++i, logY += 16)
+            const int first = std::max(0, static_cast<int>(console.size()) - 5);
+            int logY = consoleY + 20;
+            for (int i = first; i < static_cast<int>(console.size()); ++i, logY += 24)
                 DrawText(console[static_cast<std::size_t>(i)].c_str(), consoleX, logY, 11, Muted);
         }
         EndDrawing();
