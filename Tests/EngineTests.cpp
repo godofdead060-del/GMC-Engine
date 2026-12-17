@@ -1,4 +1,5 @@
 #include "gmc/core/Engine.hpp"
+#include "gmc/core/Log.hpp"
 #include "gmc/math/Math.hpp"
 #include "gmc/ecs/Registry.hpp"
 #include "gmc/scene/World.hpp"
@@ -37,6 +38,12 @@ struct Position{int x{},y{};};
 struct App: gmc::Application{int starts=0,updates=0,stops=0;void OnStart()override{++starts;}void OnUpdate(const gmc::FrameTime& f)override{++updates;assert(f.deltaSeconds>=0&&f.deltaSeconds<=0.25);}void OnStop()override{++stops;}};
 static bool near(float a,float b){return std::fabs(a-b)<1e-4f;}
 int main(){
+    gmc::Log::Clear();
+    gmc::Log::Write(gmc::LogLevel::Warning,"runtime log test");
+    const auto logSnapshot=gmc::Log::Snapshot();
+    assert(logSnapshot.size()==1&&logSnapshot[0].level==gmc::LogLevel::Warning);
+    assert(logSnapshot[0].message=="runtime log test");
+    gmc::Log::Clear();assert(gmc::Log::Snapshot().empty());
     App app;gmc::Engine engine(app);engine.Start();auto frame=engine.Tick();engine.Stop();
     assert(app.starts==1&&app.updates==1&&app.stops==1&&frame.frameIndex==0);
     using namespace gmc::math;
