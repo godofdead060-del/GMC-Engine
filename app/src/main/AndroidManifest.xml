@@ -4,7 +4,7 @@
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape" android:configChanges="orientation|screenSize">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
-        <activity android:name="android.app.NativeActivity" android:configChanges="orientation|keyboardHidden|screenSize" android:screenOrientation="landscape" android:exported="false">
+        <activity android:name=".EditorActivity" android:exported="false" android:screenOrientation="landscape" android:configChanges="orientation|screenSize" />\n        <activity android:name="android.app.NativeActivity" android:configChanges="orientation|keyboardHidden|screenSize" android:screenOrientation="landscape" android:exported="false">
             <meta-data android:name="android.app.lib_name" android:value="gmc_android"/>
         </activity>
     </application>
