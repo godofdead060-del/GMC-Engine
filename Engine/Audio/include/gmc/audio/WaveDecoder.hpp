@@ -1,5 +1,7 @@
 #pragma once
 #include "gmc/audio/AudioMixer.hpp"
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -25,7 +27,7 @@ public:
         const std::uint64_t riffEnd=static_cast<std::uint64_t>(Read32(data+4))+8u;
         if(riffEnd>size||riffEnd<12)return {{},"invalid RIFF size"};
         std::uint16_t format=0,channels=0,bits=0,blockAlign=0;
-        std::uint32_t sampleRate=0;const std::uint8_t* pcm=nullptr;std::size_t pcmSize=0;
+        std::uint32_t sampleRate=0,byteRate=0;const std::uint8_t* pcm=nullptr;std::size_t pcmSize=0;
         bool haveFormat=false;
         for(std::size_t offset=12;offset+8<=riffEnd;){
             const auto chunkSize=Read32(data+offset+4);
@@ -35,17 +37,19 @@ public:
             if(Tag(data+offset,"fmt ")){
                 if(chunkSize<16)return {{},"invalid fmt chunk"};
                 format=Read16(chunk);channels=Read16(chunk+2);sampleRate=Read32(chunk+4);
-                blockAlign=Read16(chunk+12);bits=Read16(chunk+14);haveFormat=true;
+                byteRate=Read32(chunk+8);blockAlign=Read16(chunk+12);bits=Read16(chunk+14);haveFormat=true;
             }else if(Tag(data+offset,"data")){pcm=chunk;pcmSize=chunkSize;}
             offset=static_cast<std::size_t>(end+(chunkSize&1u));
         }
         if(!haveFormat||!pcm)return {{},"missing fmt or data chunk"};
+        if(pcmSize==0)return {{},"WAVE data chunk is empty"};
         if((format!=1&&format!=3)||channels<1||channels>2||sampleRate==0)
             return {{},"unsupported WAVE format"};
         if((format==1&&(bits!=8&&bits!=16&&bits!=24&&bits!=32))||
            (format==3&&bits!=32))return {{},"unsupported sample encoding"};
         const std::size_t bytesPerSample=bits/8;
-        if(blockAlign!=channels*bytesPerSample||blockAlign==0||pcmSize%blockAlign!=0)
+        if(blockAlign!=channels*bytesPerSample||blockAlign==0||
+           static_cast<std::uint64_t>(sampleRate)*blockAlign!=byteRate||pcmSize%blockAlign!=0)
             return {{},"invalid sample alignment"};
         const std::size_t count=pcmSize/bytesPerSample;
         if(count>std::numeric_limits<std::size_t>::max()/sizeof(float))
