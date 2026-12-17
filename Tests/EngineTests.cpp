@@ -23,6 +23,7 @@
 #include "gmc/core/Profiler.hpp"
 #include "gmc/animation/AnimationSystem.hpp"
 #include "gmc/audio/AudioMixer.hpp"
+#include "gmc/audio/WaveDecoder.hpp"
 #include "gmc/scripting/VisualGraph.hpp"
 #include "gmc/plugins/PluginHost.hpp"
 #include <filesystem>
@@ -235,6 +236,20 @@ int main(){
         assert(near(output[2],0.5f)&&near(output[3],0.0f));
         assert(!mixer.IsPlaying(voice));
         assert(!mixer.Stop(voice));
+    }
+    // RIFF/WAVE PCM16 decoding produces normalized mono floating-point samples.
+    {
+        std::vector<std::uint8_t> wav(48,0);
+        const auto put16=[&](std::size_t o,std::uint16_t v){wav[o]=static_cast<std::uint8_t>(v);wav[o+1]=static_cast<std::uint8_t>(v>>8);};
+        const auto put32=[&](std::size_t o,std::uint32_t v){for(int n=0;n<4;++n)wav[o+n]=static_cast<std::uint8_t>(v>>(n*8));};
+        const auto tag=[&](std::size_t o,const char* s){for(int n=0;n<4;++n)wav[o+n]=static_cast<std::uint8_t>(s[n]);};
+        tag(0,"RIFF");put32(4,40);tag(8,"WAVE");tag(12,"fmt ");put32(16,16);
+        put16(20,1);put16(22,1);put32(24,48000);put32(28,96000);put16(32,2);put16(34,16);
+        tag(36,"data");put32(40,4);put16(44,16384);put16(46,static_cast<std::uint16_t>(-16384));
+        const auto decoded=gmc::audio::WaveDecoder::Decode(wav);
+        assert(decoded&&decoded.clip->channels==1&&decoded.clip->sampleRate==48000);
+        assert(decoded.clip->samples.size()==2&&near(decoded.clip->samples[0],0.5f)&&near(decoded.clip->samples[1],-0.5f));
+        auto broken=wav;broken[0]='X';assert(!gmc::audio::WaveDecoder::Decode(broken));
     }
     // Runtime transform animation interpolates position, rotation and scale.
     {
