@@ -237,6 +237,29 @@ int main(){
         assert(!mixer.IsPlaying(voice));
         assert(!mixer.Stop(voice));
     }
+    // Mixer resampling, looping, stereo pan and stale-handle protection.
+    {
+        auto clip=std::make_shared<gmc::audio::AudioClip>();
+        clip->sampleRate=24000;clip->channels=2;
+        clip->samples={0.2f,0.6f,0.4f,0.8f};
+        gmc::audio::AudioMixer mixer(48000);
+        const auto voice=mixer.Play(clip,0.5f,0.0f,true);
+        assert(mixer.IsPlaying(voice));
+        float output[8]{};
+        mixer.Mix(output,4);
+        assert(near(output[0],0.1f)&&near(output[1],0.3f));
+        assert(near(output[2],0.2f)&&near(output[3],0.4f));
+        assert(near(output[4],0.1f)&&near(output[5],0.3f));
+        assert(mixer.IsPlaying(voice));
+        assert(mixer.SetVolume(voice,0.25f));
+        assert(mixer.Stop(voice));
+        assert(!mixer.IsPlaying(voice));
+        const auto reused=mixer.Play(clip,1.0f,1.0f,false);
+        assert(reused.index==voice.index&&reused.generation!=voice.generation);
+        assert(!mixer.SetVolume(voice,0.0f));
+        float panned[2]{};mixer.Mix(panned,1);
+        assert(near(panned[0],0.0f)&&near(panned[1],0.6f));
+    }
     // RIFF/WAVE PCM16 decoding produces normalized mono floating-point samples.
     {
         std::vector<std::uint8_t> wav(48,0);
@@ -250,6 +273,10 @@ int main(){
         assert(decoded&&decoded.clip->channels==1&&decoded.clip->sampleRate==48000);
         assert(decoded.clip->samples.size()==2&&near(decoded.clip->samples[0],0.5f)&&near(decoded.clip->samples[1],-0.5f));
         auto broken=wav;broken[0]='X';assert(!gmc::audio::WaveDecoder::Decode(broken));
+        auto empty=wav;put32(4,36);put32(40,0);empty.resize(44);
+        assert(!gmc::audio::WaveDecoder::Decode(empty));
+        auto badRate=wav;put32(28,1);
+        assert(!gmc::audio::WaveDecoder::Decode(badRate));
     }
     // Runtime transform animation interpolates position, rotation and scale.
     {
