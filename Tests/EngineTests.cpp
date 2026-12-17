@@ -16,6 +16,7 @@
 #include "gmc/assets/AssetScanner.hpp"
 #include "gmc/assets/ObjImporter.hpp"
 #include "gmc/assets/StlImporter.hpp"
+#include "gmc/assets/PlyImporter.hpp"
 #include "gmc/physics/PhysicsWorld.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
 #include "gmc/scene/ProjectSerializer.hpp"
@@ -161,6 +162,13 @@ int main(){
     assert(stlResult.success&&stlResult.triangles==1&&stlMesh.IsValid());
     assert(near(stlMesh.vertices[0].normal.z,1.0f));
     std::filesystem::remove(stlPath);
+    const std::string plyPath="gmc_test_triangle.ply";
+    {std::ofstream ply(plyPath);ply<<"ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n";}
+    gmc::graphics::MeshData plyMesh;
+    const auto plyResult=gmc::assets::PlyImporter::Load(plyPath,plyMesh);
+    assert(plyResult.success&&plyResult.vertices==3&&plyResult.triangles==1&&plyMesh.IsValid());
+    assert(near(plyMesh.vertices[0].normal.z,1.0f));
+    std::filesystem::remove(plyPath);
     // Input state transitions.
     gmc::input::InputState input;input.Process({gmc::input::EventType::KeyDown,42,0,0});assert(input.IsKeyDown(42)&&input.WasKeyPressed(42));
     input.BeginFrame();input.Process({gmc::input::EventType::KeyUp,42,0,0});assert(!input.IsKeyDown(42)&&input.WasKeyReleased(42));
