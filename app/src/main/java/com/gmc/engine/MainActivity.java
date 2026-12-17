@@ -69,6 +69,17 @@ public class MainActivity extends Activity {
         launchEditor(u,projectName);
     }
     private boolean validateProjectFolder(Uri treeUri){
+        if("file".equals(treeUri.getScheme())){
+            File marker=new File(treeUri.getPath(),"project.gmcproject");
+            if(!marker.isFile())return false;
+            try(FileInputStream in=new FileInputStream(marker)){
+                ByteArrayOutputStream out=new ByteArrayOutputStream();
+                byte[] buffer=new byte[4096];int count;
+                while((count=in.read(buffer))!=-1)out.write(buffer,0,count);
+                JSONObject meta=new JSONObject(out.toString("UTF-8"));
+                return "gmc-project".equals(meta.optString("format")) && meta.optInt("version",0)>=1;
+            }catch(Exception ignored){return false;}
+        }
         Cursor cursor=null;
         try{
             String treeId=DocumentsContract.getTreeDocumentId(treeUri);
