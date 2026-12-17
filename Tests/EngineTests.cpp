@@ -135,9 +135,10 @@ int main(){
     gmc::physics::BodyState wall;wall.body.isStatic=true;wall.body.inverseMass=0.0f;wall.body.useGravity=false;wall.body.restitution=1.0f;
     contacts.AddBody(wall);
     gmc::physics::BodyState moving;moving.position={0.75f,0,0};moving.body.useGravity=false;
-    moving.body.velocity={-1,0,0};moving.body.restitution=1.0f;contacts.AddBody(moving);
+    moving.body.velocity={-1,2,0};moving.body.restitution=1.0f;moving.body.friction=0.5f;contacts.AddBody(moving);
     assert(contacts.BroadphasePairs().size()==1);contacts.Step(0.016f);
     assert(contacts.Bodies()[1].body.velocity.x>0.9f);
+    assert(contacts.Bodies()[1].body.velocity.y<1.1f); // Tangential velocity is reduced by contact friction.
     // Input state transitions.
     gmc::input::InputState input;input.Process({gmc::input::EventType::KeyDown,42,0,0});assert(input.IsKeyDown(42)&&input.WasKeyPressed(42));
     input.BeginFrame();input.Process({gmc::input::EventType::KeyUp,42,0,0});assert(!input.IsKeyDown(42)&&input.WasKeyReleased(42));
