@@ -159,6 +159,53 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     return true;
 }
 
+bool AndroidEglRenderer::CreateSpritePipeline() {
+    static constexpr char vertexSource[] =
+        "#version 300 es\\n"
+        "layout(location=0) in vec2 aPosition; layout(location=1) in vec2 aUv;\\n"
+        "uniform vec2 uViewport; uniform vec2 uCamera; uniform vec2 uZoom; uniform float uCameraRotation;\\n"
+        "uniform vec2 uPosition; uniform vec2 uSize; uniform vec2 uOrigin; uniform float uRotation;\\n"
+        "uniform vec4 uSource; uniform vec2 uTextureSize; uniform vec2 uFlip; out vec2 vUv;\\n"
+        "void main(){vec2 p=(aPosition-uOrigin)*uSize;float c=cos(uRotation),s=sin(uRotation);p=mat2(c,-s,s,c)*p+uPosition-uCamera;"
+        "c=cos(-uCameraRotation);s=sin(-uCameraRotation);p=mat2(c,-s,s,c)*p;vec2 screen=uViewport*0.5+p*uZoom;"
+        "vec2 ndc=screen/uViewport*2.0-1.0;gl_Position=vec4(ndc.x,-ndc.y,0.0,1.0);"
+        "vec2 uv=aUv;if(uFlip.x>0.5)uv.x=1.0-uv.x;if(uFlip.y>0.5)uv.y=1.0-uv.y;"
+        "vUv=(uSource.xy+uv*uSource.zw)/uTextureSize;}\\n";
+    static constexpr char fragmentSource[] =
+        "#version 300 es\\nprecision mediump float;in vec2 vUv;uniform sampler2D uTexture;uniform vec4 uTint;out vec4 outColor;"
+        "void main(){outColor=texture(uTexture,vUv)*uTint;}\\n";
+    const GLuint vs=CompileShader(GL_VERTEX_SHADER,vertexSource);
+    const GLuint fs=CompileShader(GL_FRAGMENT_SHADER,fragmentSource);
+    if(!vs||!fs){if(vs)glDeleteShader(vs);if(fs)glDeleteShader(fs);return false;}
+    spriteProgram_=glCreateProgram();
+    glAttachShader(spriteProgram_,vs);glAttachShader(spriteProgram_,fs);glLinkProgram(spriteProgram_);
+    glDeleteShader(vs);glDeleteShader(fs);
+    GLint linked=GL_FALSE;glGetProgramiv(spriteProgram_,GL_LINK_STATUS,&linked);
+    if(linked!=GL_TRUE){char message[512]{};glGetProgramInfoLog(spriteProgram_,sizeof(message),nullptr,message);Log::Write(LogLevel::Error,message);glDeleteProgram(spriteProgram_);spriteProgram_=0;return false;}
+    spriteViewportLocation_=glGetUniformLocation(spriteProgram_,"uViewport");
+    spriteCameraLocation_=glGetUniformLocation(spriteProgram_,"uCamera");
+    spriteZoomLocation_=glGetUniformLocation(spriteProgram_,"uZoom");
+    spriteCameraRotationLocation_=glGetUniformLocation(spriteProgram_,"uCameraRotation");
+    spritePositionLocation_=glGetUniformLocation(spriteProgram_,"uPosition");
+    spriteSizeLocation_=glGetUniformLocation(spriteProgram_,"uSize");
+    spriteOriginLocation_=glGetUniformLocation(spriteProgram_,"uOrigin");
+    spriteRotationLocation_=glGetUniformLocation(spriteProgram_,"uRotation");
+    spriteTintLocation_=glGetUniformLocation(spriteProgram_,"uTint");
+    spriteSourceLocation_=glGetUniformLocation(spriteProgram_,"uSource");
+    spriteTextureSizeLocation_=glGetUniformLocation(spriteProgram_,"uTextureSize");
+    spriteFlipLocation_=glGetUniformLocation(spriteProgram_,"uFlip");
+    spriteTextureLocation_=glGetUniformLocation(spriteProgram_,"uTexture");
+    static constexpr float vertices[]={0,0,0,0, 1,0,1,0, 0,1,0,1, 1,1,1,1};
+    glGenVertexArrays(1,&spriteVao_);glGenBuffers(1,&spriteVbo_);
+    if(!spriteVao_||!spriteVbo_)return false;
+    glBindVertexArray(spriteVao_);glBindBuffer(GL_ARRAY_BUFFER,spriteVbo_);
+    glBufferData(GL_ARRAY_BUFFER,sizeof(vertices),vertices,GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,4*sizeof(float),nullptr);
+    glEnableVertexAttribArray(1);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,4*sizeof(float),reinterpret_cast<void*>(2*sizeof(float)));
+    glBindVertexArray(0);
+    return glGetError()==GL_NO_ERROR;
+}
+
 bool AndroidEglRenderer::CreateShadowResources() {
     static constexpr char vsSource[] =
         "#version 300 es\n"
@@ -244,18 +291,33 @@ bool AndroidEglRenderer::Initialize(void* nativeWindow) {
     const GLubyte* version = glGetString(GL_VERSION);
     if (version) Log::Write(LogLevel::Info, reinterpret_cast<const char*>(version));
     if (!CreateScenePipeline()) { Log::Write(LogLevel::Error, "3D renderer pipeline creation failed."); Shutdown(); return false; }
+    if (!CreateSpritePipeline()) { Log::Write(LogLevel::Error, "2D sprite renderer pipeline creation failed."); Shutdown(); return false; }
     Log::Write(LogLevel::Info, "GMC ECS scene renderer initialized.");
     return true;
 }
 
 void AndroidEglRenderer::BeginFrame(const graphics::ClearColor& color) {
     submitted_.clear();
+    submittedSprites_.clear();
     glClearColor(color.r, color.g, color.b, color.a);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
 void AndroidEglRenderer::Submit(const graphics::RenderItem& item) {
     submitted_.push_back(item);
+}
+
+void AndroidEglRenderer::SubmitSprite(const graphics::SpriteRenderItem& item) {
+    if(!item.texture||!item.texture->IsValid()||!item.sprite.IsValid()||
+       !std::isfinite(item.position.x)||!std::isfinite(item.position.y))return;
+    const auto& source=item.sprite.source;
+    if(source.width>0.0f&&(source.x<0.0f||source.y<0.0f||
+       source.x+source.width>item.texture->width||source.y+source.height>item.texture->height))return;
+    submittedSprites_.push_back(item);
+}
+
+void AndroidEglRenderer::SetCamera2D(const graphics::Camera2D& camera) noexcept {
+    if(camera.IsValid())camera2D_=camera;
 }
 
 unsigned int AndroidEglRenderer::UploadTexture(const graphics::TextureData& texture) {
@@ -354,6 +416,7 @@ void AndroidEglRenderer::DrawScene() {
 
 void AndroidEglRenderer::EndFrame() {
     DrawScene();
+    DrawSprites();
 }
 
 void AndroidEglRenderer::ResetAssetCache() noexcept {
@@ -404,6 +467,7 @@ void AndroidEglRenderer::Shutdown() noexcept {
         for(auto& [key,id]:textureCache_){(void)key;if(id)glDeleteTextures(1,&id);}
         textureCache_.clear();
         DestroyScenePipeline();
+        if(spriteVbo_)glDeleteBuffers(1,&spriteVbo_);if(spriteVao_)glDeleteVertexArrays(1,&spriteVao_);if(spriteProgram_)glDeleteProgram(spriteProgram_);
     }
     if (display_ != EGL_NO_DISPLAY) eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     if (display_ != EGL_NO_DISPLAY && surface_ != EGL_NO_SURFACE) eglDestroySurface(display_, surface_);
@@ -413,9 +477,10 @@ void AndroidEglRenderer::Shutdown() noexcept {
     surface_ = EGL_NO_SURFACE;
     context_ = EGL_NO_CONTEXT;
     program_ = vao_ = vbo_ = ebo_ = 0;
+    spriteProgram_=spriteVao_=spriteVbo_=0;
     meshCache_.clear();textureCache_.clear();shadowFramebuffer_=shadowTexture_=shadowProgram_=0;
     lightSpaceLocation_=shadowMapLocation_=shadowsEnabledLocation_=cameraPositionLocation_=shadowLightMvpLocation_=-1;
     mvpLocation_ = modelLocation_ = lightLocation_ = colorLocation_ = -1;
-    submitted_.clear();
+    submitted_.clear();submittedSprites_.clear();
 }
 }
