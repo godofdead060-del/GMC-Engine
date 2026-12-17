@@ -169,6 +169,17 @@ int main(){
     assert(plyResult.success&&plyResult.vertices==3&&plyResult.triangles==1&&plyMesh.IsValid());
     assert(near(plyMesh.vertices[0].normal.z,1.0f));
     std::filesystem::remove(plyPath);
+    const std::string binaryPlyPath="gmc_test_binary_triangle.ply";
+    {std::ofstream ply(binaryPlyPath,std::ios::binary);
+     ply<<"ply\nformat binary_little_endian 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n";
+     const float vertices[]={0,0,0,1,0,0,0,1,0};ply.write(reinterpret_cast<const char*>(vertices),sizeof(vertices));
+     const unsigned char indexCount=3;const std::int32_t indices[]={0,1,2};
+     ply.write(reinterpret_cast<const char*>(&indexCount),1);
+     ply.write(reinterpret_cast<const char*>(indices),sizeof(indices));}
+    gmc::graphics::MeshData binaryPlyMesh;
+    const auto binaryPlyResult=gmc::assets::PlyImporter::Load(binaryPlyPath,binaryPlyMesh);
+    assert(binaryPlyResult.success&&binaryPlyResult.vertices==3&&binaryPlyResult.triangles==1);
+    std::filesystem::remove(binaryPlyPath);
     // Input state transitions.
     gmc::input::InputState input;input.Process({gmc::input::EventType::KeyDown,42,0,0});assert(input.IsKeyDown(42)&&input.WasKeyPressed(42));
     input.BeginFrame();input.Process({gmc::input::EventType::KeyUp,42,0,0});assert(!input.IsKeyDown(42)&&input.WasKeyReleased(42));
