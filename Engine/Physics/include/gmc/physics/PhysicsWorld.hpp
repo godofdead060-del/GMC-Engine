@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -29,6 +30,14 @@ struct BodyState {
     Collider collider{};
 };
 
+enum class CollisionPhase : std::uint8_t { Enter, Stay, Exit };
+
+struct CollisionEvent {
+    std::size_t bodyA{};
+    std::size_t bodyB{};
+    CollisionPhase phase{CollisionPhase::Enter};
+};
+
 struct RaycastHit {
     std::size_t bodyIndex{};
     float distance{};
@@ -41,9 +50,13 @@ public:
     math::Vec3 gravity{0.0f,-9.81f,0.0f};
 
     void AddBody(BodyState body) { bodies_.push_back(body); }
-    void Clear() { bodies_.clear(); }
+    void Clear() { bodies_.clear(); previousContacts_.clear(); collisionEvents_.clear(); }
     [[nodiscard]] std::size_t BodyCount() const noexcept { return bodies_.size(); }
     [[nodiscard]] const std::vector<BodyState>& Bodies() const noexcept { return bodies_; }
+    // Events are generated once per Step and remain available until the next Step.
+    [[nodiscard]] const std::vector<CollisionEvent>& CollisionEvents() const noexcept {
+        return collisionEvents_;
+    }
 
     // Ray query against every body's world-space AABB. Direction is normalized
     // internally; distance is measured in world units from the ray origin.
@@ -144,6 +157,20 @@ public:
             }
         }
         for (auto& state : bodies_) state.body.acceleration = {};
+
+        // Report stable contact lifecycle events after the solver has settled.
+        // Pair indices are deterministic because body storage is append-only.
+        std::set<std::pair<std::size_t,std::size_t>> currentContacts;
+        for (const auto& pair : BroadphasePairs()) currentContacts.insert(pair);
+        for (const auto& pair : currentContacts) {
+            collisionEvents_.push_back({pair.first, pair.second,
+                previousContacts_.contains(pair) ? CollisionPhase::Stay : CollisionPhase::Enter});
+        }
+        for (const auto& pair : previousContacts_) {
+            if (!currentContacts.contains(pair))
+                collisionEvents_.push_back({pair.first, pair.second, CollisionPhase::Exit});
+        }
+        previousContacts_ = std::move(currentContacts);
     }
 
     // Sweep-and-prune broadphase: sort on world-space X bounds and stop
@@ -170,6 +197,8 @@ public:
 
 private:
     std::vector<BodyState> bodies_;
+    std::set<std::pair<std::size_t,std::size_t>> previousContacts_;
+    std::vector<CollisionEvent> collisionEvents_;
 
     static float ClampRestitution(float value) noexcept {
         return std::isfinite(value) ? std::clamp(value, 0.0f, 1.0f) : 0.0f;
