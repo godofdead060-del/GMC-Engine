@@ -722,6 +722,36 @@ void DrawWorkspaceDockspace(const ImVec2& display) {
 
     ImGui::End();
 }
+void DrawHierarchyTreeNode(::gmc::scene::World& world,EditorState& state,ecs::Entity entity,
+                             std::vector<ecs::Entity>& visited){
+    if(std::find(visited.begin(),visited.end(),entity)!=visited.end())return;
+    visited.push_back(entity);
+    const auto* name=world.Entities().Get<scene::Name>(entity);
+    if(!name)return;
+    bool hasChildren=false;
+    for(const auto child:world.Entities().Entities()){
+        const auto* parent=world.Entities().Get<scene::Parent>(child);
+        if(parent&&parent->entity==entity){hasChildren=true;break;}
+    }
+    ImGui::PushID(static_cast<int>(entity.index));
+    ImGui::PushID(static_cast<int>(entity.generation));
+    ImGuiTreeNodeFlags flags=ImGuiTreeNodeFlags_SpanAvailWidth|
+        ImGuiTreeNodeFlags_OpenOnArrow|ImGuiTreeNodeFlags_OpenOnDoubleClick;
+    if(!hasChildren)flags|=ImGuiTreeNodeFlags_Leaf|ImGuiTreeNodeFlags_NoTreePushOnOpen;
+    const bool opened=ImGui::TreeNodeEx("##actor",flags,"%s %s",
+        world.Entities().Get<scene::MeshRendererComponent>(entity)?"[M]":"[ ]",
+        name->value.c_str());
+    if(ImGui::IsItemClicked())SelectEntity(state,entity);
+    if(opened&&hasChildren){
+        for(const auto child:world.Entities().Entities()){
+            const auto* parent=world.Entities().Get<scene::Parent>(child);
+            if(parent&&parent->entity==entity)DrawHierarchyTreeNode(world,state,child,visited);
+        }
+        ImGui::TreePop();
+    }
+    ImGui::PopID();
+    ImGui::PopID();
+}
 void DrawWorkspaceSplitters(EditorState& state,const AndroidEditorLayout& layout){
     const float w=layout.displayWidth,h=layout.displayHeight;
     auto handle=[&](const char* id,ImVec2 pos,ImVec2 size,bool horizontal,float& ratio,float sensitivity,float minRatio,float maxRatio){
@@ -798,12 +828,25 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::InputTextWithHint("##unity_hierarchy_search","Search hierarchy...",hierarchySearch,sizeof(hierarchySearch));
         ImGui::Separator();
         ImGui::BeginChild("UnityHierarchyTree",ImVec2(0,0),false);
-        for(const auto entity:world.Entities().Entities()){
-            const auto* nm=world.Entities().Get<scene::Name>(entity);if(!nm)continue;
-            if(hierarchySearch[0]&&nm->value.find(hierarchySearch)==std::string::npos)continue;
-            const std::string label=std::string(world.Entities().Get<scene::Parent>(entity)?"    ":"  ")+
-                (world.Entities().Get<scene::MeshRendererComponent>(entity)?"[M] ":"[ ] ")+nm->value+"##"+std::to_string(entity.index);
-            if(ImGui::Selectable(label.c_str(),IsSelected(state,entity)||state.selected==entity,0,ImVec2(0,38)))SelectEntity(state,entity);
+        std::vector<ecs::Entity> visitedHierarchy;
+        if(hierarchySearch[0]){
+            for(const auto entity:world.Entities().Entities()){
+                const auto* nm=world.Entities().Get<scene::Name>(entity);if(!nm)continue;
+                if(nm->value.find(hierarchySearch)==std::string::npos)continue;
+                const std::string label=std::string(world.Entities().Get<scene::MeshRendererComponent>(entity)?"[M] ":"[ ] ")+
+                    nm->value+"##filtered_"+std::to_string(entity.index);
+                if(ImGui::Selectable(label.c_str(),IsSelected(state,entity)||state.selected==entity,0,ImVec2(0,38)))SelectEntity(state,entity);
+            }
+        }else{
+            for(const auto entity:world.Entities().Entities()){
+                const auto* parent=world.Entities().Get<scene::Parent>(entity);
+                if(!parent||!world.Entities().Valid(parent->entity))
+                    DrawHierarchyTreeNode(world,state,entity,visitedHierarchy);
+            }
+            // Keep orphaned/cyclic data visible rather than silently hiding actors.
+            for(const auto entity:world.Entities().Entities())
+                if(std::find(visitedHierarchy.begin(),visitedHierarchy.end(),entity)==visitedHierarchy.end())
+                    DrawHierarchyTreeNode(world,state,entity,visitedHierarchy);
         }
         ImGui::EndChild();
         ImGui::End();
