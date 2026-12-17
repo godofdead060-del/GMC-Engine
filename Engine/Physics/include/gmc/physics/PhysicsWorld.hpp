@@ -12,6 +12,8 @@ struct Body {
     math::Vec3 acceleration{};
     float inverseMass{1.0f};
     float restitution{0.0f};
+    float friction{0.5f};
+    float linearDamping{0.0f};
     bool useGravity{true};
     bool isStatic{false};
 };
@@ -35,39 +37,44 @@ public:
     [[nodiscard]] std::size_t BodyCount() const noexcept { return bodies_.size(); }
     [[nodiscard]] const std::vector<BodyState>& Bodies() const noexcept { return bodies_; }
 
-    // Semi-implicit Euler integration followed by iterative AABB contact resolution.
-    // The solver intentionally remains small and deterministic for mobile projects.
+    // Fixed-size substeps reduce tunnelling and stabilize contact resolution.
     void Step(float dt) {
         if (!std::isfinite(dt) || !(dt > 0.0f) || dt > 0.25f) return;
+        constexpr float targetStep = 1.0f / 60.0f;
+        const int substeps = std::clamp(static_cast<int>(std::ceil(dt / targetStep)), 1, 16);
+        const float subDt = dt / static_cast<float>(substeps);
 
-        for (auto& state : bodies_) {
-            if (state.body.isStatic || state.body.inverseMass <= 0.0f) {
-                state.body.acceleration = {};
-                continue;
+        for (int step = 0; step < substeps; ++step) {
+            for (auto& state : bodies_) {
+                if (state.body.isStatic || !(state.body.inverseMass > 0.0f)) continue;
+                const math::Vec3 gravityAcceleration = state.body.useGravity ? gravity : math::Vec3{};
+                state.body.velocity += (state.body.acceleration + gravityAcceleration) * subDt;
+                const float damping = std::isfinite(state.body.linearDamping)
+                    ? std::clamp(state.body.linearDamping, 0.0f, 100.0f) : 0.0f;
+                if (damping > 0.0f) state.body.velocity *= std::exp(-damping * subDt);
+                state.position += state.body.velocity * subDt;
+
+                const float groundHeight = state.collider.localBounds.Extents().y -
+                                           state.collider.localBounds.Center().y;
+                if (state.position.y < groundHeight) {
+                    state.position.y = groundHeight;
+                    if (state.body.velocity.y < 0.0f)
+                        state.body.velocity.y = -state.body.velocity.y *
+                            ClampRestitution(state.body.restitution);
+                    const float groundFriction = ClampFriction(state.body.friction);
+                    const float frictionFactor = std::max(0.0f, 1.0f - groundFriction * 8.0f * subDt);
+                    state.body.velocity.x *= frictionFactor;
+                    state.body.velocity.z *= frictionFactor;
+                }
             }
-            state.body.acceleration += state.body.useGravity ? gravity : math::Vec3{};
-            state.body.velocity += state.body.acceleration * dt;
-            state.position += state.body.velocity * dt;
-            state.body.acceleration = {};
 
-            // A simple infinite ground plane at y=0.
-            const float groundHeight = state.collider.localBounds.Extents().y -
-                                       state.collider.localBounds.Center().y;
-            if (state.position.y < groundHeight) {
-                state.position.y = groundHeight;
-                if (state.body.velocity.y < 0.0f)
-                    state.body.velocity.y = -state.body.velocity.y *
-                        ClampRestitution(state.body.restitution);
+            constexpr int solverIterations = 6;
+            for (int iteration = 0; iteration < solverIterations; ++iteration) {
+                const auto pairs = BroadphasePairs();
+                for (const auto& [a, b] : pairs) ResolvePair(bodies_[a], bodies_[b]);
             }
         }
-
-        constexpr int solverIterations = 4;
-        for (int iteration = 0; iteration < solverIterations; ++iteration) {
-            for (std::size_t i = 0; i < bodies_.size(); ++i) {
-                for (std::size_t j = i + 1; j < bodies_.size(); ++j)
-                    ResolvePair(bodies_[i], bodies_[j]);
-            }
-        }
+        for (auto& state : bodies_) state.body.acceleration = {};
     }
 
     [[nodiscard]] std::vector<std::pair<std::size_t,std::size_t>> BroadphasePairs() const {
@@ -86,6 +93,10 @@ private:
 
     static float ClampRestitution(float value) noexcept {
         return std::isfinite(value) ? std::clamp(value, 0.0f, 1.0f) : 0.0f;
+    }
+
+    static float ClampFriction(float value) noexcept {
+        return std::isfinite(value) ? std::clamp(value, 0.0f, 2.0f) : 0.0f;
     }
 
     static Aabb WorldBounds(const BodyState& body) noexcept {
@@ -138,6 +149,24 @@ private:
         const math::Vec3 impulse = normal * impulseMagnitude;
         a.body.velocity += (-impulse) * invA;
         b.body.velocity += impulse * invB;
+
+        // Coulomb friction impulse acts along the contact tangent and is
+        // clamped by the normal impulse to avoid reversing tangential motion.
+        const math::Vec3 postNormalVelocity = b.body.velocity - a.body.velocity;
+        const math::Vec3 tangentVelocity = postNormalVelocity -
+            normal * math::Vec3::dot(postNormalVelocity, normal);
+        const float tangentLengthSquared = tangentVelocity.lengthSquared();
+        if (tangentLengthSquared > 1.0e-10f) {
+            const math::Vec3 tangent = tangentVelocity / std::sqrt(tangentLengthSquared);
+            float tangentImpulse = -math::Vec3::dot(postNormalVelocity, tangent) / invTotal;
+            const float friction = std::sqrt(ClampFriction(a.body.friction) *
+                                             ClampFriction(b.body.friction));
+            const float maximumFriction = impulseMagnitude * friction;
+            tangentImpulse = std::clamp(tangentImpulse, -maximumFriction, maximumFriction);
+            const math::Vec3 frictionImpulse = tangent * tangentImpulse;
+            a.body.velocity += (-frictionImpulse) * invA;
+            b.body.velocity += frictionImpulse * invB;
+        }
     }
 };
 
