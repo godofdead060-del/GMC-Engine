@@ -353,6 +353,8 @@ int main() {
             world.Entities().Get<gmc::scene::TransformComponent>(selected) : nullptr;
         auto* selectedMesh = validSelection ?
             world.Entities().Get<gmc::scene::MeshRendererComponent>(selected) : nullptr;
+        auto* selectedSprite = validSelection ?
+            world.Entities().Get<gmc::scene::SpriteRendererComponent>(selected) : nullptr;
 
         if (IsFileDropped() && !playing) {
             const FilePathList dropped = LoadDroppedFiles();
@@ -361,6 +363,17 @@ int main() {
                 std::string extension = assetPath.extension().string();
                 std::transform(extension.begin(), extension.end(), extension.begin(),
                     [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if(extension==".png"||extension==".jpg"||extension==".jpeg"||extension==".bmp"||extension==".tga"){
+                    Entity target=world.Entities().Valid(selected)?selected:world.CreateEntity("Sprite");
+                    auto* sprite=world.Entities().Get<gmc::scene::SpriteRendererComponent>(target);
+                    if(!sprite)sprite=&world.Entities().Add<gmc::scene::SpriteRendererComponent>(target);
+                    sprite->texturePath=assetPath.string();
+                    Image image=LoadImage(assetPath.string().c_str());
+                    if(image.data){sprite->sprite.size={static_cast<float>(image.width),static_cast<float>(image.height)};UnloadImage(image);}
+                    selected=target;
+                    console.emplace_back("Imported sprite texture: "+assetPath.filename().string());
+                    continue;
+                }
                 if (extension != ".obj" && extension != ".stl" && extension != ".ply") {
                     console.emplace_back("Unsupported file: " + assetPath.filename().string());
                     continue;
@@ -532,6 +545,24 @@ int main() {
                     if (Button("Orange", {right.x + 205, 586, 65, 28})) selectedMesh->color = {0.95f,0.42f,0.12f};
                 }
             } else Label("No mesh renderer component", static_cast<int>(right.x + 18), 562, 12, Muted);
+            if(selectedSprite){
+                Label("Sprite Renderer",static_cast<int>(right.x+18),630,13,Text);
+                if(Button(selectedSprite->sprite.visible?"Sprite: ON":"Sprite: OFF",{right.x+14,654,100,27})&&!playing)
+                    selectedSprite->sprite.visible=!selectedSprite->sprite.visible;
+                float spriteWidth=selectedSprite->sprite.size.x,spriteHeight=selectedSprite->sprite.size.y;
+                if(!playing){
+                    if(Slider("Sprite Width",spriteWidth,1,2048,right.x+14,690,rightWidth-28))selectedSprite->sprite.size.x=spriteWidth;
+                    if(Slider("Sprite Height",spriteHeight,1,2048,right.x+14,735,rightWidth-28))selectedSprite->sprite.size.y=spriteHeight;
+                    float rotation=gmc::math::degrees(selectedSprite->sprite.rotationRadians);
+                    if(Slider("Sprite Rotation",rotation,-180,180,right.x+14,780,rightWidth-28))
+                        selectedSprite->sprite.rotationRadians=gmc::math::radians(rotation);
+                }
+                Label(selectedSprite->texturePath.empty()?"No sprite texture":"Texture assigned",
+                      static_cast<int>(right.x+18),835,11,Muted);
+            }else if(Button("Add Sprite Renderer",{right.x+14,630,rightWidth-28,30})&&!playing){
+                gmc::scene::SpriteRendererComponent component;component.sprite.size={128,128};
+                selectedSprite=&world.Entities().Add<gmc::scene::SpriteRendererComponent>(selected,std::move(component));
+            }
             if (Button("Delete Entity", {right.x + 14.0f, static_cast<float>(height - 76), rightWidth - 28.0f, 32.0f}) && !playing) {
                 const auto imported = importedModels.find(selected.index);
                 if (imported != importedModels.end()) {
