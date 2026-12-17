@@ -9,6 +9,7 @@
 #include "gmc/input/InputState.hpp"
 #include "gmc/graphics/Camera.hpp"
 #include "gmc/graphics/Renderer.hpp"
+#include "gmc/graphics/Sprite2D.hpp"
 #include "gmc/graphics/Mesh.hpp"
 #include "gmc/graphics/TerrainTools.hpp"
 #include "gmc/assets/AssetScanner.hpp"
@@ -257,6 +258,28 @@ int main(){
         assert(player.Update(world,0.75f));
         assert(!player.IsPlaying()&&near(player.Time(),1.0f));
         assert(near(world.Entities().Get<gmc::scene::TransformComponent>(animated)->value.position.x,10.0f));
+    }
+    // 2D sprite validation, camera round-trip, deterministic sorting and frame animation.
+    {
+        gmc::graphics::Sprite2D sprite;sprite.texturePath="Assets/player.png";
+        sprite.source={0,0,32,32};sprite.size={2,3};sprite.sortingLayer=2;
+        assert(sprite.IsValid());
+        gmc::graphics::SpriteBatch2D batch;
+        assert(batch.Submit(7,sprite,{4,5}));
+        auto back=sprite;back.sortingLayer=1;
+        assert(batch.Submit(8,back,{0,0}));
+        auto hidden=sprite;hidden.visible=false;assert(!batch.Submit(9,hidden,{0,0}));
+        batch.Sort();assert(batch.Size()==2&&batch.Items()[0].entityIndex==8);
+        gmc::graphics::Camera2D camera;camera.position={10,20};camera.viewportSize={800,600};camera.zoom={2,2};
+        const gmc::math::Vec2 worldPoint{13,24};const auto screen=camera.WorldToScreen(worldPoint);
+        const auto roundTrip=camera.ScreenToWorld(screen);
+        assert(near(roundTrip.x,worldPoint.x)&&near(roundTrip.y,worldPoint.y));
+        gmc::graphics::SpriteAnimator2D spriteAnimation;
+        assert(spriteAnimation.SetFrames({{{0,0,16,16},0.1f},{{16,0,16,16},0.2f}},false));
+        assert(spriteAnimation.Play());assert(spriteAnimation.Update(0.15f));
+        assert(spriteAnimation.FrameIndex()==1&&spriteAnimation.CurrentFrame());
+        assert(spriteAnimation.Update(0.3f));assert(!spriteAnimation.IsPlaying()&&spriteAnimation.FrameIndex()==1);
+        assert(!spriteAnimation.SetFrames({{{0,0,-1,16},0.1f}},true));
     }
     return 0;
 }
