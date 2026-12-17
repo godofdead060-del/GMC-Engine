@@ -60,6 +60,13 @@ int main(){
     world.Entities().Get<gmc::scene::MeshRendererComponent>(entity)->roughness = 0.2f;
     world.Entities().Get<gmc::scene::MeshRendererComponent>(entity)->metallic = 0.7f;
     world.Entities().Get<gmc::scene::MeshRendererComponent>(entity)->texturePath = "Assets/textures/player.rgba";
+    gmc::scene::SpriteRendererComponent spriteComponent;
+    spriteComponent.sprite.size={64.0f,32.0f};
+    spriteComponent.sprite.tint={120,200,255,128};
+    spriteComponent.sprite.source={16.0f,8.0f,32.0f,16.0f};
+    spriteComponent.sprite.sortingLayer=3;
+    spriteComponent.texturePath="Assets/textures/ui.rgba";
+    world.Entities().Add<gmc::scene::SpriteRendererComponent>(entity,std::move(spriteComponent));
     gmc::graphics::RenderItem renderItem;renderItem.model=world.WorldMatrix(entity);renderItem.color={0.2f,0.4f,0.8f};
     assert(near(renderItem.color.y,0.4f));
     gmc::physics::Aabb a{{0,0,0},{2,2,2}},b{{1,1,1},{3,3,3}},c{{3,3,3},{4,4,4}};
@@ -88,6 +95,12 @@ int main(){
     assert(near(loadedMesh->color.z, 0.8f));
     assert(near(loadedMesh->roughness,0.2f)&&near(loadedMesh->metallic,0.7f));
     assert(loadedMesh->texturePath=="Assets/textures/player.rgba");
+    const auto* loadedSprite=loaded.Entities().Get<gmc::scene::SpriteRendererComponent>(
+        gmc::ecs::Entity{entity.index,loaded.Entities().GenerationAt(entity.index)});
+    assert(loadedSprite&&loadedSprite->texturePath=="Assets/textures/ui.rgba");
+    assert(near(loadedSprite->sprite.size.x,64.0f)&&near(loadedSprite->sprite.size.y,32.0f));
+    assert(loadedSprite->sprite.tint.r==120&&loadedSprite->sprite.tint.a==128);
+    assert(loadedSprite->sprite.sortingLayer==3&&near(loadedSprite->sprite.source.width,32.0f));
     const auto loadedParent=gmc::ecs::Entity{parent.index,loaded.Entities().GenerationAt(parent.index)};
     const auto loadedChild=gmc::ecs::Entity{child.index,loaded.Entities().GenerationAt(child.index)};
     assert(loaded.Entities().Has<gmc::scene::Parent>(loadedChild));
