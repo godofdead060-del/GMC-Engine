@@ -57,13 +57,15 @@ void SetEditorStyle() {
     s.ScrollbarSize = 22.0f;
     s.GrabMinSize = 18.0f;
     // Touch-first sizing: keep controls readable without swallowing the viewport.
-    s.ScaleAllSizes(1.28f);
-    ImGui::GetIO().FontGlobalScale = 1.38f;
+    s.ScaleAllSizes(1.22f);
+    // Android landscape panels have high pixel density; increase glyph size
+    // independently so labels remain legible without making every control huge.
+    ImGui::GetIO().FontGlobalScale = 1.72f;
 
     // Unreal-inspired dark slate editor palette with restrained orange selection.
     ImVec4* c = s.Colors;
-    c[ImGuiCol_Text]                 = ImVec4(0.91f,0.92f,0.94f,1.00f);
-    c[ImGuiCol_TextDisabled]         = ImVec4(0.48f,0.52f,0.58f,1.00f);
+    c[ImGuiCol_Text]                 = ImVec4(0.98f,0.985f,1.00f,1.00f);
+    c[ImGuiCol_TextDisabled]         = ImVec4(0.72f,0.76f,0.82f,1.00f);
     c[ImGuiCol_WindowBg]             = ImVec4(0.055f,0.067f,0.086f,1.00f);
     c[ImGuiCol_ChildBg]              = ImVec4(0.035f,0.047f,0.064f,1.00f);
     c[ImGuiCol_PopupBg]              = ImVec4(0.095f,0.104f,0.119f,0.99f);
