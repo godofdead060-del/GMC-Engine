@@ -70,8 +70,9 @@ public final class MainActivity extends NativeActivity {
             File directory = new File(getFilesDir(), "Assets/Models");
             if (!directory.exists() && !directory.mkdirs()) throw new java.io.IOException("Cannot create model asset folder");
             String displayName = getDisplayName(uri).replaceAll("[^A-Za-z0-9._-]", "_");
-            if (!displayName.toLowerCase(java.util.Locale.ROOT).endsWith(".obj")) {
-                android.util.Log.w("GMC", "Only Wavefront .obj models are currently supported: " + displayName);
+            String extension = displayName.toLowerCase(java.util.Locale.ROOT);
+            if (!(extension.endsWith(".obj") || extension.endsWith(".stl") || extension.endsWith(".ply"))) {
+                android.util.Log.w("GMC", "Supported model formats: .obj, .stl and .ply. Selected: " + displayName);
                 return;
             }
             File destination = new File(directory, System.currentTimeMillis() + "_" + displayName);
@@ -91,7 +92,7 @@ public final class MainActivity extends NativeActivity {
             }
             nativeOnModelPicked(destination.getAbsolutePath());
         } catch (Exception exception) {
-            android.util.Log.e("GMC", "Unable to import selected OBJ", exception);
+            android.util.Log.e("GMC", "Unable to import selected model", exception);
         }
     }
 }
