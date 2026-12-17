@@ -21,6 +21,20 @@
 
 namespace gmc::editor::android {
 namespace {
+std::shared_ptr<graphics::TextureData> LoadRgbaTextureAsset(const std::string& path) {
+    std::ifstream input(path,std::ios::binary);
+    unsigned char header[8]{};
+    if(!input.read(reinterpret_cast<char*>(header),8))return {};
+    const std::uint32_t width=(std::uint32_t(header[0])<<24)|(std::uint32_t(header[1])<<16)|(std::uint32_t(header[2])<<8)|header[3];
+    const std::uint32_t height=(std::uint32_t(header[4])<<24)|(std::uint32_t(header[5])<<16)|(std::uint32_t(header[6])<<8)|header[7];
+    const std::uint64_t byteCount=std::uint64_t(width)*height*4u;
+    if(byteCount==0||byteCount>64ull*1024ull*1024ull)return {};
+    auto texture=std::make_shared<graphics::TextureData>();
+    texture->width=width;texture->height=height;texture->rgba.resize(static_cast<std::size_t>(byteCount));
+    if(!input.read(reinterpret_cast<char*>(texture->rgba.data()),static_cast<std::streamsize>(byteCount))||!texture->IsValid())return {};
+    return texture;
+}
+
 void SetEditorStyle() {
     ImGuiStyle& s = ImGui::GetStyle();
      s.WindowRounding = 7.0f;
@@ -381,6 +395,30 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
     auto* mesh=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
     if(mesh){ImGui::Spacing();ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::BeginDisabled(state.playing);ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);ImGui::EndDisabled();if(!mesh->assetPath.empty())ImGui::TextWrapped("Model: %s",mesh->assetPath.c_str());if(!mesh->texturePath.empty())ImGui::TextWrapped("Texture: %s",mesh->texturePath.c_str());ImGui::BeginDisabled(state.playing);DrawTerrainBrush(state,mesh);ImGui::EndDisabled();}
     else ImGui::TextDisabled("No Mesh Renderer component");
+    auto* sprite=world.Entities().Get<scene::SpriteRendererComponent>(state.selected);
+    if(sprite){
+        ImGui::Spacing();ImGui::Separator();ImGui::Text("Sprite Renderer");
+        ImGui::BeginDisabled(state.playing);
+        ImGui::Checkbox("Sprite Visible",&sprite->sprite.visible);
+        ImGui::DragFloat2("Sprite Size",&sprite->sprite.size.x,1.0f,0.01f,8192.0f);
+        float rotationDegrees=math::degrees(sprite->sprite.rotationRadians);
+        if(ImGui::DragFloat("Sprite Rotation",&rotationDegrees,0.5f))
+            sprite->sprite.rotationRadians=math::radians(rotationDegrees);
+        ImGui::DragFloat2("Sprite Origin",&sprite->sprite.origin.x,0.01f,0.0f,1.0f);
+        ImGui::DragFloat("Sprite Depth",&sprite->sprite.depth,0.01f,-1000.0f,1000.0f);
+        ImGui::DragInt("Sorting Layer",&sprite->sprite.sortingLayer);
+        ImGui::EndDisabled();
+        if(!sprite->texturePath.empty())ImGui::TextWrapped("Sprite Texture: %s",sprite->texturePath.c_str());
+    }else{
+        ImGui::BeginDisabled(state.playing);
+        if(ImGui::Button("Add Sprite Renderer",{-1,36})){
+            scene::SpriteRendererComponent component;
+            component.sprite.size={128.0f,128.0f};
+            world.Entities().Add<scene::SpriteRendererComponent>(state.selected,std::move(component));
+            state.status="Sprite Renderer component added";
+        }
+        ImGui::EndDisabled();
+    }
     ImGui::BeginDisabled(state.playing);
     if(ImGui::Button("Duplicate Object",{ -1,52})){
         const auto source=state.selected;
@@ -392,6 +430,7 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
         if(sourceTransform)world.Entities().Get<scene::TransformComponent>(copy)->value=sourceTransform->value;
         if(auto* copyTransform=world.Entities().Get<scene::TransformComponent>(copy))copyTransform->value.position.x+=1.0f;
         if(sourceMesh)world.Entities().Add<scene::MeshRendererComponent>(copy,*sourceMesh);
+        if(const auto* sourceSprite=world.Entities().Get<scene::SpriteRendererComponent>(source))world.Entities().Add<scene::SpriteRendererComponent>(copy,*sourceSprite);
         if(const auto* parent=world.Entities().Get<scene::Parent>(source))world.SetParent(copy,parent->entity);
         state.selected=copy;state.status="Object duplicated";
     }
@@ -985,6 +1024,20 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                             world.Entities().Get<scene::MeshRendererComponent>(state.selected):nullptr;
                         state.status=target&&scene::MaterialSerializer::Load(*target,fullPath)?
                             "Material applied: "+name:"Select a mesh and choose a valid material asset";
+                    }
+                    if(ext==".rgba"&&ImGui::SmallButton(("Apply Sprite##"+fullPath).c_str())&&!state.playing){
+                        auto texture=LoadRgbaTextureAsset(fullPath);
+                        if(!texture)state.status="Sprite texture could not be decoded";
+                        else{
+                            auto targetEntity=state.selected;
+                            if(!world.Entities().Valid(targetEntity))targetEntity=world.CreateEntity("Sprite");
+                            auto* component=world.Entities().Get<scene::SpriteRendererComponent>(targetEntity);
+                            if(!component)component=&world.Entities().Add<scene::SpriteRendererComponent>(targetEntity);
+                            component->texture=std::move(texture);component->texturePath=fullPath;
+                            component->sprite.size={static_cast<float>(component->texture->width),static_cast<float>(component->texture->height)};
+                            state.selected=targetEntity;state.selection={targetEntity};
+                            state.status="Sprite texture applied: "+name;
+                        }
                     }
                     if(ext==".rgba"&&ImGui::SmallButton(("Apply Texture##"+fullPath).c_str())&&!state.playing){
                         std::ifstream input(fullPath,std::ios::binary);
