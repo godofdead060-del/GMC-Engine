@@ -428,40 +428,48 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
         state.orbitDistance*std::cos(state.orbitPitch)*std::sin(state.orbitYaw),
         state.orbitDistance*std::sin(state.orbitPitch),
         state.orbitDistance*std::cos(state.orbitPitch)*std::cos(state.orbitYaw)};
-    // The Android renderer currently draws the 3D scene across the full surface;
-    // project gizmo coordinates against that same full-surface viewport.
-    const float aspect=std::max(0.1f,w/std::max(1.0f,h));
+    // Match the exact scene viewport used by the renderer, grid and touch picking.
+    // Using the full device surface here offsets the gizmo whenever editor panels
+    // reserve space around the viewport.
+    const float viewWidth=viewRight-viewLeft;
+    const float viewHeight=viewBottom-viewTop;
+    if(viewWidth<80.0f||viewHeight<80.0f)return;
+    const float aspect=std::max(0.1f,viewWidth/viewHeight);
     const auto vp=math::Mat4::perspective(math::radians(55.0f),aspect,0.1f,100.0f)*
                   math::Mat4::lookAt(camera,state.cameraTarget,{0,1,0});
     const auto worldPos=world.WorldMatrix(state.selected).transformPoint({0,0,0});
     const auto ndc=vp.transformPoint(worldPos);
-    if(ndc.z>1.0f||ndc.z< -1.0f)return;
-    const ImVec2 center{(ndc.x*0.5f+0.5f)*w,
-                        (1.0f-(ndc.y*0.5f+0.5f))*h};
+    if(ndc.z>1.0f||ndc.z< -1.0f||ndc.x< -1.0f||ndc.x>1.0f||ndc.y< -1.0f||ndc.y>1.0f)return;
+    const ImVec2 center{viewLeft+(ndc.x*0.5f+0.5f)*viewWidth,
+                        viewTop+(1.0f-(ndc.y*0.5f+0.5f))*viewHeight};
     const math::Vec3 axes[3]={{1,0,0},{0,1,0},{0,0,1}};
     const ImU32 colors[3]={IM_COL32(245,75,75,255),IM_COL32(90,225,120,255),IM_COL32(80,155,255,255)};
     ImVec2 directions[3]{};
     for(int i=0;i<3;++i){
         const auto projected=vp.transformPoint(worldPos+axes[i]);
-        ImVec2 delta{(projected.x-ndc.x)*(viewRight-viewLeft)*0.5f,
-                     -(projected.y-ndc.y)*(viewBottom-viewTop)*0.5f};
+        ImVec2 delta{(projected.x-ndc.x)*viewWidth*0.5f,
+                     -(projected.y-ndc.y)*viewHeight*0.5f};
         const float len=std::sqrt(delta.x*delta.x+delta.y*delta.y);
         if(len<0.001f)delta=ImVec2(i==0?1.0f:(i==1?0.0f:-0.7f),i==1?-1.0f:(i==2?-0.7f:0.0f));
         else delta=ImVec2(delta.x/len,delta.y/len);
         directions[i]=delta;
     }
 
-    const ImVec2 windowPos{std::clamp(center.x-140.0f,0.0f,std::max(0.0f,w-280.0f)),
-                           std::clamp(center.y-140.0f,0.0f,std::max(0.0f,h-280.0f))};
+    const float gizmoSize=std::min(280.0f,std::min(viewWidth,viewHeight));
+    const float halfGizmo=gizmoSize*0.5f;
+    const ImVec2 windowPos{
+        std::clamp(center.x-halfGizmo,viewLeft,std::max(viewLeft,viewRight-gizmoSize)),
+        std::clamp(center.y-halfGizmo,viewTop,std::max(viewTop,viewBottom-gizmoSize))};
     ImGui::SetNextWindowPos(windowPos,ImGuiCond_Always);
-    ImGui::SetNextWindowSize({280.0f,280.0f},ImGuiCond_Always);
+    ImGui::SetNextWindowSize({gizmoSize,gizmoSize},ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,{0.0f,0.0f});
     ImGui::Begin("Viewport Transform Gizmo",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|ImGuiWindowFlags_NoFocusOnAppearing);
-    const ImVec2 localCenter{140.0f,140.0f};
+    const ImVec2 localCenter{halfGizmo,halfGizmo};
     auto* draw=ImGui::GetWindowDrawList();
     for(int i=0;i<3;++i){
-        const ImVec2 end{localCenter.x+directions[i].x*102.0f,localCenter.y+directions[i].y*102.0f};
+        const float axisLength=std::max(24.0f,halfGizmo-38.0f);
+        const ImVec2 end{localCenter.x+directions[i].x*axisLength,localCenter.y+directions[i].y*axisLength};
         draw->AddLine({windowPos.x+localCenter.x,windowPos.y+localCenter.y},
                       {windowPos.x+end.x,windowPos.y+end.y},colors[i],7.0f);
         ImGui::SetCursorPos({end.x-27.0f,end.y-27.0f});
