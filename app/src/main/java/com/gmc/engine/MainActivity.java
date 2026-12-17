@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
         section("PROJECT LOCATION");TextView loc=text("App storage / Documents / GMCProjects",12,0xffaab7cc);root.addView(loc);
         button("Create Project",()->createProject(nameInput.getText().toString(),templates[chosen[0]]));button("Back",()->showHome());
     }
-    private void createProject(String raw,String template){String n=raw.trim();if(n.isEmpty()){nameInput.setError("Enter a project name");return;}if(n.contains("/")||n.contains("\\\\")||n.contains(":")||n.contains("*")||n.contains("?")||n.contains("\\"")||n.contains("<")||n.contains(">")||n.contains("|")){nameInput.setError("Use a simple project name");return;}
+    private void createProject(String raw,String template){String n=raw.trim();if(n.isEmpty()){nameInput.setError("Enter a project name");return;}if(n.contains("/")||n.indexOf(92)>=0||n.contains(":")||n.contains("*")||n.contains("?")||n.indexOf(34)>=0||n.contains("<")||n.contains(">")||n.contains("|")){nameInput.setError("Use a simple project name");return;}
         File base=getExternalFilesDir("GMCProjects");if(base==null)base=new File(getFilesDir(),"GMCProjects");File dir=new File(base,n);if(dir.exists()){nameInput.setError("A project with this name already exists");return;}
         try{if(!dir.mkdirs())throw new IOException("Cannot create project folder");new File(dir,"Assets").mkdirs();new File(dir,"Scenes").mkdirs();new File(dir,"Scripts").mkdirs();new File(dir,"Config").mkdirs();
             JSONObject meta=new JSONObject();meta.put("format","gmc-project");meta.put("version",1);meta.put("name",n);meta.put("template",template);meta.put("created",System.currentTimeMillis());write(new File(dir,"project.gmcproject"),meta.toString(2));
