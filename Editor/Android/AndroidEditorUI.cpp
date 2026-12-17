@@ -129,7 +129,7 @@ void ApplyMaterialPreset(scene::MeshRendererComponent& mesh,int preset){
     default: break;
     }
 }
-void DrawMaterialEditor(scene::MeshRendererComponent& mesh,const std::string& scenePath,std::string* status=nullptr){
+void DrawMaterialEditor(scene::MeshRendererComponent& mesh,const std::string& projectPath,std::string* status=nullptr){
     ImGui::Separator();
     ImGui::Text("PBR MATERIAL");
     ImGui::ColorEdit3("Base color",&mesh.color.x);
@@ -158,7 +158,7 @@ void DrawMaterialEditor(scene::MeshRendererComponent& mesh,const std::string& sc
         }
         return result.empty()?std::string("Material"):result;
     };
-    const auto materialDirectory=std::filesystem::path(scenePath).parent_path()/"Assets"/"Materials";
+    const auto materialDirectory=std::filesystem::path(projectPath).parent_path()/"Assets"/"Materials";
     const auto materialFile=materialDirectory/(safeName(materialName)+".gmcmtl");
     const float materialButton=(ImGui::GetContentRegionAvail().x-8.0f)*0.5f;
     if(ImGui::Button("Save Material",{materialButton,42})){
@@ -885,7 +885,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             if(mesh){
                 ImGui::Separator();ImGui::Text("Mesh Renderer");
                 ImGui::Checkbox("Enabled",&mesh->visible);
-                DrawMaterialEditor(*mesh,scenePath,&state.status);
+                DrawMaterialEditor(*mesh,projectPath,&state.status);
                 DrawTerrainBrush(state,mesh);
             }
             ImGui::EndDisabled();
@@ -905,7 +905,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         if(ImGui::SmallButton("+ Import Texture"))state.requestTextureImport=true;
         ImGui::Separator();
         namespace fs = std::filesystem;
-        const fs::path assetsRoot=fs::path(scenePath).parent_path()/"Assets";
+        const fs::path assetsRoot=fs::path(projectPath).parent_path()/"Assets";
         static fs::path currentAssetDirectory;
         static std::string selectedAssetPath;
         static char assetSearch[96]{};
@@ -1124,7 +1124,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                         if(ImGui::Button(plus.c_str(),{halfWidth,52}))applyAxis(axis,1.0f);
                     }
                 }
-                if(mesh){ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::Checkbox("Visible",&mesh->visible);DrawMaterialEditor(*mesh,scenePath,&state.status);DrawTerrainBrush(state,mesh);}
+                if(mesh){ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::Checkbox("Visible",&mesh->visible);DrawMaterialEditor(*mesh,projectPath,&state.status);DrawTerrainBrush(state,mesh);}
                 ImGui::EndDisabled();
                 if(ImGui::Button("Duplicate",{ImGui::GetContentRegionAvail().x*0.48f,58})&&!state.playing){
                     const auto source=state.selected;const auto* sn=world.Entities().Get<scene::Name>(source);
