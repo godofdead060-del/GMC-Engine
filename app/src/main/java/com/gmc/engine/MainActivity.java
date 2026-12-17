@@ -70,12 +70,30 @@ public final class MainActivity extends NativeActivity {
             File directory = new File(getFilesDir(), "Assets/Models");
             if (!directory.exists() && !directory.mkdirs()) throw new java.io.IOException("Cannot create model asset folder");
             String displayName = getDisplayName(uri).replaceAll("[^A-Za-z0-9._-]", "_");
-            if (!displayName.toLowerCase(java.util.Locale.ROOT).endsWith(".obj")) displayName += ".obj";
+            if (!displayName.toLowerCase(java.util.Locale.ROOT).endsWith(".obj")) {
+                android.util.Log.w("GMC", "Only Wavefront .obj models are currently supported: " + displayName);
+                return;
+            }
             File destination = new File(directory, System.currentTimeMillis() + "_" + displayName);
             try (FileOutputStream output = new FileOutputStream(destination)) {
                 byte[] buffer = new byte[16384];
                 int count;
-                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                long total = 0;
+                while ((count = input.read(buffer)) != -1) {
+                    total += count;
+                    if (total > 48L * 1024L * 1024L) {
+                        output.close();
+                        destination.delete();
+                        android.util.Log.w("GMC", "Model exceeds 48 MiB import limit");
+                        return;
+                    }
+                    output.write(buffer, 0, count);
+                }
+                if (total == 0) {
+                    destination.delete();
+                    android.util.Log.w("GMC", "Selected model file is empty");
+                    return;
+                }
             }
             nativeOnModelPicked(destination.getAbsolutePath());
         } catch (Exception exception) {
