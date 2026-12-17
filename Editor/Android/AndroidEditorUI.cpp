@@ -15,6 +15,8 @@
 #include <cctype>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
+#include <cstdint>
 #include <system_error>
 
 namespace gmc::editor::android {
@@ -983,6 +985,42 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                             world.Entities().Get<scene::MeshRendererComponent>(state.selected):nullptr;
                         state.status=target&&scene::MaterialSerializer::Load(*target,fullPath)?
                             "Material applied: "+name:"Select a mesh and choose a valid material asset";
+                    }
+                    if(ext==".rgba"&&ImGui::SmallButton(("Apply Texture##"+fullPath).c_str())&&!state.playing){
+                        std::ifstream input(fullPath,std::ios::binary);
+                        unsigned char header[8]{};
+                        if(!input.read(reinterpret_cast<char*>(header),8)){
+                            state.status="Texture asset header is invalid";
+                        }else{
+                            const std::uint32_t width=(std::uint32_t(header[0])<<24)|
+                                (std::uint32_t(header[1])<<16)|(std::uint32_t(header[2])<<8)|header[3];
+                            const std::uint32_t height=(std::uint32_t(header[4])<<24)|
+                                (std::uint32_t(header[5])<<16)|(std::uint32_t(header[6])<<8)|header[7];
+                            const std::uint64_t byteCount=std::uint64_t(width)*height*4u;
+                            if(byteCount==0||byteCount>64ull*1024ull*1024ull){
+                                state.status="Texture dimensions exceed the supported limit";
+                            }else{
+                                auto texture=std::make_shared<graphics::TextureData>();
+                                texture->width=width;texture->height=height;
+                                texture->rgba.resize(static_cast<std::size_t>(byteCount));
+                                if(!input.read(reinterpret_cast<char*>(texture->rgba.data()),static_cast<std::streamsize>(byteCount))||!texture->IsValid()){
+                                    state.status="Texture asset data is invalid";
+                                }else{
+                                    auto targetEntity=state.selected;
+                                    if(!world.Entities().Valid(targetEntity)||
+                                       !world.Entities().Has<scene::MeshRendererComponent>(targetEntity)){
+                                        targetEntity=world.CreateEntity("Textured Object");
+                                        scene::MeshRendererComponent component;
+                                        component.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());
+                                        world.Entities().Add<scene::MeshRendererComponent>(targetEntity,std::move(component));
+                                    }
+                                    auto* component=world.Entities().Get<scene::MeshRendererComponent>(targetEntity);
+                                    component->albedoTexture=std::move(texture);component->texturePath=fullPath;
+                                    state.selected=targetEntity;state.selection={targetEntity};
+                                    state.status="Texture applied: "+name;
+                                }
+                            }
+                        }
                     }
                 }
             }
