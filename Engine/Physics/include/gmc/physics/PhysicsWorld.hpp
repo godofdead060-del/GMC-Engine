@@ -29,6 +29,13 @@ struct BodyState {
     Collider collider{};
 };
 
+struct RaycastHit {
+    std::size_t bodyIndex{};
+    float distance{};
+    math::Vec3 position{};
+    math::Vec3 normal{};
+};
+
 class PhysicsWorld {
 public:
     math::Vec3 gravity{0.0f,-9.81f,0.0f};
@@ -37,6 +44,67 @@ public:
     void Clear() { bodies_.clear(); }
     [[nodiscard]] std::size_t BodyCount() const noexcept { return bodies_.size(); }
     [[nodiscard]] const std::vector<BodyState>& Bodies() const noexcept { return bodies_; }
+
+    // Ray query against every body's world-space AABB. Direction is normalized
+    // internally; distance is measured in world units from the ray origin.
+    [[nodiscard]] bool Raycast(math::Vec3 origin, math::Vec3 direction,
+                               float maxDistance, RaycastHit& hit) const noexcept {
+        if (!std::isfinite(origin.x) || !std::isfinite(origin.y) ||
+            !std::isfinite(origin.z) || !std::isfinite(maxDistance) ||
+            !(maxDistance >= 0.0f) || !std::isfinite(direction.x) ||
+            !std::isfinite(direction.y) || !std::isfinite(direction.z) ||
+            direction.lengthSquared() <= 1.0e-12f) return false;
+        direction = direction.normalized();
+        float closest = maxDistance;
+        bool found = false;
+        RaycastHit candidate{};
+        for (std::size_t index = 0; index < bodies_.size(); ++index) {
+            const Aabb bounds = WorldBounds(bodies_[index]);
+            if (!bounds.IsValid()) continue;
+            const float origins[3]{origin.x, origin.y, origin.z};
+            const float directions[3]{direction.x, direction.y, direction.z};
+            const float mins[3]{bounds.min.x, bounds.min.y, bounds.min.z};
+            const float maxs[3]{bounds.max.x, bounds.max.y, bounds.max.z};
+            float enter = 0.0f, leave = closest;
+            math::Vec3 enterNormal{};
+            bool intersects = true;
+            for (int axis = 0; axis < 3; ++axis) {
+                if (std::abs(directions[axis]) <= 1.0e-8f) {
+                    if (origins[axis] < mins[axis] || origins[axis] > maxs[axis]) {
+                        intersects = false;
+                        break;
+                    }
+                    continue;
+                }
+                float nearT = (mins[axis] - origins[axis]) / directions[axis];
+                float farT = (maxs[axis] - origins[axis]) / directions[axis];
+                float normalSign = -1.0f;
+                if (nearT > farT) {
+                    std::swap(nearT, farT);
+                    normalSign = 1.0f;
+                }
+                if (nearT > enter) {
+                    enter = nearT;
+                    enterNormal = axis == 0 ? math::Vec3{normalSign, 0, 0} :
+                        axis == 1 ? math::Vec3{0, normalSign, 0} :
+                                    math::Vec3{0, 0, normalSign};
+                }
+                leave = std::min(leave, farT);
+                if (enter > leave) {
+                    intersects = false;
+                    break;
+                }
+            }
+            if (!intersects || leave < 0.0f || enter > closest) continue;
+            const float distance = std::max(0.0f, enter);
+            if (distance > closest) continue;
+            closest = distance;
+            candidate = {index, distance, origin + direction * distance, enterNormal};
+            found = true;
+        }
+        if (found) hit = candidate;
+        return found;
+    }
 
     // Fixed-size substeps reduce tunnelling and stabilize contact resolution.
     void Step(float dt) {
