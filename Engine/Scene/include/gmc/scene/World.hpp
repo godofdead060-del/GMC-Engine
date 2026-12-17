@@ -3,6 +3,7 @@
 #include "gmc/math/Math.hpp"
 #include "gmc/graphics/Mesh.hpp"
 #include "gmc/graphics/Texture.hpp"
+#include "gmc/graphics/Sprite2D.hpp"
 #include <memory>
 #include <string>
 #include <utility>
@@ -22,6 +23,11 @@ struct MeshRendererComponent {
     std::string texturePath;
     float roughness{0.55f};
     float metallic{0.0f};
+};
+struct SpriteRendererComponent {
+    graphics::Sprite2D sprite{};
+    std::shared_ptr<graphics::TextureData> texture{};
+    std::string texturePath;
 };
 struct Parent { ecs::Entity entity{}; };
 struct Children { std::vector<ecs::Entity> entities; };
