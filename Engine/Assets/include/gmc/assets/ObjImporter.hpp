@@ -48,6 +48,11 @@ public:
 
         while (std::getline(input, line)) {
             ++lineNumber;
+            // Bound untrusted model complexity before it can exhaust mobile memory.
+            if (line.size() > 1024u * 1024u)
+                return Failure(lineNumber, "line exceeds 1 MiB safety limit");
+            if (lineNumber > 5000000u)
+                return Failure(lineNumber, "OBJ exceeds 5 million line safety limit");
             std::istringstream row(line);
             std::string kind;
             if (!(row >> kind) || kind.starts_with('#')) continue;
@@ -56,17 +61,23 @@ public:
                 math::Vec3 value;
                 if (!(row >> value.x >> value.y >> value.z) || !Finite(value))
                     return Failure(lineNumber, "invalid position");
+                if (positions.size() >= 1500000u)
+                    return Failure(lineNumber, "OBJ exceeds 1.5 million position limit");
                 positions.push_back(value);
             } else if (kind == "vt") {
                 math::Vec2 value;
                 if (!(row >> value.x >> value.y) ||
                     !std::isfinite(value.x) || !std::isfinite(value.y))
                     return Failure(lineNumber, "invalid texture coordinate");
+                if (texcoords.size() >= 2000000u)
+                    return Failure(lineNumber, "OBJ exceeds 2 million texture-coordinate limit");
                 texcoords.push_back(value);
             } else if (kind == "vn") {
                 math::Vec3 value;
                 if (!(row >> value.x >> value.y >> value.z) || !Finite(value))
                     return Failure(lineNumber, "invalid normal");
+                if (normals.size() >= 2000000u)
+                    return Failure(lineNumber, "OBJ exceeds 2 million normal limit");
                 normals.push_back(value.normalized());
             } else if (kind == "f") {
                 std::vector<std::uint32_t> face;
@@ -103,6 +114,8 @@ public:
                 if (face.size() < 3)
                     return Failure(lineNumber, "face must contain at least three vertices");
                 for (std::size_t i = 1; i + 1 < face.size(); ++i) {
+                    if (candidate.indices.size() > 6000000u - 3u)
+                        return Failure(lineNumber, "OBJ exceeds 2 million triangle safety limit");
                     candidate.indices.push_back(face[0]);
                     candidate.indices.push_back(face[i]);
                     candidate.indices.push_back(face[i + 1]);
