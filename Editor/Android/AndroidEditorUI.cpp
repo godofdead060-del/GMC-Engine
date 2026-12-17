@@ -1283,7 +1283,12 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 ImGui::EndChild();
             }
         }else if(state.mobilePanel==2){
-            ImGui::TextDisabled("PROJECT CONTENT  |  MODELS  TEXTURES  AUDIO  OTHER");
+            ImGui::TextDisabled("PROJECT CONTENT  |  3D MODELS  TEXTURES  AUDIO");
+            const float importHalf=(ImGui::GetContentRegionAvail().x-10.0f)*0.5f;
+            if(ImGui::Button("IMPORT 3D MODEL",{importHalf,64.0f})&&!state.playing)state.requestModelImport=true;
+            ImGui::SameLine();
+            if(ImGui::Button("IMPORT TEXTURE",{importHalf,64.0f})&&!state.playing)state.requestTextureImport=true;
+            ImGui::TextDisabled("Supported 3D formats: OBJ, STL and PLY");
             ImGui::BeginChild("MobileAssetsList",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
             namespace fs = std::filesystem;
             std::error_code fsError;
