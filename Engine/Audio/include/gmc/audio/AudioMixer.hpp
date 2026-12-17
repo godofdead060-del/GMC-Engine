@@ -34,10 +34,10 @@ public:
         if(!clip||!clip->IsValid())return {};
         for(std::uint32_t i=0;i<voices_.size();++i)if(!voices_[i].active){
             auto& v=voices_[i];v.clip=std::move(clip);v.cursor=0.0;v.volume=Clamp(volume,0,1);
-            v.pan=Clamp(pan,-1,1);v.loop=loop;v.active=true;return {i,v.generation};
+            v.pan=Clamp(pan,-1,1);v.pitch=1.0f;v.loop=loop;v.paused=false;v.active=true;return {i,v.generation};
         }
         Voice voice;voice.clip=std::move(clip);voice.volume=Clamp(volume,0,1);
-        voice.pan=Clamp(pan,-1,1);voice.loop=loop;voice.active=true;
+        voice.pan=Clamp(pan,-1,1);voice.pitch=1.0f;voice.loop=loop;voice.active=true;
         voices_.push_back(std::move(voice));
         return {static_cast<std::uint32_t>(voices_.size()-1),voices_.back().generation};
     }
@@ -50,6 +50,29 @@ public:
         auto* v=Find(handle);if(!v||!std::isfinite(volume))return false;
         v->volume=Clamp(volume,0,1);return true;
     }
+    bool SetPan(VoiceHandle handle,float pan) noexcept {
+        auto* v=Find(handle);if(!v||!std::isfinite(pan))return false;
+        v->pan=Clamp(pan,-1,1);return true;
+    }
+    bool SetPitch(VoiceHandle handle,float pitch) noexcept {
+        auto* v=Find(handle);if(!v||!std::isfinite(pitch)||pitch<0.25f||pitch>4.0f)return false;
+        v->pitch=pitch;return true;
+    }
+    bool SetLooping(VoiceHandle handle,bool loop) noexcept {
+        auto* v=Find(handle);if(!v)return false;
+        v->loop=loop;return true;
+    }
+    bool Pause(VoiceHandle handle) noexcept {
+        auto* v=Find(handle);if(!v)return false;
+        v->paused=true;return true;
+    }
+    bool Resume(VoiceHandle handle) noexcept {
+        auto* v=Find(handle);if(!v)return false;
+        v->paused=false;return true;
+    }
+    [[nodiscard]] bool IsPaused(VoiceHandle handle) const noexcept {
+        const auto* v=Find(handle);return v&&v->paused;
+    }
     bool IsPlaying(VoiceHandle handle) const noexcept {
         const auto* v=Find(handle);return v&&v->active;
     }
@@ -59,10 +82,10 @@ public:
         if(!output)return;
         std::fill(output,output+frames*2,0.0f);
         for(auto& voice:voices_){
-            if(!voice.active||!voice.clip||!voice.clip->IsValid())continue;
+            if(!voice.active||voice.paused||!voice.clip||!voice.clip->IsValid())continue;
             const auto& clip=*voice.clip;
             const std::size_t count=clip.FrameCount();
-            const double step=static_cast<double>(clip.sampleRate)/outputRate_;
+            const double step=static_cast<double>(clip.sampleRate)/outputRate_*voice.pitch;
             const float leftGain=voice.volume*(voice.pan>0?1.0f-voice.pan:1.0f);
             const float rightGain=voice.volume*(voice.pan<0?1.0f+voice.pan:1.0f);
             for(std::size_t frame=0;frame<frames;++frame){
@@ -97,8 +120,8 @@ private:
     struct Voice {
         std::shared_ptr<const AudioClip> clip;
         double cursor{};
-        float volume{1.0f},pan{};
-        bool loop{},active{};
+        float volume{1.0f},pan{},pitch{1.0f};
+        bool loop{},active{},paused{};
         std::uint32_t generation{1};
     };
     std::vector<Voice> voices_;
