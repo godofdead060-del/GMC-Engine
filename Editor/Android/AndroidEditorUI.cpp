@@ -1,4 +1,5 @@
 #include "AndroidEditorUI.hpp"
+#include "AndroidEditorLayout.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
 #include "gmc/scene/MaterialSerializer.hpp"
 #include "gmc/scene/ProjectSerializer.hpp"
@@ -18,38 +19,38 @@ namespace gmc::editor::android {
 namespace {
 void SetEditorStyle() {
     ImGuiStyle& s = ImGui::GetStyle();
-    s.WindowRounding = 5.0f;
-    s.ChildRounding = 4.0f;
-    s.FrameRounding = 3.0f;
-    s.PopupRounding = 4.0f;
-    s.ScrollbarRounding = 5.0f;
-    s.GrabRounding = 3.0f;
-    s.TabRounding = 3.0f;
+     s.WindowRounding = 7.0f;
+    s.ChildRounding = 6.0f;
+    s.FrameRounding = 5.0f;
+    s.PopupRounding = 6.0f;
+    s.ScrollbarRounding = 7.0f;
+    s.GrabRounding = 5.0f;
+    s.TabRounding = 5.0f;
     s.WindowBorderSize = 1.0f;
     s.ChildBorderSize = 1.0f;
     s.FrameBorderSize = 0.0f;
     s.PopupBorderSize = 1.0f;
-    s.WindowPadding = ImVec2(10.0f, 8.0f);
-    s.FramePadding = ImVec2(10.0f, 8.0f);
-    s.ItemSpacing = ImVec2(8.0f, 7.0f);
-    s.ItemInnerSpacing = ImVec2(7.0f, 5.0f);
-    s.ScrollbarSize = 18.0f;
-    s.GrabMinSize = 12.0f;
-    // Scale controls for touch while keeping enough room for the viewport.
-    s.ScaleAllSizes(1.22f);
-    ImGui::GetIO().FontGlobalScale = 1.28f;
+     s.WindowPadding = ImVec2(12.0f, 10.0f);
+    s.FramePadding = ImVec2(12.0f, 10.0f);
+    s.ItemSpacing = ImVec2(10.0f, 9.0f);
+    s.ItemInnerSpacing = ImVec2(8.0f, 7.0f);
+    s.ScrollbarSize = 22.0f;
+    s.GrabMinSize = 18.0f;
+    // Touch-first sizing: keep controls readable without swallowing the viewport.
+    s.ScaleAllSizes(1.28f);
+    ImGui::GetIO().FontGlobalScale = 1.38f;
 
     // Unreal-inspired dark slate editor palette with restrained orange selection.
     ImVec4* c = s.Colors;
     c[ImGuiCol_Text]                 = ImVec4(0.91f,0.92f,0.94f,1.00f);
     c[ImGuiCol_TextDisabled]         = ImVec4(0.48f,0.52f,0.58f,1.00f);
-    c[ImGuiCol_WindowBg]             = ImVec4(0.075f,0.082f,0.095f,1.00f);
-    c[ImGuiCol_ChildBg]              = ImVec4(0.055f,0.061f,0.072f,1.00f);
+    c[ImGuiCol_WindowBg]             = ImVec4(0.055f,0.067f,0.086f,1.00f);
+    c[ImGuiCol_ChildBg]              = ImVec4(0.035f,0.047f,0.064f,1.00f);
     c[ImGuiCol_PopupBg]              = ImVec4(0.095f,0.104f,0.119f,0.99f);
     c[ImGuiCol_Border]               = ImVec4(0.17f,0.19f,0.22f,1.00f);
     c[ImGuiCol_BorderShadow]         = ImVec4(0.00f,0.00f,0.00f,0.00f);
-    c[ImGuiCol_FrameBg]              = ImVec4(0.12f,0.13f,0.15f,1.00f);
-    c[ImGuiCol_FrameBgHovered]       = ImVec4(0.19f,0.20f,0.22f,1.00f);
+    c[ImGuiCol_FrameBg]              = ImVec4(0.105f,0.125f,0.155f,1.00f);
+    c[ImGuiCol_FrameBgHovered]       = ImVec4(0.17f,0.22f,0.29f,1.00f);
     c[ImGuiCol_FrameBgActive]        = ImVec4(0.22f,0.23f,0.25f,1.00f);
     c[ImGuiCol_TitleBg]              = ImVec4(0.055f,0.061f,0.071f,1.00f);
     c[ImGuiCol_TitleBgActive]        = ImVec4(0.105f,0.115f,0.130f,1.00f);
@@ -59,15 +60,15 @@ void SetEditorStyle() {
     c[ImGuiCol_ScrollbarGrab]        = ImVec4(0.24f,0.26f,0.29f,1.00f);
     c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.33f,0.35f,0.38f,1.00f);
     c[ImGuiCol_ScrollbarGrabActive]  = ImVec4(0.42f,0.44f,0.47f,1.00f);
-    c[ImGuiCol_CheckMark]            = ImVec4(1.00f,0.53f,0.18f,1.00f);
-    c[ImGuiCol_SliderGrab]           = ImVec4(0.86f,0.42f,0.14f,1.00f);
-    c[ImGuiCol_SliderGrabActive]     = ImVec4(1.00f,0.57f,0.22f,1.00f);
+    c[ImGuiCol_CheckMark]            = ImVec4(0.18f,0.62f,0.98f,1.00f);
+    c[ImGuiCol_SliderGrab]           = ImVec4(0.12f,0.48f,0.82f,1.00f);
+    c[ImGuiCol_SliderGrabActive]     = ImVec4(0.30f,0.72f,1.00f,1.00f);
     c[ImGuiCol_Button]               = ImVec4(0.16f,0.17f,0.19f,1.00f);
     c[ImGuiCol_ButtonHovered]        = ImVec4(0.25f,0.26f,0.28f,1.00f);
     c[ImGuiCol_ButtonActive]         = ImVec4(0.36f,0.22f,0.13f,1.00f);
-    c[ImGuiCol_Header]               = ImVec4(0.30f,0.17f,0.10f,1.00f);
-    c[ImGuiCol_HeaderHovered]        = ImVec4(0.43f,0.24f,0.13f,1.00f);
-    c[ImGuiCol_HeaderActive]         = ImVec4(0.55f,0.30f,0.15f,1.00f);
+    c[ImGuiCol_Header]               = ImVec4(0.10f,0.28f,0.43f,1.00f);
+    c[ImGuiCol_HeaderHovered]        = ImVec4(0.13f,0.38f,0.58f,1.00f);
+    c[ImGuiCol_HeaderActive]         = ImVec4(0.16f,0.49f,0.76f,1.00f);
     c[ImGuiCol_Separator]            = ImVec4(0.18f,0.20f,0.23f,1.00f);
     c[ImGuiCol_SeparatorHovered]     = ImVec4(0.75f,0.38f,0.16f,1.00f);
     c[ImGuiCol_SeparatorActive]      = ImVec4(0.95f,0.48f,0.17f,1.00f);
@@ -230,8 +231,8 @@ void DrawHistoryControls(::gmc::scene::World& world, EditorState& state) {
 }
 void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
     const float width=ImGui::GetIO().DisplaySize.x;
-    ImGui::SetNextWindowPos({0.0f,52.0f},ImGuiCond_Always);
-    ImGui::SetNextWindowSize({width,34.0f},ImGuiCond_Always);
+    ImGui::SetNextWindowPos({0.0f,42.0f},ImGuiCond_Always);
+    ImGui::SetNextWindowSize({width,40.0f},ImGuiCond_Always);
     ImGui::Begin("GMC Main Menu",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_MenuBar);
     if(ImGui::BeginMenuBar()){
         if(ImGui::BeginMenu("File")){
@@ -267,8 +268,8 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
 }
 void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath) {
     const float width=ImGui::GetIO().DisplaySize.x;
-    ImGui::SetNextWindowPos({0,88},ImGuiCond_Always); // Status bar + dedicated menu row above toolbar.
-    ImGui::SetNextWindowSize({width,86},ImGuiCond_Always);
+    ImGui::SetNextWindowPos({0,82},ImGuiCond_Always); // Status bar + dedicated menu row above toolbar.
+    ImGui::SetNextWindowSize({width,92},ImGuiCond_Always);
     ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar);
     ImGui::TextColored({1.00f,0.53f,0.18f,1.0f},"GMC  /  ENGINE EDITOR");
     ImGui::SameLine();
@@ -389,12 +390,11 @@ void DrawTransformGizmo(::gmc::scene::World& world,EditorState& state,float w,fl
     auto* selectedTransform=world.Entities().Get<scene::TransformComponent>(state.selected);
     if(!selectedTransform)return;
 
-    const bool mobile=w<=h*1.25f;
-    const float viewLeft=mobile?0.0f:(state.showPlaceActors?std::clamp(w*0.155f,180.0f,230.0f):0.0f);
-    const float right=mobile?0.0f:((state.showDetails?std::clamp(w*0.185f,230.0f,285.0f):0.0f)+(state.showWorldOutliner?std::clamp(w*0.155f,185.0f,235.0f):0.0f));
-    const float viewRight=std::max(viewLeft+120.0f,w-right);
-    const float viewTop=174.0f;
-    const float viewBottom=mobile?std::max(viewTop+100.0f,h-std::clamp(h*0.42f,280.0f,410.0f)):h-(state.showContentBrowser?std::clamp(h*0.27f,150.0f,210.0f):0.0f);
+    const AndroidEditorLayout layout(w,h);
+    const float viewLeft=layout.viewportLeft;
+    const float viewRight=layout.viewportRight;
+    const float viewTop=layout.viewportTop;
+    const float viewBottom=layout.viewportBottom;
     if(viewBottom<=viewTop+80.0f)return;
 
     ImGui::SetNextWindowPos({viewLeft+8.0f,viewTop+8.0f},ImGuiCond_Always);
@@ -560,12 +560,10 @@ void DrawCameraPresets(::gmc::scene::World& world,EditorState& state){
 void DrawViewportGrid(const EditorState& state,const ImVec2& display){
     if(!state.showGrid)return;
     const float w=display.x,h=display.y;
-    const bool landscape=w>h*1.25f;
-    const float left=landscape?std::clamp(w*0.205f,210.0f,300.0f):0.0f;
-    const float right=landscape?std::clamp(w*0.255f,250.0f,350.0f):0.0f;
-    const float top=landscape?174.0f:64.0f;
-    const float bottom=landscape?std::clamp(h*0.25f,145.0f,205.0f):std::clamp(h*0.42f,280.0f,410.0f);
-    const float vw=w-left-right,vh=h-top-bottom;
+    const AndroidEditorLayout layout(w,h);
+    const float left=layout.viewportLeft;
+    const float top=layout.viewportTop;
+    const float vw=layout.ViewportWidth(),vh=layout.ViewportHeight();
     if(vw<80.0f||vh<80.0f)return;
     const math::Vec3 eye=state.cameraTarget+math::Vec3{
         std::sin(state.orbitYaw)*std::cos(state.orbitPitch)*state.orbitDistance,
@@ -594,9 +592,11 @@ void DrawViewportGrid(const EditorState& state,const ImVec2& display){
     draw->PopClipRect();
 }
 void DrawViewportControls(::gmc::scene::World& world,EditorState& state,float w,float h){
-    const float left=258.0f,right=std::clamp(w*0.25f,250.0f,330.0f);
-    ImGui::SetNextWindowPos({left,62},ImGuiCond_Once);
-    ImGui::SetNextWindowSize({std::max(220.0f,std::min(310.0f,w-left-right)),48},ImGuiCond_Once);
+    const AndroidEditorLayout layout(w,h);
+    const float left=layout.viewportLeft+12.0f;
+    const float right=layout.detailsWidth;
+    ImGui::SetNextWindowPos({left,layout.viewportTop+12.0f},ImGuiCond_Once);
+    ImGui::SetNextWindowSize({std::max(220.0f,std::min(310.0f,layout.ViewportWidth()-24.0f)),48},ImGuiCond_Once);
     ImGui::SetNextWindowCollapsed(true,ImGuiCond_Once);
     ImGui::SetNextWindowBgAlpha(0.88f);
     // Keep the scene viewport clear by default. Camera and lighting controls are
@@ -708,6 +708,7 @@ void DrawWorkspaceDockspace(const ImVec2& display) {
 void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
     static bool styled=false;if(!styled){SetEditorStyle();styled=true;}
     const auto d=ImGui::GetIO().DisplaySize;
+    const AndroidEditorLayout layout(d.x,d.y);
     DrawMainMenu(world,state,scenePath,projectPath);
     DrawToolbar(world,state,scenePath,projectPath);
     DrawViewportGrid(state,d);
@@ -715,10 +716,10 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     // Unity-style Android workspace: Hierarchy | Scene | Inspector,
     // with Content Browser and Console sharing the bottom dock.
     if(d.x>d.y*1.25f){
-        const float top=174.0f;
-        const float leftWidth=std::clamp(d.x*0.205f,210.0f,300.0f);
-        const float rightWidth=std::clamp(d.x*0.255f,250.0f,350.0f);
-        const float bottomHeight=std::clamp(d.y*0.25f,145.0f,205.0f);
+        const float top=layout.workspaceTop;
+        const float leftWidth=layout.leftWidth;
+        const float rightWidth=layout.detailsWidth;
+        const float bottomHeight=layout.bottomHeight;
         const float bottomY=d.y-bottomHeight;
         const float centreX=leftWidth;
         const float centreWidth=std::max(120.0f,d.x-leftWidth-rightWidth);
@@ -853,10 +854,10 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
 
     // Portrait mode retains the touch-first tabbed workspace.
     if(true){ // Portrait Android workspace.
-        const float dockHeight=std::clamp(d.y*0.42f,280.0f,410.0f);
-        ImGui::SetNextWindowPos({0.0f,std::max(104.0f,d.y-dockHeight)},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSizeConstraints({d.x,220.0f},{d.x,std::max(220.0f,d.y-104.0f)});
+        const float dockHeight=layout.bottomHeight;
+        ImGui::SetNextWindowPos({0.0f,std::max(layout.workspaceTop,d.y-dockHeight)},ImGuiCond_Always);
+        ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_Always);
+        ImGui::SetNextWindowSizeConstraints({d.x,220.0f},{d.x,std::max(220.0f,d.y-layout.workspaceTop)});
         ImGui::Begin("Mobile Workspace",nullptr,ImGuiWindowFlags_NoCollapse);
         const char* tabs[]={"OUTLINER","DETAILS","CONTENT","VIEW","PROFILER"};
         const float tabWidth=std::max(62.0f,(d.x-30.0f)/5.0f);
