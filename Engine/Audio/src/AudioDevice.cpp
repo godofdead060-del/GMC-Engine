@@ -1,5 +1,6 @@
 #include "gmc/audio/AudioDevice.hpp"
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -23,7 +24,7 @@ constexpr std::uint32_t kDeviceRate=44100;
 struct AudioDevice::Impl {
     explicit Impl(AudioDevice* value):owner(value){}
     AudioDevice* owner{};
-    bool running{false};
+    std::atomic<bool> running{false};
     std::array<std::vector<float>,2> mixBuffers;
     std::array<std::vector<std::int16_t>,2> outputBuffers;
     unsigned int nextBuffer{0};
