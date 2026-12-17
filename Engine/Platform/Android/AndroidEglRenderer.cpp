@@ -414,6 +414,42 @@ void AndroidEglRenderer::DrawScene() {
     glBindVertexArray(0);glUseProgram(0);
 }
 
+void AndroidEglRenderer::DrawSprites() {
+    if(!spriteProgram_||!spriteVao_||submittedSprites_.empty())return;
+    std::stable_sort(submittedSprites_.begin(),submittedSprites_.end(),[](const auto& a,const auto& b){
+        if(a.sprite.sortingLayer!=b.sprite.sortingLayer)return a.sprite.sortingLayer<b.sprite.sortingLayer;
+        return a.sprite.depth<b.sprite.depth;
+    });
+    glViewport(viewportX_,viewportY_,viewportWidth_,viewportHeight_);
+    glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendEquation(GL_FUNC_ADD);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glUseProgram(spriteProgram_);glBindVertexArray(spriteVao_);
+    const float vw=static_cast<float>(viewportWidth_),vh=static_cast<float>(viewportHeight_);
+    if(spriteViewportLocation_>=0)glUniform2f(spriteViewportLocation_,vw,vh);
+    if(spriteCameraLocation_>=0)glUniform2f(spriteCameraLocation_,camera2D_.position.x,camera2D_.position.y);
+    if(spriteZoomLocation_>=0)glUniform2f(spriteZoomLocation_,camera2D_.zoom.x,camera2D_.zoom.y);
+    if(spriteCameraRotationLocation_>=0)glUniform1f(spriteCameraRotationLocation_,camera2D_.rotationRadians);
+    if(spriteTextureLocation_>=0)glUniform1i(spriteTextureLocation_,0);
+    for(const auto& item:submittedSprites_){
+        const GLuint texture=UploadTexture(*item.texture);if(!texture)continue;
+        const auto& sprite=item.sprite;
+        const float sx=sprite.source.width>0.0f?sprite.source.x:0.0f;
+        const float sy=sprite.source.height>0.0f?sprite.source.y:0.0f;
+        const float sw=sprite.source.width>0.0f?sprite.source.width:static_cast<float>(item.texture->width);
+        const float sh=sprite.source.height>0.0f?sprite.source.height:static_cast<float>(item.texture->height);
+        if(spritePositionLocation_>=0)glUniform2f(spritePositionLocation_,item.position.x,item.position.y);
+        if(spriteSizeLocation_>=0)glUniform2f(spriteSizeLocation_,sprite.size.x,sprite.size.y);
+        if(spriteOriginLocation_>=0)glUniform2f(spriteOriginLocation_,sprite.origin.x,sprite.origin.y);
+        if(spriteRotationLocation_>=0)glUniform1f(spriteRotationLocation_,sprite.rotationRadians);
+        if(spriteTintLocation_>=0)glUniform4f(spriteTintLocation_,sprite.tint.r/255.0f,sprite.tint.g/255.0f,sprite.tint.b/255.0f,sprite.tint.a/255.0f);
+        if(spriteSourceLocation_>=0)glUniform4f(spriteSourceLocation_,sx,sy,sw,sh);
+        if(spriteTextureSizeLocation_>=0)glUniform2f(spriteTextureSizeLocation_,static_cast<float>(item.texture->width),static_cast<float>(item.texture->height));
+        if(spriteFlipLocation_>=0)glUniform2f(spriteFlipLocation_,sprite.flipX?1.0f:0.0f,sprite.flipY?1.0f:0.0f);
+        glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texture);glDrawArrays(GL_TRIANGLE_STRIP,0,4);
+    }
+    glBindVertexArray(0);glUseProgram(0);glDisable(GL_BLEND);glEnable(GL_DEPTH_TEST);
+}
+
 void AndroidEglRenderer::EndFrame() {
     DrawScene();
     DrawSprites();
