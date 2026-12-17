@@ -216,6 +216,10 @@ void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWi
 int32_t HandleInput(android_app* app, AInputEvent* event) {
     auto* state = static_cast<State*>(app->userData);
     if (!state || !state->uiReady) return 0;
+    // Give ImGui first chance to claim taps on editor controls. Scene navigation
+    // must not run at the same time as a gizmo, toolbar or panel interaction.
+    const bool imguiHandled = ImGui_ImplAndroid_HandleInputEvent(event);
+    const bool uiCapturesPointer = ImGui::GetIO().WantCaptureMouse;
     if(AInputEvent_getType(event)==AINPUT_EVENT_TYPE_MOTION && app->window){
         const int action=AMotionEvent_getAction(event)&AMOTION_EVENT_ACTION_MASK;
         const size_t count=AMotionEvent_getPointerCount(event);
@@ -225,11 +229,15 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
             const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
             const gmc::editor::android::AndroidEditorLayout layout(width,height,
                 state->editor.hierarchyWidthRatio,state->editor.inspectorWidthRatio,state->editor.bottomPanelHeightRatio);
-            state->cameraGesture=(x>=layout.viewportLeft&&x<=layout.viewportRight&&
+            state->cameraGesture=(!uiCapturesPointer&&x>=layout.viewportLeft&&x<=layout.viewportRight&&
                                   y>=layout.viewportTop&&y<=layout.viewportBottom);
             state->cameraGestureMoved=false;state->gestureStartX=x;state->gestureStartY=y;
             state->gestureX=x;state->gestureY=y;state->gesturePointers=1;state->pinchDistance=0;
         }else if(action==AMOTION_EVENT_ACTION_POINTER_DOWN||action==AMOTION_EVENT_ACTION_MOVE){
+            if(uiCapturesPointer){
+                state->cameraGesture=false;
+                state->cameraGestureMoved=true;
+            }
             if(action==AMOTION_EVENT_ACTION_POINTER_DOWN&&state->cameraGesture){
                 // A multi-touch gesture is navigation, never an object-selection tap.
                 state->cameraGestureMoved=true;
@@ -286,7 +294,7 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
             state->cameraGesture=false;state->cameraGestureMoved=false;state->gesturePointers=0;state->pinchDistance=0;
         }
     }
-    return ImGui_ImplAndroid_HandleInputEvent(event) ? 1 : 0;
+    return imguiHandled ? 1 : 0;
 }
 }
 
