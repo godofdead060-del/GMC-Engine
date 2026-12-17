@@ -275,6 +275,15 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::SameLine();
     const float actionsWidth=std::max(120.0f,width-ImGui::GetCursorPosX()-12.0f);
     ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,44.0f),false,ImGuiWindowFlags_HorizontalScrollbar);
+    auto toolModeButton=[&](const char* label,GizmoMode mode){
+        const bool active=state.gizmoMode==mode;
+        if(active)ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0.10f,0.38f,0.62f,1.0f));
+        if(ImGui::Button(label,ImVec2(88.0f,38.0f)))state.gizmoMode=mode;
+        if(active)ImGui::PopStyleColor();
+    };
+    toolModeButton("SELECT / MOVE",GizmoMode::Move);ImGui::SameLine();
+    toolModeButton("ROTATE",GizmoMode::Rotate);ImGui::SameLine();
+    toolModeButton("SCALE",GizmoMode::Scale);ImGui::SameLine();
     if(ImGui::Button("+ Cube")&&!state.playing){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.selection={e};state.status="Cube created";}
     ImGui::SameLine();
     if(ImGui::Button("+ Sphere")&&!state.playing){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));state.selected=e;state.selection={e};state.status="Sphere created";}
@@ -594,7 +603,6 @@ void DrawViewportGrid(const EditorState& state,const ImVec2& display){
 void DrawViewportControls(::gmc::scene::World& world,EditorState& state,float w,float h){
     const AndroidEditorLayout layout(w,h);
     const float left=layout.viewportLeft+12.0f;
-    const float right=layout.detailsWidth;
     ImGui::SetNextWindowPos({left,layout.viewportTop+12.0f},ImGuiCond_Once);
     ImGui::SetNextWindowSize({std::max(220.0f,std::min(310.0f,layout.ViewportWidth()-24.0f)),48},ImGuiCond_Once);
     ImGui::SetNextWindowCollapsed(true,ImGuiCond_Once);
