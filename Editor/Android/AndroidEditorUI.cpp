@@ -5,6 +5,7 @@
 #include "gmc/scene/ProjectSerializer.hpp"
 #include "gmc/graphics/Mesh.hpp"
 #include "gmc/graphics/TerrainTools.hpp"
+#include "gmc/assets/ObjImporter.hpp"
 #include "gmc/core/Profiler.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -862,28 +863,86 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::Separator();
         namespace fs = std::filesystem;
         const fs::path assetsRoot=fs::path(scenePath).parent_path()/"Assets";
-        std::error_code assetError;fs::create_directories(assetsRoot,assetError);
+        static fs::path currentAssetDirectory;
+        static std::string selectedAssetPath;
+        static char assetSearch[96]{};
+        std::error_code assetError;
+        fs::create_directories(assetsRoot,assetError);
         if(!assetError){
-            int count=0;
+            if(currentAssetDirectory.empty())currentAssetDirectory=assetsRoot;
+            currentAssetDirectory=currentAssetDirectory.lexically_normal();
+            const auto relative=currentAssetDirectory.lexically_relative(assetsRoot);
+            if(relative.empty()&&currentAssetDirectory!=assetsRoot)currentAssetDirectory=assetsRoot;
+            if(relative.is_absolute()||(!relative.empty()&&*relative.begin()==".."))currentAssetDirectory=assetsRoot;
             ImGui::BeginChild("UnityProjectAssets",ImVec2(0,0),false);
-            for(fs::recursive_directory_iterator it(assetsRoot,fs::directory_options::skip_permission_denied,assetError),last;
-                it!=last&&count<80;it.increment(assetError)){
-                if(assetError){assetError.clear();continue;}
-                if(!it->is_regular_file(assetError))continue;
-                const auto path=it->path();const std::string ext=path.extension().string();
-                const char* kind=(ext==".obj"||ext==".fbx"||ext==".gltf"||ext==".glb")?"MODEL":
-                    (ext==".png"||ext==".jpg"||ext==".jpeg"||ext==".tga")?"TEXTURE":
-                    (ext==".gmcmtl"||ext==".mat")?"MATERIAL":"FILE";
-                ImGui::SameLine(0.0f,10.0f);
-                if(ImGui::SmallButton((std::string(kind)+"  "+path.filename().string()+"##asset"+std::to_string(count)).c_str())){
-                    if(std::string(kind)=="MATERIAL"&&world.Entities().Valid(state.selected)){
-                        auto* target=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
-                        state.status=target&&scene::MaterialSerializer::Load(*target,path.string())?"Material applied":"Material could not be applied";
-                    }else state.status="Selected asset: "+path.filename().string();
-                }
-                ++count;
+            ImGui::SetNextItemWidth(-1.0f);
+            ImGui::InputTextWithHint("##asset_search","Search assets in this folder...",assetSearch,sizeof(assetSearch));
+            if(currentAssetDirectory!=assetsRoot){
+                if(ImGui::SmallButton("< Parent Folder"))currentAssetDirectory=currentAssetDirectory.parent_path();
+                ImGui::SameLine();
             }
-            if(count==0)ImGui::TextDisabled("Assets folder is empty. Import models and textures to populate the Project window.");
+            ImGui::TextDisabled("%s",currentAssetDirectory.lexically_relative(assetsRoot).empty()?
+                "Assets/":("Assets/"+currentAssetDirectory.lexically_relative(assetsRoot).generic_string()+"/").c_str());
+            ImGui::Separator();
+            std::vector<fs::directory_entry> folders,files;
+            for(fs::directory_iterator it(currentAssetDirectory,fs::directory_options::skip_permission_denied,assetError),last;
+                !assetError&&it!=last;it.increment(assetError)){
+                std::error_code entryError;
+                if(it->is_symlink(entryError)||entryError)continue;
+                if(it->is_directory(entryError)&&!entryError)folders.push_back(*it);
+                else if(it->is_regular_file(entryError)&&!entryError)files.push_back(*it);
+            }
+            auto byName=[](const fs::directory_entry& a,const fs::directory_entry& b){
+                return a.path().filename().generic_string()<b.path().filename().generic_string();
+            };
+            std::sort(folders.begin(),folders.end(),byName);
+            std::sort(files.begin(),files.end(),byName);
+            ImGui::TextDisabled("FOLDERS  (%zu)",folders.size());
+            for(const auto& folder:folders){
+                const std::string name=folder.path().filename().string();
+                if(assetSearch[0]&&name.find(assetSearch)==std::string::npos)continue;
+                const std::string label="[DIR]  "+name+"##dir_"+folder.path().generic_string();
+                if(ImGui::Selectable(label.c_str(),false,0,ImVec2(0,34)))currentAssetDirectory=folder.path();
+            }
+            ImGui::Separator();
+            ImGui::TextDisabled("FILES  (%zu)",files.size());
+            for(const auto& file:files){
+                const fs::path path=file.path();
+                const std::string name=path.filename().string();
+                if(assetSearch[0]&&name.find(assetSearch)==std::string::npos)continue;
+                std::string ext=path.extension().string();
+                std::transform(ext.begin(),ext.end(),ext.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
+                const char* kind=(ext==".obj")?"MODEL":
+                    (ext==".png"||ext==".jpg"||ext==".jpeg"||ext==".tga"||ext==".rgba")?"TEXTURE":
+                    (ext==".gmcmtl"||ext==".mat")?"MATERIAL":
+                    (ext==".wav"||ext==".ogg"||ext==".mp3")?"AUDIO":"FILE";
+                const std::string fullPath=path.string();
+                const bool selected=selectedAssetPath==fullPath;
+                if(ImGui::Selectable((std::string("[")+kind+"]  "+name+"##file_"+fullPath).c_str(),selected,0,ImVec2(0,34)))
+                    selectedAssetPath=fullPath;
+                if(selected){
+                    ImGui::SameLine();
+                    if(ext==".obj"&&ImGui::SmallButton(("Apply Model##"+fullPath).c_str())&&!state.playing){
+                        auto meshData=std::make_shared<graphics::MeshData>();
+                        const auto result=assets::ObjImporter::Load(fullPath,*meshData);
+                        if(result.success){
+                            ecs::Entity target=world.Entities().Valid(state.selected)?state.selected:world.CreateEntity(path.stem().string());
+                            auto* component=world.Entities().Get<scene::MeshRendererComponent>(target);
+                            if(!component)component=&world.Entities().Add<scene::MeshRendererComponent>(target);
+                            component->assetPath=fullPath;component->meshData=std::move(meshData);
+                            state.selected=target;state.selection={target};
+                            state.status="Model applied: "+name;
+                        }else state.status="Model import failed: "+result.error;
+                    }
+                    if((ext==".gmcmtl"||ext==".mat")&&ImGui::SmallButton(("Apply Material##"+fullPath).c_str())&&!state.playing){
+                        auto* target=world.Entities().Valid(state.selected)?
+                            world.Entities().Get<scene::MeshRendererComponent>(state.selected):nullptr;
+                        state.status=target&&scene::MaterialSerializer::Load(*target,fullPath)?
+                            "Material applied: "+name:"Select a mesh and choose a valid material asset";
+                    }
+                }
+            }
+            if(folders.empty()&&files.empty())ImGui::TextDisabled("This folder is empty.");
             ImGui::EndChild();
         }else ImGui::TextWrapped("Assets folder error: %s",assetError.message().c_str());
         ImGui::End();
