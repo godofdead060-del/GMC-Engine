@@ -712,238 +712,140 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     DrawToolbar(world,state,scenePath,projectPath);
     DrawViewportGrid(state,d);
 
-    // Landscape Android uses an Unreal-style editor arrangement: actor palette
-    // and outliner on the left, viewport in the middle, details on the right,
-    // and a full-width content browser along the bottom.
+    // Unity-style Android workspace: Hierarchy | Scene | Inspector,
+    // with Content Browser and Console sharing the bottom dock.
     if(d.x>d.y*1.25f){
-        DrawWorkspaceDockspace(d);
-        // Dedicated Unreal-style four-region layout: actor palette, viewport,
-        // Details and Outliner. Keep the centre viewport dominant on tablets.
-        const float leftWidth=state.showPlaceActors?std::clamp(d.x*0.155f,180.0f,230.0f):0.0f;
-        const float detailsWidth=state.showDetails?std::clamp(d.x*0.185f,230.0f,285.0f):0.0f;
-        const float outlinerWidth=state.showWorldOutliner?std::clamp(d.x*0.155f,185.0f,235.0f):0.0f;
         const float top=174.0f;
-        const float bottomHeight=state.showContentBrowser?std::clamp(d.y*0.27f,150.0f,210.0f):0.0f;
-        const float workspaceBottom=d.y-bottomHeight;
-        const float outlinerX=d.x-outlinerWidth;
-        const float detailsX=outlinerX-detailsWidth;
+        const float leftWidth=std::clamp(d.x*0.205f,210.0f,300.0f);
+        const float rightWidth=std::clamp(d.x*0.255f,250.0f,350.0f);
+        const float bottomHeight=std::clamp(d.y*0.25f,145.0f,205.0f);
+        const float bottomY=d.y-bottomHeight;
+        const float centreX=leftWidth;
+        const float centreWidth=std::max(120.0f,d.x-leftWidth-rightWidth);
+        const float contentWidth=std::max(160.0f,centreWidth*0.62f);
+        const float consoleWidth=std::max(130.0f,centreWidth-contentWidth);
 
-        ImGui::SetNextWindowPos({0.0f,top},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize({leftWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSizeConstraints({150.0f,180.0f},{520.0f,1200.0f});
-        if(state.showPlaceActors){
-        ImGui::Begin("Place Actors##GMC2026_PlaceActors",nullptr,ImGuiWindowFlags_NoCollapse);
-        ImGui::TextDisabled("PLACE ACTORS");
-        ImGui::Separator();
-        ImGui::Text("BASIC");
-        const float actorButton=ImGui::GetContentRegionAvail().x;
-        if(ImGui::Button("+ Cube",{actorButton,46})&&!state.playing){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
-        if(ImGui::Button("+ Sphere",{actorButton,46})&&!state.playing){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
-        if(ImGui::Button("+ Plane",{actorButton,46})&&!state.playing){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
-        if(ImGui::Button("+ Terrain",{actorButton,46})&&!state.playing){auto e=world.CreateEntity("Terrain");scene::MeshRendererComponent m;m.color={0.24f,0.42f,0.20f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Terrain());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
-        if(ImGui::Button("+ Empty",{actorButton,46})&&!state.playing)SelectEntity(state,world.CreateEntity("Empty Object"));
-        ImGui::End();
+        // Hierarchy: expandable-style scene list, actor creation and search.
+        ImGui::SetNextWindowPos({0.0f,top},ImGuiCond_Always);
+        ImGui::SetNextWindowSize({leftWidth,bottomY-top},ImGuiCond_Always);
+        ImGui::Begin("Hierarchy",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::TextDisabled("SCENE HIERARCHY");
+        if(ImGui::Button("+",{42.0f,38.0f})&&!state.playing)ImGui::OpenPopup("HierarchyCreateActor");
+        ImGui::SameLine();
+        ImGui::TextDisabled("%zu ACTORS",world.Entities().Entities().size());
+        if(ImGui::BeginPopup("HierarchyCreateActor")){
+            if(ImGui::MenuItem("Cube")){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
+            if(ImGui::MenuItem("Sphere")){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
+            if(ImGui::MenuItem("Plane")){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
+            if(ImGui::MenuItem("Terrain")){auto e=world.CreateEntity("Terrain");scene::MeshRendererComponent m;m.color={0.24f,0.42f,0.20f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Terrain());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
+            if(ImGui::MenuItem("Empty Actor"))SelectEntity(state,world.CreateEntity("Empty Actor"));
+            ImGui::EndPopup();
         }
-
-        ImGui::SetNextWindowPos({detailsX,top},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize({detailsWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSizeConstraints({220.0f,180.0f},{520.0f,1200.0f});
-        if(state.showDetails){
-        ImGui::Begin("Details##GMC2026_Details",nullptr,ImGuiWindowFlags_NoCollapse);
-        ImGui::TextDisabled("DETAILS");
+        ImGui::SameLine();ImGui::Checkbox("Multi",&state.multiSelect);
+        static char hierarchySearch[96]{};
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::InputTextWithHint("##unity_hierarchy_search","Search hierarchy...",hierarchySearch,sizeof(hierarchySearch));
         ImGui::Separator();
-        if(!world.Entities().Valid(state.selected))ImGui::TextDisabled("Select an actor to edit its properties.");
+        ImGui::BeginChild("UnityHierarchyTree",ImVec2(0,0),false);
+        for(const auto entity:world.Entities().Entities()){
+            const auto* nm=world.Entities().Get<scene::Name>(entity);if(!nm)continue;
+            if(hierarchySearch[0]&&nm->value.find(hierarchySearch)==std::string::npos)continue;
+            const std::string label=std::string(world.Entities().Get<scene::Parent>(entity)?"    ":"  ")+
+                (world.Entities().Get<scene::MeshRendererComponent>(entity)?"[M] ":"[ ] ")+nm->value+"##"+std::to_string(entity.index);
+            if(ImGui::Selectable(label.c_str(),IsSelected(state,entity)||state.selected==entity,0,ImVec2(0,38)))SelectEntity(state,entity);
+        }
+        ImGui::EndChild();
+        ImGui::End();
+
+        // Inspector on the right.
+        ImGui::SetNextWindowPos({d.x-rightWidth,top},ImGuiCond_Always);
+        ImGui::SetNextWindowSize({rightWidth,bottomY-top},ImGuiCond_Always);
+        ImGui::Begin("Inspector",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::TextDisabled("OBJECT PROPERTIES");
+        ImGui::Separator();
+        if(!world.Entities().Valid(state.selected))ImGui::TextDisabled("Select an object in the Hierarchy.");
         else{
-            auto* name=world.Entities().Get<scene::Name>(state.selected);
+            auto* nm=world.Entities().Get<scene::Name>(state.selected);
             auto* tr=world.Entities().Get<scene::TransformComponent>(state.selected);
             auto* mesh=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
-            ImGui::BeginChild("DetailsProperties",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
+            ImGui::BeginChild("UnityInspectorProperties",ImVec2(0,0),false);
             ImGui::BeginDisabled(state.playing);
-            if(name){char value[128]{};std::snprintf(value,sizeof(value),"%s",name->value.c_str());if(ImGui::InputText("Name",value,sizeof(value)))name->value=value;}
+            if(nm){char nameBuffer[128]{};std::snprintf(nameBuffer,sizeof(nameBuffer),"%s",nm->value.c_str());if(ImGui::InputText("Name",nameBuffer,sizeof(nameBuffer)))nm->value=nameBuffer;}
             if(tr){
                 ImGui::Separator();ImGui::Text("Transform");
-                ImGui::DragFloat3("Location",&tr->value.position.x,0.04f);
-                ImGui::DragFloat3("Scale",&tr->value.scale.x,0.04f,0.01f,100.0f);
+                ImGui::DragFloat3("Position",&tr->value.position.x,0.04f);
                 math::Quaternion q=tr->value.rotation.normalized();
                 const float sr=2.0f*(q.w*q.x+q.y*q.z),cr=1.0f-2.0f*(q.x*q.x+q.y*q.y);
                 const float sp=2.0f*(q.w*q.y-q.z*q.x);
                 const float pitch=std::abs(sp)>=1.0f?std::copysign(math::pi/2.0f,sp):std::asin(sp);
                 const float sy=2.0f*(q.w*q.z+q.x*q.y),cy=1.0f-2.0f*(q.y*q.y+q.z*q.z);
                 float e[3]={math::degrees(std::atan2(sr,cr)),math::degrees(pitch),math::degrees(std::atan2(sy,cy))};
-                if(ImGui::DragFloat3("Rotation",&e[0],0.7f)){
+                if(ImGui::DragFloat3("Rotation",e,0.7f)){
                     const auto x=math::Quaternion::axisAngle({1,0,0},math::radians(e[0]));
                     const auto y=math::Quaternion::axisAngle({0,1,0},math::radians(e[1]));
                     const auto z=math::Quaternion::axisAngle({0,0,1},math::radians(e[2]));
                     tr->value.rotation=(z*y*x).normalized();
                 }
+                ImGui::DragFloat3("Scale",&tr->value.scale.x,0.04f,0.01f,100.0f);
             }
             if(mesh){
-                ImGui::Separator();ImGui::Text("MESH RENDERER");
-                ImGui::Checkbox("Visible",&mesh->visible);
+                ImGui::Separator();ImGui::Text("Mesh Renderer");
+                ImGui::Checkbox("Enabled",&mesh->visible);
                 DrawMaterialEditor(*mesh,scenePath,&state.status);
                 DrawTerrainBrush(state,mesh);
             }
             ImGui::EndDisabled();
             DrawHistoryControls(world,state);
-            if(ImGui::Button("Duplicate Actor",{ImGui::GetContentRegionAvail().x*0.48f,48})&&!state.playing){
-                const auto src=state.selected;const auto* sn=world.Entities().Get<scene::Name>(src);
-                const auto* st=world.Entities().Get<scene::TransformComponent>(src);const auto* sm=world.Entities().Get<scene::MeshRendererComponent>(src);
-                const auto copy=world.CreateEntity((sn?sn->value:std::string("Actor"))+" Copy");
-                if(st)world.Entities().Get<scene::TransformComponent>(copy)->value=st->value;
-                if(auto* ct=world.Entities().Get<scene::TransformComponent>(copy))ct->value.position.x+=1.0f;
-                if(sm)world.Entities().Add<scene::MeshRendererComponent>(copy,*sm);
-                SelectEntity(state,copy);
-            }
-            ImGui::SameLine();
-            if(ImGui::Button("Delete Actor",{ImGui::GetContentRegionAvail().x,48})&&!state.playing){world.DestroyEntity(state.selected);state.selected={};state.selection.clear();}
             ImGui::EndChild();
         }
         ImGui::End();
-        }
 
-        // Separate World Outliner panel, matching the right-side Unreal workflow.
-        ImGui::SetNextWindowPos({outlinerX,top},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize({outlinerWidth,workspaceBottom-top},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSizeConstraints({170.0f,180.0f},{420.0f,1200.0f});
-        if(state.showWorldOutliner){
-        ImGui::Begin("World Outliner##GMC2026_Outliner",nullptr,ImGuiWindowFlags_NoCollapse);
-        ImGui::TextDisabled("WORLD  /  ACTORS");
+        // Bottom dock split between Content Browser and Console.
+        ImGui::SetNextWindowPos({0.0f,bottomY},ImGuiCond_Always);
+        ImGui::SetNextWindowSize({leftWidth+contentWidth,bottomHeight},ImGuiCond_Always);
+        ImGui::Begin("Project / Content Browser",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::TextDisabled("PROJECT  /  ASSETS");
         ImGui::SameLine();
-        if(ImGui::SmallButton("+ Add")&&!state.playing){
-            ImGui::OpenPopup("OutlinerAddActor");
-        }
-        if(ImGui::BeginPopup("OutlinerAddActor")){
-            if(ImGui::MenuItem("Cube")){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
-            if(ImGui::MenuItem("Sphere")){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
-            if(ImGui::MenuItem("Empty"))SelectEntity(state,world.CreateEntity("Empty Actor"));
-            ImGui::EndPopup();
-        }
-        ImGui::Checkbox("Multi-select",&state.multiSelect);
-        ImGui::Separator();
-        static char outlinerFilter[96]{};
-        ImGui::SetNextItemWidth(-1);
-        ImGui::InputTextWithHint("##world_outliner_search","Search actors...",outlinerFilter,sizeof(outlinerFilter));
-        ImGui::Separator();
-        ImGui::BeginChild("WorldOutlinerItems",ImVec2(0,0),true);
-        for(const auto entity:world.Entities().Entities()){
-            const auto* entityName=world.Entities().Get<scene::Name>(entity);
-            if(!entityName)continue;
-            if(outlinerFilter[0]&&entityName->value.find(outlinerFilter)==std::string::npos)continue;
-            char itemLabel[160]{};
-            std::snprintf(itemLabel,sizeof(itemLabel),"%s  [%u]",entityName->value.c_str(),entity.index);
-            if(ImGui::Selectable(itemLabel,IsSelected(state,entity)||state.selected==entity,0,ImVec2(0,38)))
-                SelectEntity(state,entity);
-        }
-        ImGui::EndChild();
-        ImGui::End();
-        }
-
-        // Unreal-like Content Browser strip: asset folders plus imported files.
-        ImGui::SetNextWindowPos({0.0f,workspaceBottom},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize({d.x,bottomHeight},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSizeConstraints({220.0f,100.0f},{1800.0f,700.0f});
-        if(state.showContentBrowser){
-        ImGui::Begin("Content Browser##GMC2026_Content",nullptr,ImGuiWindowFlags_NoCollapse);
-        ImGui::TextDisabled("CONTENT DRAWER");
-        ImGui::SameLine();
-        ImGui::TextDisabled("  |  Project Assets");
-        ImGui::SameLine();
-        ImGui::TextDisabled("  /  Assets");
-        ImGui::SameLine();
-        if(ImGui::SmallButton("+ Import OBJ"))state.requestModelImport=true;
+        if(ImGui::SmallButton("+ Import Model"))state.requestModelImport=true;
         ImGui::SameLine();
         if(ImGui::SmallButton("+ Import Texture"))state.requestTextureImport=true;
         ImGui::Separator();
-        static int activeContentFilter=0;
-        static std::string currentAssetFolder;
-        static char assetSearch[128]{};
-        const char* folders[]={"All","Models","Textures","Materials","Audio","Scenes"};
-        const float folderWidth=std::max(68.0f,(ImGui::GetContentRegionAvail().x-50.0f)/6.0f);
-        for(int i=0;i<6;++i){
-            if(i)ImGui::SameLine();
-            if(activeContentFilter==i)ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0.16f,0.40f,0.66f,1.0f));
-            if(ImGui::Button(folders[i],{folderWidth,42}))activeContentFilter=i;
-            if(activeContentFilter==i)ImGui::PopStyleColor();
-        }
-        ImGui::SetNextItemWidth(-1.0f);
-        ImGui::InputTextWithHint("##asset_search","Search project assets...",assetSearch,sizeof(assetSearch));
-        ImGui::BeginChild("ContentBrowserSplit",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
         namespace fs = std::filesystem;
         const fs::path assetsRoot=fs::path(scenePath).parent_path()/"Assets";
-        std::error_code contentError;
-        fs::create_directories(assetsRoot,contentError);
-        const float treeWidth=std::clamp(ImGui::GetContentRegionAvail().x*0.22f,150.0f,250.0f);
-        ImGui::BeginChild("ContentFolderTree",ImVec2(treeWidth,0),true);
-        ImGui::Text("PROJECT");
-        if(ImGui::Selectable("  Content",currentAssetFolder.empty()))currentAssetFolder.clear();
-        if(!contentError){
-            for(fs::directory_iterator it(assetsRoot,contentError),last;it!=last&&!contentError;it.increment(contentError)){
-                if(!it->is_directory(contentError))continue;
-                const std::string folder=it->path().filename().string();
-                const bool selected=currentAssetFolder==folder;
-                const std::string label=std::string("  [Folder] ")+folder;
-                if(ImGui::Selectable(label.c_str(),selected))currentAssetFolder=folder;
-            }
-        }
-        ImGui::EndChild();
-        ImGui::SameLine();
-        ImGui::BeginChild("ContentAssetGrid",ImVec2(0,0),true);
-        const fs::path activeFolder=currentAssetFolder.empty()?assetsRoot:(assetsRoot/currentAssetFolder);
-        ImGui::TextDisabled("CONTENT  /  Assets%s%s",currentAssetFolder.empty()?"": " / ",currentAssetFolder.c_str());
-        ImGui::Separator();
-        int shownAssets=0;
-        if(!contentError&&fs::exists(activeFolder,contentError)){
-            const float tileWidth=std::clamp((ImGui::GetContentRegionAvail().x-24.0f)/4.0f,105.0f,170.0f);
-            int column=0;
-            for(fs::directory_iterator it(activeFolder,fs::directory_options::skip_permission_denied,contentError),last;
-                it!=last&&shownAssets<250;it.increment(contentError)){
-                if(contentError){contentError.clear();continue;}
-                const fs::path assetPath=it->path();
-                const bool isFolder=it->is_directory(contentError);
-                std::string ext=assetPath.extension().string();
-                std::transform(ext.begin(),ext.end(),ext.begin(),[](unsigned char ch){return static_cast<char>(std::tolower(ch));});
-                const bool model=ext==".obj"||ext==".fbx"||ext==".gltf"||ext==".glb";
-                const bool texture=ext==".png"||ext==".jpg"||ext==".jpeg"||ext==".bmp"||ext==".tga";
-                const bool material=ext==".mat"||ext==".gmcmtl";
-                const bool audio=ext==".wav"||ext==".ogg"||ext==".mp3";
-                const bool sceneFile=ext==".scene"||ext==".gmcscene"||ext==".json";
-                const bool matches=isFolder||activeContentFilter==0||(activeContentFilter==1&&model)
-                    ||(activeContentFilter==2&&texture)||(activeContentFilter==3&&material)
-                    ||(activeContentFilter==4&&audio)||(activeContentFilter==5&&sceneFile);
-                const std::string filename=assetPath.filename().string();
-                if(!matches||(!assetSearch[0]?false:filename.find(assetSearch)==std::string::npos))continue;
-                const char* kind=isFolder?"FOLDER":model?"3D MODEL":texture?"TEXTURE":material?"MATERIAL":audio?"AUDIO":sceneFile?"SCENE":"FILE";
-                ImGui::PushID(shownAssets);
-                ImGui::BeginGroup();
-                ImGui::PushStyleColor(ImGuiCol_Button,isFolder?ImVec4(0.20f,0.22f,0.26f,1.0f):ImVec4(0.13f,0.15f,0.18f,1.0f));
-                if(ImGui::Button(isFolder?"[+]":(model?"3D":texture?"IMG":material?"MAT":audio?"SND":sceneFile?"SCN":"FILE"),ImVec2(tileWidth,62))){
-                    if(isFolder){currentAssetFolder=assetPath.filename().string();activeContentFilter=0;}
-                    else if(material&&world.Entities().Valid(state.selected)){
+        std::error_code assetError;fs::create_directories(assetsRoot,assetError);
+        if(!assetError){
+            int count=0;
+            ImGui::BeginChild("UnityProjectAssets",ImVec2(0,0),false);
+            for(fs::recursive_directory_iterator it(assetsRoot,fs::directory_options::skip_permission_denied,assetError),last;
+                it!=last&&count<80;it.increment(assetError)){
+                if(assetError){assetError.clear();continue;}
+                if(!it->is_regular_file(assetError))continue;
+                const auto path=it->path();const std::string ext=path.extension().string();
+                const char* kind=(ext==".obj"||ext==".fbx"||ext==".gltf"||ext==".glb")?"MODEL":
+                    (ext==".png"||ext==".jpg"||ext==".jpeg"||ext==".tga")?"TEXTURE":
+                    (ext==".gmcmtl"||ext==".mat")?"MATERIAL":"FILE";
+                ImGui::SameLine(0.0f,10.0f);
+                if(ImGui::SmallButton((std::string(kind)+"  "+path.filename().string()+"##asset"+std::to_string(count)).c_str())){
+                    if(std::string(kind)=="MATERIAL"&&world.Entities().Valid(state.selected)){
                         auto* target=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
-                        if(target&&scene::MaterialSerializer::Load(*target,assetPath.string()))state.status="Applied material: "+filename;
-                        else state.status="Could not apply material: "+filename;
-                    }else state.status="Selected asset: "+filename;
+                        state.status=target&&scene::MaterialSerializer::Load(*target,path.string())?"Material applied":"Material could not be applied";
+                    }else state.status="Selected asset: "+path.filename().string();
                 }
-                ImGui::PopStyleColor();
-                ImGui::PushTextWrapPos(ImGui::GetCursorPosX()+tileWidth);
-                ImGui::TextWrapped("%s",filename.c_str());
-                ImGui::TextDisabled("%s",kind);
-                ImGui::PopTextWrapPos();
-                ImGui::EndGroup();
-                ImGui::PopID();
-                ++shownAssets;
-                ++column;
-                if(column<4)ImGui::SameLine();
-                else column=0;
+                ++count;
             }
-        }
-        if(contentError)ImGui::TextWrapped("Content Browser error: %s",contentError.message().c_str());
-        else if(shownAssets==0)ImGui::TextDisabled("No matching assets in this folder. Import files or choose another category.");
-        if(shownAssets>=250)ImGui::TextDisabled("Showing the first 250 assets.");
-        ImGui::EndChild();
-        ImGui::EndChild();
+            if(count==0)ImGui::TextDisabled("Assets folder is empty. Import models and textures to populate the Project window.");
+            ImGui::EndChild();
+        }else ImGui::TextWrapped("Assets folder error: %s",assetError.message().c_str());
         ImGui::End();
-        }
+
+        ImGui::SetNextWindowPos({leftWidth+contentWidth,bottomY},ImGuiCond_Always);
+        ImGui::SetNextWindowSize({consoleWidth+rightWidth,bottomHeight},ImGuiCond_Always);
+        ImGui::Begin("Console",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::TextDisabled("EDITOR LOG");
+        ImGui::Separator();
+        ImGui::TextWrapped("%s",state.status.c_str());
+        ImGui::TextDisabled("Runtime diagnostics and build output are not yet connected to this panel.");
+        ImGui::End();
 
         DrawTransformGizmo(world,state,d.x,d.y);
         return;
