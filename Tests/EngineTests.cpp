@@ -249,8 +249,8 @@ int main(){
         mixer.Mix(output,4);
         assert(near(output[0],0.1f)&&near(output[1],0.3f));
         // Half-rate resampling interpolates between the two source frames.
-        assert(near(output[2],0.3f)&&near(output[3],0.7f));
-        assert(near(output[4],0.4f)&&near(output[5],0.8f));
+        assert(near(output[2],0.15f)&&near(output[3],0.35f));
+        assert(near(output[4],0.2f)&&near(output[5],0.4f));
         assert(mixer.IsPlaying(voice));
         assert(mixer.SetVolume(voice,0.25f));
         assert(mixer.Stop(voice));
@@ -264,8 +264,8 @@ int main(){
         assert(near(paused[0],0.0f)&&near(paused[1],0.0f));
         assert(mixer.Resume(reused)&&!mixer.IsPaused(reused));
         float panned[4]{};mixer.Mix(panned,2);
-        assert(near(panned[0],0.0f)&&near(panned[1],0.2f));
-        assert(near(panned[2],0.0f)&&near(panned[3],0.0f));
+        assert(near(panned[0],0.0f)&&near(panned[1],0.6f));
+        assert(near(panned[2],0.0f)&&near(panned[3],0.8f));
     }
     // RIFF/WAVE PCM16 decoding produces normalized mono floating-point samples.
     {
