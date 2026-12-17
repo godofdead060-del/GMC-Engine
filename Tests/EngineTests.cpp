@@ -371,7 +371,13 @@ int main(){
         track.keys.push_back({1.0f,{10,0,0},Quaternion::axisAngle({0,0,1},radians(90)),{3,3,3}});
         clip.tracks.push_back(track);
         gmc::animation::AnimationPlayer player;
-        player.Play(clip,false);
+        assert(clip.IsValid());
+        assert(player.Play(clip,false));
+        auto invalidClip=clip;invalidClip.tracks[0].keys[1].time=0.0f;
+        assert(!invalidClip.IsValid()&&!player.Play(invalidClip,false));
+        assert(!player.SetSpeed(0.0f)&&player.SetSpeed(1.5f));
+        player.SetSpeed(1.0f);
+        clip.tracks.clear(); // Player owns a safe copy of the selected clip.
         assert(player.Update(world,0.5f));
         const auto* animatedTransform=world.Entities().Get<gmc::scene::TransformComponent>(animated);
         assert(near(animatedTransform->value.position.x,5.0f));
