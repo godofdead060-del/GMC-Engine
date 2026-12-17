@@ -123,7 +123,7 @@ int main(){
     gmc::physics::BodyState overlapping;overlapping.position={0,1.5f,0};physics.AddBody(overlapping);assert(!physics.BroadphasePairs().empty());
     // Dynamic AABB body is separated from a static body and receives a restitution impulse.
     gmc::physics::PhysicsWorld contacts;contacts.gravity={0,0,0};
-    gmc::physics::BodyState wall;wall.body.isStatic=true;wall.body.inverseMass=0.0f;wall.body.useGravity=false;
+    gmc::physics::BodyState wall;wall.body.isStatic=true;wall.body.inverseMass=0.0f;wall.body.useGravity=false;wall.body.restitution=1.0f;
     contacts.AddBody(wall);
     gmc::physics::BodyState moving;moving.position={0.75f,0,0};moving.body.useGravity=false;
     moving.body.velocity={-1,0,0};moving.body.restitution=1.0f;contacts.AddBody(moving);
