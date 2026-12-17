@@ -2,6 +2,7 @@
 #include "gmc/physics/Collision.hpp"
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <utility>
 #include <vector>
 
@@ -77,14 +78,25 @@ public:
         for (auto& state : bodies_) state.body.acceleration = {};
     }
 
+    // Sweep-and-prune broadphase: sort on world-space X bounds and stop
+    // checking candidates once their minimum X passes the active maximum.
     [[nodiscard]] std::vector<std::pair<std::size_t,std::size_t>> BroadphasePairs() const {
+        std::vector<std::size_t> order(bodies_.size());
+        std::iota(order.begin(),order.end(),std::size_t{0});
+        std::stable_sort(order.begin(),order.end(),[&](std::size_t a,std::size_t b){
+            return WorldBounds(bodies_[a]).min.x<WorldBounds(bodies_[b]).min.x;
+        });
         std::vector<std::pair<std::size_t,std::size_t>> pairs;
-        for (std::size_t i = 0; i < bodies_.size(); ++i) {
-            for (std::size_t j = i + 1; j < bodies_.size(); ++j) {
-                if (WorldBounds(bodies_[i]).Intersects(WorldBounds(bodies_[j])))
-                    pairs.emplace_back(i,j);
+        for(std::size_t i=0;i<order.size();++i){
+            const auto a=order[i];const auto boundsA=WorldBounds(bodies_[a]);
+            for(std::size_t j=i+1;j<order.size();++j){
+                const auto b=order[j];const auto boundsB=WorldBounds(bodies_[b]);
+                if(boundsB.min.x>boundsA.max.x)break;
+                if(boundsA.Intersects(boundsB))
+                    pairs.emplace_back(std::min(a,b),std::max(a,b));
             }
         }
+        std::sort(pairs.begin(),pairs.end());
         return pairs;
     }
 
