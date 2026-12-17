@@ -10,6 +10,7 @@
 #include "AndroidEditorLayout.hpp"
 #include "gmc/assets/ObjImporter.hpp"
 #include "gmc/assets/StlImporter.hpp"
+#include "gmc/assets/PlyImporter.hpp"
 #include <jni.h>
 #include <cmath>
 #include <algorithm>
@@ -105,6 +106,7 @@ void ReloadSceneAssets(gmc::scene::World& world) {
             const auto extension=std::filesystem::path(component->assetPath).extension().string();
             bool imported=false;
             if(extension==".stl"||extension==".STL")imported=gmc::assets::StlImporter::Load(component->assetPath,*mesh).success;
+            else if(extension==".ply"||extension==".PLY")imported=gmc::assets::PlyImporter::Load(component->assetPath,*mesh).success;
             else imported=gmc::assets::ObjImporter::Load(component->assetPath,*mesh).success;
             if(imported)component->meshData=std::move(mesh);
         }
