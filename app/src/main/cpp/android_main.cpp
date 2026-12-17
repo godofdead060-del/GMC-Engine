@@ -48,6 +48,10 @@ struct State {
     std::mutex importMutex;
     std::string pendingModelPath;
     std::string pendingTexturePath;
+    std::string pendingProjectPath;
+    bool showProjectLauncher{true};
+    bool existingProjectLoaded{false};
+    bool requestProjectOpen{false};
     bool cameraGesture{false};
     bool cameraGestureMoved{false};
     float gestureStartX{0},gestureStartY{0};
@@ -70,6 +74,17 @@ void LaunchModelPicker(android_app* app) {
     if(env->ExceptionCheck()){env->ExceptionDescribe();env->ExceptionClear();}
     if(cls)env->DeleteLocalRef(cls);
     if(attached)app->activity->vm->DetachCurrentThread();
+}
+
+void LaunchProjectPicker(android_app* app) {
+    if(!app||!app->activity||!app->activity->vm)return;
+    JNIEnv* env=nullptr;bool attached=false;
+    if(app->activity->vm->GetEnv(reinterpret_cast<void**>(&env),JNI_VERSION_1_6)!=JNI_OK){if(app->activity->vm->AttachCurrentThread(&env,nullptr)!=JNI_OK)return;attached=true;}
+    jclass cls=env->GetObjectClass(app->activity->clazz);
+    jmethodID method=cls?env->GetMethodID(cls,"openProjectPicker","()V"):nullptr;
+    if(method)env->CallVoidMethod(app->activity->clazz,method);
+    if(env->ExceptionCheck()){env->ExceptionDescribe();env->ExceptionClear();}
+    if(cls)env->DeleteLocalRef(cls);if(attached)app->activity->vm->DetachCurrentThread();
 }
 
 void LaunchTexturePicker(android_app* app) {
@@ -334,6 +349,7 @@ void android_main(android_app* app) {
     const bool loadedProject=gmc::scene::ProjectSerializer::Load(project,state.projectPath)&&
                              gmc::scene::SceneSerializer::Load(state.world,project.startupScene);
     if(loadedProject){
+        state.existingProjectLoaded=true;
         state.scenePath=project.startupScene;
         const auto entities=state.world.Entities().Entities();
         if(!entities.empty())state.editor.selected=entities.front();
@@ -361,8 +377,23 @@ void android_main(android_app* app) {
         }
 
         if (state.ready && !app->destroyRequested) {
-            std::string importedPath, importedTexturePath;
-            { std::lock_guard<std::mutex> lock(state.importMutex); importedPath.swap(state.pendingModelPath); importedTexturePath.swap(state.pendingTexturePath); }
+            std::string importedPath, importedTexturePath, importedProjectPath;
+            { std::lock_guard<std::mutex> lock(state.importMutex); importedPath.swap(state.pendingModelPath); importedTexturePath.swap(state.pendingTexturePath); importedProjectPath.swap(state.pendingProjectPath); }
+            if(!importedProjectPath.empty()){
+                gmc::scene::ProjectData openedProject;
+                if(gmc::scene::ProjectSerializer::Load(openedProject,importedProjectPath) &&
+                   gmc::scene::SceneSerializer::Load(state.world,openedProject.startupScene)){
+                    state.projectPath=importedProjectPath;
+                    state.scenePath=openedProject.startupScene;
+                    state.existingProjectLoaded=true;
+                    state.showProjectLauncher=false;
+                    state.editor.selected={};state.editor.selection.clear();
+                    const auto entities=state.world.Entities().Entities();
+                    if(!entities.empty()){state.editor.selected=entities.front();state.editor.selection={entities.front()};}
+                    state.editor.status="Project opened: "+openedProject.name;
+                    ReloadSceneAssets(state.world);
+                }else state.editor.status="Could not open project: check its project and startup scene files";
+            }
             if(!importedTexturePath.empty()){
                 std::ifstream input(importedTexturePath,std::ios::binary);
                 unsigned char header[8]{};std::uint32_t width=0,height=0;
@@ -491,7 +522,28 @@ void android_main(android_app* app) {
                 ImGui_ImplOpenGL3_NewFrame();
                 ImGui_ImplAndroid_NewFrame();
                 ImGui::NewFrame();
-                gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath, state.projectPath);
+                if(state.showProjectLauncher){
+                    ImGui::SetNextWindowPos(ImVec2(0,0),ImGuiCond_Always);
+                    ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize,ImGuiCond_Always);
+                    ImGui::Begin("GMC Project Launcher",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoSavedSettings);
+                    ImGui::Spacing();ImGui::Spacing();
+                    ImGui::TextUnformatted("GMC GAME ENGINE");
+                    ImGui::Separator();ImGui::Spacing();
+                    ImGui::TextWrapped("Welcome back. Open an existing project or continue where you left off.");
+                    ImGui::Spacing();ImGui::Spacing();
+                    if(state.existingProjectLoaded){
+                        ImGui::Text("Existing project: %s",state.projectPath.c_str());
+                        if(ImGui::Button("CONTINUE EXISTING PROJECT",ImVec2(-1,64)))state.showProjectLauncher=false;
+                    }else{
+                        ImGui::TextWrapped("No previously saved GMC project was found on this device.");
+                    }
+                    ImGui::Spacing();
+                    if(ImGui::Button("OPEN EXISTING PROJECT (.gmcproj)",ImVec2(-1,64)))state.requestProjectOpen=true;
+                    ImGui::Spacing();
+                    ImGui::TextWrapped("Your existing scenes and assets are kept. GMC project files use the .gmcproj extension.");
+                    ImGui::End();
+                    if(state.requestProjectOpen){state.requestProjectOpen=false;LaunchProjectPicker(app);}
+                }else gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath, state.projectPath);
                 if(state.editor.requestModelImport){state.editor.requestModelImport=false;LaunchModelPicker(app);}
                 if(state.editor.requestTextureImport){state.editor.requestTextureImport=false;LaunchTexturePicker(app);}
                 if(state.editor.resetRenderResources){state.renderer.ResetAssetCache();state.editor.resetRenderResources=false;}
@@ -526,4 +578,12 @@ Java_com_gmc_engine_MainActivity_nativeOnTexturePicked(JNIEnv* env,jclass,jstrin
     const char* raw=env->GetStringUTFChars(pathValue,nullptr);if(!raw)return;
     const std::string path(raw);env->ReleaseStringUTFChars(pathValue,raw);
     {std::lock_guard<std::mutex> lock(gState->importMutex);gState->pendingTexturePath=path;}
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_gmc_engine_MainActivity_nativeOnProjectPicked(JNIEnv* env,jclass,jstring pathValue){
+    if(!gState||!pathValue)return;
+    const char* raw=env->GetStringUTFChars(pathValue,nullptr);if(!raw)return;
+    const std::string path(raw);env->ReleaseStringUTFChars(pathValue,raw);
+    {std::lock_guard<std::mutex> lock(gState->importMutex);gState->pendingProjectPath=path;}
 }
