@@ -224,10 +224,11 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
         if(action==AMOTION_EVENT_ACTION_DOWN){
             const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
             const bool landscape=width>height*1.25f;
-            const float rightPanel=landscape?std::clamp(width*0.34f,415.0f,520.0f):0.0f;
-            const float leftPanel=landscape?std::clamp(width*0.155f,180.0f,230.0f):0.0f;
+            const float rightPanel=landscape?std::clamp(width*0.255f,250.0f,350.0f):0.0f;
+            const float leftPanel=landscape?std::clamp(width*0.205f,210.0f,300.0f):0.0f;
             const float topPanel=landscape?174.0f:64.0f;
-            const float bottomPanel=landscape?std::clamp(height*0.27f,150.0f,210.0f):210.0f;
+            const float bottomPanel=landscape?std::clamp(height*0.25f,145.0f,205.0f):
+                std::clamp(height*0.42f,280.0f,410.0f);
             state->cameraGesture=(x>leftPanel&&x<width-rightPanel&&y>topPanel&&y<height-bottomPanel);
             state->cameraGestureMoved=false;state->gestureStartX=x;state->gestureStartY=y;
             state->gestureX=x;state->gestureY=y;state->gesturePointers=1;state->pinchDistance=0;
@@ -254,7 +255,8 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                     const auto up=gmc::math::Vec3::cross(right,forward).normalized();
                     const bool landscape=width>height*1.25f;
                     const float topPanel=landscape?174.0f:64.0f;
-                    const float bottomPanel=landscape?std::clamp(height*0.27f,150.0f,210.0f):210.0f;
+                    const float bottomPanel=landscape?std::clamp(height*0.25f,145.0f,205.0f):
+                        std::clamp(height*0.42f,280.0f,410.0f);
                     const float viewportHeight=std::max(1.0f,height-topPanel-bottomPanel);
                     const float worldPerPixel=2.0f*state->editor.orbitDistance*
                         std::tan(gmc::math::radians(55.0f)*0.5f)/viewportHeight;
@@ -266,8 +268,10 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
                 const float x=AMotionEvent_getX(event,0),y=AMotionEvent_getY(event,0);
                 const float totalX=x-state->gestureStartX,totalY=y-state->gestureStartY;
                 if(totalX*totalX+totalY*totalY>144.0f)state->cameraGestureMoved=true;
-                const float viewportHeight=std::max(1.0f,height-(width>height*1.25f?174.0f:64.0f)-
-                    (width>height*1.25f?std::clamp(height*0.27f,150.0f,210.0f):210.0f));
+                const bool landscape=width>height*1.25f;
+                const float viewportHeight=std::max(1.0f,height-(landscape?174.0f:64.0f)-
+                    (landscape?std::clamp(height*0.25f,145.0f,205.0f):
+                        std::clamp(height*0.42f,280.0f,410.0f)));
                 const float orbitSensitivity=2.0f* gmc::math::pi / viewportHeight;
                 state->editor.orbitYaw=std::remainder(state->editor.orbitYaw-(x-state->gestureX)*orbitSensitivity,(2.0f*gmc::math::pi));
                 state->editor.orbitPitch=gmc::math::clamp(state->editor.orbitPitch+(y-state->gestureY)*orbitSensitivity,-1.50f,1.50f);
@@ -357,6 +361,12 @@ void android_main(android_app* app) {
                 } else state.editor.status="Texture read failed";
             }
             if(!importedPath.empty()){
+                std::error_code modelSizeError;
+                const auto modelBytes=std::filesystem::file_size(importedPath,modelSizeError);
+                if(modelSizeError||modelBytes==0||modelBytes>48ull*1024ull*1024ull){
+                    state.editor.status=modelSizeError?"Cannot read selected model file size":
+                        (modelBytes==0?"Selected OBJ file is empty":"OBJ exceeds the 48 MiB mobile import limit");
+                }else{
                 auto mesh=std::make_shared<gmc::graphics::MeshData>();
                 const auto result=gmc::assets::ObjImporter::Load(importedPath,*mesh);
                 if(result.success){
@@ -370,6 +380,7 @@ void android_main(android_app* app) {
                     state.editor.selected=entity;
                     state.editor.status="Imported OBJ: "+std::to_string(result.triangles)+" triangles";
                 } else state.editor.status="OBJ import failed: "+result.error;
+                }
             }
             ReloadSceneAssets(state.world);
             state.engine->Tick();
@@ -391,7 +402,8 @@ void android_main(android_app* app) {
             const int viewportLeft=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayWidth)*0.205f,210.0f,300.0f)):0;
             const int viewportTop=landscape?174:64;
             const int panelRight=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayWidth)*0.255f,250.0f,350.0f)):0;
-            const int bottomPanel=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayHeight)*0.25f,145.0f,205.0f)):210;
+            const int bottomPanel=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayHeight)*0.25f,145.0f,205.0f)):
+                static_cast<int>(gmc::math::clamp(static_cast<float>(displayHeight)*0.42f,280.0f,410.0f));
             const int viewportHeight=std::max(1,displayHeight-viewportTop-bottomPanel);
             state.renderer.SetSceneViewport(viewportLeft,bottomPanel,std::max(1,displayWidth-viewportLeft-panelRight),viewportHeight);
             state.renderer.SetShadowsEnabled(state.editor.shadowsEnabled);
