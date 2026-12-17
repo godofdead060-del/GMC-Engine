@@ -363,9 +363,9 @@ void android_main(android_app* app) {
             if(!importedPath.empty()){
                 std::error_code modelSizeError;
                 const auto modelBytes=std::filesystem::file_size(importedPath,modelSizeError);
-                if(modelSizeError||modelBytes==0||modelBytes>48ull*1024ull*1024ull){
+                if(modelSizeError||modelBytes==0||modelBytes>256ull*1024ull*1024ull){
                     state.editor.status=modelSizeError?"Cannot read selected model file size":
-                        (modelBytes==0?"Selected OBJ file is empty":"OBJ exceeds the 48 MiB mobile import limit");
+                        (modelBytes==0?"Selected OBJ file is empty":"OBJ exceeds the 256 MiB mobile import limit");
                 }else{
                 auto mesh=std::make_shared<gmc::graphics::MeshData>();
                 const auto result=gmc::assets::ObjImporter::Load(importedPath,*mesh);
