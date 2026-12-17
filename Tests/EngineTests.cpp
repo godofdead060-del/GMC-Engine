@@ -15,6 +15,7 @@
 #include "gmc/graphics/TerrainTools.hpp"
 #include "gmc/assets/AssetScanner.hpp"
 #include "gmc/assets/ObjImporter.hpp"
+#include "gmc/assets/StlImporter.hpp"
 #include "gmc/physics/PhysicsWorld.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
 #include "gmc/scene/ProjectSerializer.hpp"
@@ -152,6 +153,14 @@ int main(){
     assert(contacts.BroadphasePairs().size()==1);contacts.Step(0.016f);
     assert(contacts.Bodies()[1].body.velocity.x>0.9f);
     assert(contacts.Bodies()[1].body.velocity.y<1.1f); // Tangential velocity is reduced by contact friction.
+    // ASCII STL import preserves triangle geometry and computes normals.
+    const std::string stlPath="gmc_test_triangle.stl";
+    {std::ofstream stl(stlPath);stl<<"solid test\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid test\n";}
+    gmc::graphics::MeshData stlMesh;
+    const auto stlResult=gmc::assets::StlImporter::Load(stlPath,stlMesh);
+    assert(stlResult.success&&stlResult.triangles==1&&stlMesh.IsValid());
+    assert(near(stlMesh.vertices[0].normal.z,1.0f));
+    std::filesystem::remove(stlPath);
     // Input state transitions.
     gmc::input::InputState input;input.Process({gmc::input::EventType::KeyDown,42,0,0});assert(input.IsKeyDown(42)&&input.WasKeyPressed(42));
     input.BeginFrame();input.Process({gmc::input::EventType::KeyUp,42,0,0});assert(!input.IsKeyDown(42)&&input.WasKeyReleased(42));
