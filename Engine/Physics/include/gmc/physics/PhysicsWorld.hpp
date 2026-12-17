@@ -122,6 +122,8 @@ public:
 
     // Fixed-size substeps reduce tunnelling and stabilize contact resolution.
     void Step(float dt) {
+        // Events describe only the most recent simulation step.
+        collisionEvents_.clear();
         if (!std::isfinite(dt) || !(dt > 0.0f) || dt > 0.25f) return;
         constexpr float targetStep = 1.0f / 60.0f;
         const int substeps = std::clamp(static_cast<int>(std::ceil(dt / targetStep)), 1, 16);
