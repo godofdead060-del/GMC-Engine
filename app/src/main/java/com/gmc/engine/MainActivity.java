@@ -81,10 +81,10 @@ public final class MainActivity extends NativeActivity {
                 long total = 0;
                 while ((count = input.read(buffer)) != -1) {
                     total += count;
-                    if (total > 48L * 1024L * 1024L) {
+                    if (total > 256L * 1024L * 1024L) {
                         output.close();
                         destination.delete();
-                        android.util.Log.w("GMC", "Model exceeds 48 MiB import limit");
+                        android.util.Log.w("GMC", "OBJ exceeds the 256 MiB mobile import limit");
                         return;
                     }
                     output.write(buffer, 0, count);
