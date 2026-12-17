@@ -7,6 +7,7 @@
 #include "gmc/graphics/TerrainTools.hpp"
 #include "gmc/assets/ObjImporter.hpp"
 #include "gmc/assets/StlImporter.hpp"
+#include "gmc/assets/PlyImporter.hpp"
 #include "gmc/core/Profiler.hpp"
 #include "gmc/core/Log.hpp"
 #include <imgui.h>
@@ -1008,14 +1009,17 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                     selectedAssetPath=fullPath;
                 if(selected){
                     ImGui::SameLine();
-                    if((ext==".obj"||ext==".stl")&&ImGui::SmallButton(("Apply Model##"+fullPath).c_str())&&!state.playing){
+                    if((ext==".obj"||ext==".stl"||ext==".ply")&&ImGui::SmallButton(("Apply Model##"+fullPath).c_str())&&!state.playing){
                         auto meshData=std::make_shared<graphics::MeshData>();
                         bool imported=false;std::string importError;
                         if(ext==".obj"){
                             const auto result=assets::ObjImporter::Load(fullPath,*meshData);
                             imported=result.success;importError=result.error;
-                        }else{
+                        }else if(ext==".stl"){
                             const auto result=assets::StlImporter::Load(fullPath,*meshData);
+                            imported=result.success;importError=result.error;
+                        }else{
+                            const auto result=assets::PlyImporter::Load(fullPath,*meshData);
                             imported=result.success;importError=result.error;
                         }
                         if(imported){
