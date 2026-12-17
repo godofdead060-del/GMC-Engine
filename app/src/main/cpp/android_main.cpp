@@ -9,11 +9,13 @@
 #include "AndroidEditorUI.hpp"
 #include "AndroidEditorLayout.hpp"
 #include "gmc/assets/ObjImporter.hpp"
+#include "gmc/assets/StlImporter.hpp"
 #include <jni.h>
 #include <cmath>
 #include <algorithm>
 #include <limits>
 #include <mutex>
+#include <filesystem>
 #include <fstream>
 #include <imgui.h>
 #include <backends/imgui_impl_android.h>
@@ -100,8 +102,11 @@ void ReloadSceneAssets(gmc::scene::World& world) {
         if(!component)continue;
         if(!component->meshData&&!component->assetPath.empty()){
             auto mesh=std::make_shared<gmc::graphics::MeshData>();
-            const auto result=gmc::assets::ObjImporter::Load(component->assetPath,*mesh);
-            if(result.success)component->meshData=std::move(mesh);
+            const auto extension=std::filesystem::path(component->assetPath).extension().string();
+            bool imported=false;
+            if(extension==".stl"||extension==".STL")imported=gmc::assets::StlImporter::Load(component->assetPath,*mesh).success;
+            else imported=gmc::assets::ObjImporter::Load(component->assetPath,*mesh).success;
+            if(imported)component->meshData=std::move(mesh);
         }
         if(!component->albedoTexture&&!component->texturePath.empty()){
             std::ifstream input(component->texturePath,std::ios::binary);
