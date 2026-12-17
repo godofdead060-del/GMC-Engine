@@ -257,8 +257,14 @@ int main(){
         const auto reused=mixer.Play(clip,1.0f,1.0f,false);
         assert(reused.index==voice.index&&reused.generation!=voice.generation);
         assert(!mixer.SetVolume(voice,0.0f));
-        float panned[2]{};mixer.Mix(panned,1);
+        assert(mixer.SetPitch(reused,2.0f)&&!mixer.SetPitch(reused,5.0f));
+        assert(mixer.Pause(reused)&&mixer.IsPaused(reused));
+        float paused[2]{1.0f,1.0f};mixer.Mix(paused,1);
+        assert(near(paused[0],0.0f)&&near(paused[1],0.0f));
+        assert(mixer.Resume(reused)&&!mixer.IsPaused(reused));
+        float panned[4]{};mixer.Mix(panned,2);
         assert(near(panned[0],0.0f)&&near(panned[1],0.6f));
+        assert(near(panned[2],0.0f)&&near(panned[3],0.8f));
     }
     // RIFF/WAVE PCM16 decoding produces normalized mono floating-point samples.
     {
