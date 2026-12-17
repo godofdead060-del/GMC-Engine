@@ -51,7 +51,7 @@ public:
                 state.body.velocity += (state.body.acceleration + gravityAcceleration) * subDt;
                 const float damping = std::isfinite(state.body.linearDamping)
                     ? std::clamp(state.body.linearDamping, 0.0f, 100.0f) : 0.0f;
-                if (damping > 0.0f) state.body.velocity *= std::exp(-damping * subDt);
+                if (damping > 0.0f) state.body.velocity = state.body.velocity * std::exp(-damping * subDt);
                 state.position += state.body.velocity * subDt;
 
                 const float groundHeight = state.collider.localBounds.Extents().y -
