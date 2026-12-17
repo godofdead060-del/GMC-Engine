@@ -273,9 +273,10 @@ int main(){
         assert(decoded&&decoded.clip->channels==1&&decoded.clip->sampleRate==48000);
         assert(decoded.clip->samples.size()==2&&near(decoded.clip->samples[0],0.5f)&&near(decoded.clip->samples[1],-0.5f));
         auto broken=wav;broken[0]='X';assert(!gmc::audio::WaveDecoder::Decode(broken));
-        auto empty=wav;put32(4,36);put32(40,0);empty.resize(44);
+        auto empty=wav;empty[4]=36;empty[5]=empty[6]=empty[7]=0;
+        empty[40]=empty[41]=empty[42]=empty[43]=0;empty.resize(44);
         assert(!gmc::audio::WaveDecoder::Decode(empty));
-        auto badRate=wav;put32(28,1);
+        auto badRate=wav;badRate[28]=1;badRate[29]=badRate[30]=badRate[31]=0;
         assert(!gmc::audio::WaveDecoder::Decode(badRate));
     }
     // Runtime transform animation interpolates position, rotation and scale.
