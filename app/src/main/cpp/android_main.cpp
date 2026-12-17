@@ -209,13 +209,12 @@ void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWi
         if(hit<=0.001f)return false;
         distance=hit;return true;
     };
-    static const gmc::graphics::MeshData fallbackCube=gmc::graphics::MeshFactory::Cube();
     float nearest=std::numeric_limits<float>::max();
     gmc::ecs::Entity best{};
     for(const auto entity:state.world.Entities().Entities()){
         const auto* component=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
-        if(!component||!component->visible)continue;
-        const auto* mesh=(component->meshData&&component->meshData->IsValid())?component->meshData.get():&fallbackCube;
+        if(!component||!component->visible||!component->meshData||!component->meshData->IsValid())continue;
+        const auto* mesh=component->meshData.get();
         const auto world=state.world.WorldMatrix(entity);
         for(std::size_t i=0;i+2<mesh->indices.size();i+=3){
             const auto a=world.transformPoint(mesh->vertices[mesh->indices[i]].position);
@@ -340,12 +339,11 @@ void android_main(android_app* app) {
         if(!entities.empty())state.editor.selected=entities.front();
         state.editor.status="Project restored";
     }else{
-        const auto primary = state.world.CreateEntity("Main Cube");
-        gmc::scene::MeshRendererComponent starterMesh;
-        starterMesh.color={0.12f,0.55f,0.92f};
-        starterMesh.meshData=std::make_shared<gmc::graphics::MeshData>(gmc::graphics::MeshFactory::Cube());
-        state.world.Entities().Add<gmc::scene::MeshRendererComponent>(primary,std::move(starterMesh));
-        state.editor.selected = primary;
+        // Start with a genuinely empty scene. Primitive meshes are created only
+        // when the user explicitly chooses an Add command.
+        state.editor.selected = {};
+        state.editor.selection.clear();
+        state.editor.status = "Empty scene — import a model or add an object";
     }
 
     app->userData = &state;
