@@ -78,6 +78,20 @@ void LaunchTexturePicker(android_app* app) {
     if(cls)env->DeleteLocalRef(cls);if(attached)app->activity->vm->DetachCurrentThread();
 }
 
+std::shared_ptr<gmc::graphics::TextureData> LoadRgbaTextureFile(const std::string& path) {
+    std::ifstream input(path,std::ios::binary);
+    unsigned char header[8]{};
+    if(!input.read(reinterpret_cast<char*>(header),8))return {};
+    const std::uint32_t width=(std::uint32_t(header[0])<<24)|(std::uint32_t(header[1])<<16)|(std::uint32_t(header[2])<<8)|header[3];
+    const std::uint32_t height=(std::uint32_t(header[4])<<24)|(std::uint32_t(header[5])<<16)|(std::uint32_t(header[6])<<8)|header[7];
+    const std::uint64_t bytes=std::uint64_t(width)*height*4u;
+    if(bytes==0||bytes>64ull*1024ull*1024ull)return {};
+    auto texture=std::make_shared<gmc::graphics::TextureData>();
+    texture->width=width;texture->height=height;texture->rgba.resize(static_cast<std::size_t>(bytes));
+    if(!input.read(reinterpret_cast<char*>(texture->rgba.data()),static_cast<std::streamsize>(bytes))||!texture->IsValid())return {};
+    return texture;
+}
+
 void ReloadSceneAssets(gmc::scene::World& world) {
     for(const auto entity:world.Entities().Entities()){
         auto* component=world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
@@ -411,6 +425,9 @@ void android_main(android_app* app) {
             state.renderer.SetSceneViewport(viewportLeft,displayHeight-viewportBottom,
                 std::max(1,static_cast<int>(layout.ViewportWidth())),viewportHeight);
             state.renderer.SetShadowsEnabled(state.editor.shadowsEnabled);
+            gmc::graphics::Camera2D camera2D;
+            camera2D.viewportSize={layout.ViewportWidth(),layout.ViewportHeight()};
+            state.renderer.SetCamera2D(camera2D);
             state.renderer.BeginFrame({0.025f, 0.04f, 0.075f, 1.0f});
             for (const auto entity : state.world.Entities().Entities()) {
                 const auto* mesh = state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
@@ -423,6 +440,26 @@ void android_main(android_app* app) {
                 item.roughness = mesh->roughness;
                 item.metallic = mesh->metallic;
                 state.renderer.Submit(item);
+            }
+            // Submit scene sprites after the 3D actors. Parent transforms are
+            // resolved through WorldMatrix so 2D children follow their hierarchy.
+            for(const auto entity:state.world.Entities().Entities()){
+                auto* spriteComponent=state.world.Entities().Get<gmc::scene::SpriteRendererComponent>(entity);
+                if(!spriteComponent||!spriteComponent->sprite.visible)continue;
+                if(!spriteComponent->texture&&!spriteComponent->texturePath.empty())
+                    spriteComponent->texture=LoadRgbaTextureFile(spriteComponent->texturePath);
+                if(!spriteComponent->texture)continue;
+                const auto world=state.world.WorldMatrix(entity);
+                auto sprite=spriteComponent->sprite;
+                const float scaleX=std::sqrt(world.data[0]*world.data[0]+world.data[1]*world.data[1]+world.data[2]*world.data[2]);
+                const float scaleY=std::sqrt(world.data[4]*world.data[4]+world.data[5]*world.data[5]+world.data[6]*world.data[6]);
+                sprite.size.x*=scaleX;sprite.size.y*=scaleY;
+                sprite.rotationRadians+=std::atan2(world.data[1],world.data[0]);
+                gmc::graphics::SpriteRenderItem spriteItem;
+                spriteItem.sprite=std::move(sprite);
+                spriteItem.position={world.data[12],world.data[13]};
+                spriteItem.texture=spriteComponent->texture.get();
+                state.renderer.SubmitSprite(spriteItem);
             }
             state.renderer.EndFrame();
 
