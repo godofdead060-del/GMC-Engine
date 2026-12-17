@@ -6,6 +6,7 @@
 #include "gmc/scene/ProjectSerializer.hpp"
 #include "AndroidEglRenderer.hpp"
 #include "AndroidEditorUI.hpp"
+#include "AndroidEditorLayout.hpp"
 #include "gmc/assets/ObjImporter.hpp"
 #include <jni.h>
 #include <cmath>
@@ -151,12 +152,10 @@ void HandleCommand(android_app* app, int32_t command) {
 
 void SelectEntityAtScreen(State& state,float touchX,float touchY,float displayWidth,float displayHeight) {
     using namespace gmc::math;
-    const bool landscape=displayWidth>displayHeight*1.25f;
-    const float vx=landscape?std::clamp(displayWidth*0.155f,180.0f,230.0f):0.0f;
-    const float rightPanel=landscape?std::clamp(displayWidth*0.34f,415.0f,520.0f):0.0f;
-    const float vy=landscape?174.0f:64.0f;
-    const float bottom=landscape?std::clamp(displayHeight*0.27f,150.0f,210.0f):210.0f;
-    const float vw=displayWidth-vx-rightPanel,vh=displayHeight-vy-bottom;
+    const gmc::editor::android::AndroidEditorLayout layout(displayWidth,displayHeight);
+    const float vx=layout.viewportLeft;
+    const float vy=layout.viewportTop;
+    const float vw=layout.ViewportWidth(),vh=layout.ViewportHeight();
     if(vw<=1.0f||vh<=1.0f||touchX<vx||touchX>vx+vw||touchY<vy||touchY>vy+vh)return;
     const float cp=std::cos(state.editor.orbitPitch);
     const Vec3 offset{std::sin(state.editor.orbitYaw)*cp*state.editor.orbitDistance,
@@ -226,10 +225,9 @@ int32_t HandleInput(android_app* app, AInputEvent* event) {
             const bool landscape=width>height*1.25f;
             const float rightPanel=landscape?std::clamp(width*0.255f,250.0f,350.0f):0.0f;
             const float leftPanel=landscape?std::clamp(width*0.205f,210.0f,300.0f):0.0f;
-            const float topPanel=landscape?174.0f:64.0f;
-            const float bottomPanel=landscape?std::clamp(height*0.25f,145.0f,205.0f):
-                std::clamp(height*0.42f,280.0f,410.0f);
-            state->cameraGesture=(x>leftPanel&&x<width-rightPanel&&y>topPanel&&y<height-bottomPanel);
+            const gmc::editor::android::AndroidEditorLayout layout(width,height);
+            state->cameraGesture=(x>=layout.viewportLeft&&x<=layout.viewportRight&&
+                                  y>=layout.viewportTop&&y<=layout.viewportBottom);
             state->cameraGestureMoved=false;state->gestureStartX=x;state->gestureStartY=y;
             state->gestureX=x;state->gestureY=y;state->gesturePointers=1;state->pinchDistance=0;
         }else if(action==AMOTION_EVENT_ACTION_POINTER_DOWN||action==AMOTION_EVENT_ACTION_MOVE){
@@ -395,16 +393,15 @@ void android_main(android_app* app) {
             state.renderer.SetEnvironmentLighting(state.editor.environmentColor,state.editor.environmentGroundColor,state.editor.environmentIntensity);
             const int displayWidth = ANativeWindow_getWidth(app->window);
             const int displayHeight = ANativeWindow_getHeight(app->window);
-            const bool landscape=displayWidth>displayHeight*1.25f;
-            // Keep the OpenGL scene viewport aligned with the Unity-style
-            // Hierarchy (left), Inspector (right), and bottom Project/Console dock.
-            const int viewportLeft=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayWidth)*0.205f,210.0f,300.0f)):0;
-            const int viewportTop=landscape?174:64;
-            const int panelRight=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayWidth)*0.255f,250.0f,350.0f)):0;
-            const int bottomPanel=landscape?static_cast<int>(gmc::math::clamp(static_cast<float>(displayHeight)*0.25f,145.0f,205.0f)):
-                static_cast<int>(gmc::math::clamp(static_cast<float>(displayHeight)*0.42f,280.0f,410.0f));
-            const int viewportHeight=std::max(1,displayHeight-viewportTop-bottomPanel);
-            state.renderer.SetSceneViewport(viewportLeft,bottomPanel,std::max(1,displayWidth-viewportLeft-panelRight),viewportHeight);
+            // Render only inside the responsive Scene View, exactly matching UI and touch geometry.
+            const gmc::editor::android::AndroidEditorLayout layout(
+                static_cast<float>(displayWidth),static_cast<float>(displayHeight));
+            const int viewportLeft=static_cast<int>(layout.viewportLeft);
+            const int viewportTop=static_cast<int>(layout.viewportTop);
+            const int viewportBottom=static_cast<int>(layout.viewportBottom);
+            const int viewportHeight=std::max(1,viewportBottom-viewportTop);
+            state.renderer.SetSceneViewport(viewportLeft,displayHeight-viewportBottom,
+                std::max(1,static_cast<int>(layout.ViewportWidth())),viewportHeight);
             state.renderer.SetShadowsEnabled(state.editor.shadowsEnabled);
             state.renderer.BeginFrame({0.025f, 0.04f, 0.075f, 1.0f});
             for (const auto entity : state.world.Entities().Entities()) {
