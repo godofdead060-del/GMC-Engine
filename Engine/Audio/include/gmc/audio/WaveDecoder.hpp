@@ -39,7 +39,9 @@ public:
                 format=Read16(chunk);channels=Read16(chunk+2);sampleRate=Read32(chunk+4);
                 byteRate=Read32(chunk+8);blockAlign=Read16(chunk+12);bits=Read16(chunk+14);haveFormat=true;
             }else if(Tag(data+offset,"data")){pcm=chunk;pcmSize=chunkSize;}
-            offset=static_cast<std::size_t>(end+(chunkSize&1u));
+            const std::uint64_t paddedEnd=end+(chunkSize&1u);
+            if(paddedEnd>riffEnd)return {{},"truncated WAVE chunk padding"};
+            offset=static_cast<std::size_t>(paddedEnd);
         }
         if(!haveFormat||!pcm)return {{},"missing fmt or data chunk"};
         if(pcmSize==0)return {{},"WAVE data chunk is empty"};
