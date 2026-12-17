@@ -170,8 +170,7 @@ int main(){
     persistent.Step(0.016f);
     assert(persistent.CollisionEvents().size()==1);
     assert(persistent.CollisionEvents()[0].phase==gmc::physics::CollisionPhase::Stay);
-    persistent.Bodies(); // Keep the event test independent of mutable internal storage.
-    
+        
     assert(contacts.Bodies()[1].body.velocity.y<1.1f); // Tangential velocity is reduced by contact friction.
     // Raycasts return the nearest AABB hit, a world-space point and a face normal.
     {
