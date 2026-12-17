@@ -285,6 +285,30 @@ int main(){
         assert(!gmc::audio::WaveDecoder::Decode(empty));
         auto badRate=wav;badRate[28]=1;badRate[29]=badRate[30]=badRate[31]=0;
         assert(!gmc::audio::WaveDecoder::Decode(badRate));
+
+        // Unsigned PCM8 and signed interleaved PCM24 stereo decoding.
+        std::vector<std::uint8_t> pcm8(46,0);
+        const auto p8_16=[&](std::size_t o,std::uint16_t v){pcm8[o]=static_cast<std::uint8_t>(v);pcm8[o+1]=static_cast<std::uint8_t>(v>>8);};
+        const auto p8_32=[&](std::size_t o,std::uint32_t v){for(int n=0;n<4;++n)pcm8[o+n]=static_cast<std::uint8_t>(v>>(n*8));};
+        const auto t8=[&](std::size_t o,const char* v){for(int n=0;n<4;++n)pcm8[o+n]=static_cast<std::uint8_t>(v[n]);};
+        t8(0,"RIFF");p8_32(4,38);t8(8,"WAVE");t8(12,"fmt ");p8_32(16,16);
+        p8_16(20,1);p8_16(22,1);p8_32(24,48000);p8_32(28,48000);p8_16(32,1);p8_16(34,8);
+        t8(36,"data");p8_32(40,1);pcm8[44]=255;
+        const auto decoded8=gmc::audio::WaveDecoder::Decode(pcm8);
+        assert(decoded8&&decoded8.clip->samples.size()==1&&near(decoded8.clip->samples[0],127.0f/128.0f));
+
+        std::vector<std::uint8_t> pcm24(50,0);
+        const auto p24_16=[&](std::size_t o,std::uint16_t v){pcm24[o]=static_cast<std::uint8_t>(v);pcm24[o+1]=static_cast<std::uint8_t>(v>>8);};
+        const auto p24_32=[&](std::size_t o,std::uint32_t v){for(int n=0;n<4;++n)pcm24[o+n]=static_cast<std::uint8_t>(v>>(n*8));};
+        const auto t24=[&](std::size_t o,const char* v){for(int n=0;n<4;++n)pcm24[o+n]=static_cast<std::uint8_t>(v[n]);};
+        t24(0,"RIFF");p24_32(4,42);t24(8,"WAVE");t24(12,"fmt ");p24_32(16,16);
+        p24_16(20,1);p24_16(22,2);p24_32(24,48000);p24_32(28,288000);p24_16(32,6);p24_16(34,24);
+        t24(36,"data");p24_32(40,6);
+        pcm24[44]=0;pcm24[45]=0;pcm24[46]=0x80;
+        pcm24[47]=0;pcm24[48]=0;pcm24[49]=0x40;
+        const auto decoded24=gmc::audio::WaveDecoder::Decode(pcm24);
+        assert(decoded24&&decoded24.clip->channels==2&&decoded24.clip->FrameCount()==1);
+        assert(near(decoded24.clip->samples[0],-1.0f)&&near(decoded24.clip->samples[1],0.5f));
     }
     // Runtime transform animation interpolates position, rotation and scale.
     {
