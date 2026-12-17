@@ -161,19 +161,19 @@ bool AndroidEglRenderer::CreateScenePipeline() {
 
 bool AndroidEglRenderer::CreateSpritePipeline() {
     static constexpr char vertexSource[] =
-        "#version 300 es\\n"
-        "layout(location=0) in vec2 aPosition; layout(location=1) in vec2 aUv;\\n"
-        "uniform vec2 uViewport; uniform vec2 uCamera; uniform vec2 uZoom; uniform float uCameraRotation;\\n"
-        "uniform vec2 uPosition; uniform vec2 uSize; uniform vec2 uOrigin; uniform float uRotation;\\n"
-        "uniform vec4 uSource; uniform vec2 uTextureSize; uniform vec2 uFlip; out vec2 vUv;\\n"
+        "#version 300 es\n"
+        "layout(location=0) in vec2 aPosition; layout(location=1) in vec2 aUv;\n"
+        "uniform vec2 uViewport; uniform vec2 uCamera; uniform vec2 uZoom; uniform float uCameraRotation;\n"
+        "uniform vec2 uPosition; uniform vec2 uSize; uniform vec2 uOrigin; uniform float uRotation;\n"
+        "uniform vec4 uSource; uniform vec2 uTextureSize; uniform vec2 uFlip; out vec2 vUv;\n"
         "void main(){vec2 p=(aPosition-uOrigin)*uSize;float c=cos(uRotation),s=sin(uRotation);p=mat2(c,-s,s,c)*p+uPosition-uCamera;"
         "c=cos(-uCameraRotation);s=sin(-uCameraRotation);p=mat2(c,-s,s,c)*p;vec2 screen=uViewport*0.5+p*uZoom;"
         "vec2 ndc=screen/uViewport*2.0-1.0;gl_Position=vec4(ndc.x,-ndc.y,0.0,1.0);"
         "vec2 uv=aUv;if(uFlip.x>0.5)uv.x=1.0-uv.x;if(uFlip.y>0.5)uv.y=1.0-uv.y;"
-        "vUv=(uSource.xy+uv*uSource.zw)/uTextureSize;}\\n";
+        "vUv=(uSource.xy+uv*uSource.zw)/uTextureSize;}\n";
     static constexpr char fragmentSource[] =
-        "#version 300 es\\nprecision mediump float;in vec2 vUv;uniform sampler2D uTexture;uniform vec4 uTint;out vec4 outColor;"
-        "void main(){outColor=texture(uTexture,vUv)*uTint;}\\n";
+        "#version 300 es\nprecision mediump float;in vec2 vUv;uniform sampler2D uTexture;uniform vec4 uTint;out vec4 outColor;"
+        "void main(){outColor=texture(uTexture,vUv)*uTint;}\n";
     const GLuint vs=CompileShader(GL_VERTEX_SHADER,vertexSource);
     const GLuint fs=CompileShader(GL_FRAGMENT_SHADER,fragmentSource);
     if(!vs||!fs){if(vs)glDeleteShader(vs);if(fs)glDeleteShader(fs);return false;}
