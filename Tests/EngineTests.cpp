@@ -152,6 +152,11 @@ int main(){
     gmc::physics::BodyState moving;moving.position={0.75f,0,0};moving.body.useGravity=false;
     moving.body.velocity={-1,2,0};moving.body.restitution=1.0f;moving.body.friction=0.5f;contacts.AddBody(moving);
     assert(contacts.BroadphasePairs().size()==1);contacts.Step(0.016f);
+    assert(contacts.CollisionEvents().size()==1);
+    assert(contacts.CollisionEvents()[0].phase==gmc::physics::CollisionPhase::Enter);
+    contacts.Step(0.016f);
+    assert(!contacts.CollisionEvents().empty());
+    assert(contacts.CollisionEvents()[0].phase==gmc::physics::CollisionPhase::Stay);
     assert(contacts.Bodies()[1].body.velocity.x>0.9f);
     assert(contacts.Bodies()[1].body.velocity.y<1.1f); // Tangential velocity is reduced by contact friction.
     // Raycasts return the nearest AABB hit, a world-space point and a face normal.
