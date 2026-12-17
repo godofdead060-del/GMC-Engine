@@ -7,6 +7,7 @@
 #include "gmc/assets/AssetCatalog.hpp"
 #include "gmc/assets/AssetScanner.hpp"
 #include "gmc/assets/ObjImporter.hpp"
+#include "gmc/assets/StlImporter.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -122,8 +123,13 @@ void RestoreImportedModels(World& world,
         const auto* renderer = world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
         if (!renderer || renderer->assetPath.empty()) continue;
         gmc::graphics::MeshData data;
-        const auto result = gmc::assets::ObjImporter::Load(renderer->assetPath, data);
-        if (!result.success) {
+        std::string extension=std::filesystem::path(renderer->assetPath).extension().string();
+        std::transform(extension.begin(),extension.end(),extension.begin(),
+            [](unsigned char c){return static_cast<char>(std::tolower(c));});
+        bool loaded=false;
+        if(extension==".stl")loaded=gmc::assets::StlImporter::Load(renderer->assetPath,data).success;
+        else loaded=gmc::assets::ObjImporter::Load(renderer->assetPath,data).success;
+        if (!loaded) {
             console.emplace_back("Could not restore model: " + renderer->assetPath);
             continue;
         }
@@ -306,14 +312,21 @@ int main() {
                 std::string extension = assetPath.extension().string();
                 std::transform(extension.begin(), extension.end(), extension.begin(),
                     [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-                if (extension != ".obj") {
+                if (extension != ".obj" && extension != ".stl") {
                     console.emplace_back("Unsupported file: " + assetPath.filename().string());
                     continue;
                 }
                 gmc::graphics::MeshData meshData;
-                const auto imported = gmc::assets::ObjImporter::Load(assetPath, meshData);
-                if (!imported.success) {
-                    console.emplace_back("OBJ import failed: " + imported.error);
+                bool imported=false;std::string importError;
+                if(extension==".stl"){
+                    const auto result=gmc::assets::StlImporter::Load(assetPath,meshData);
+                    imported=result.success;importError=result.error;
+                }else{
+                    const auto result=gmc::assets::ObjImporter::Load(assetPath,meshData);
+                    imported=result.success;importError=result.error;
+                }
+                if (!imported) {
+                    console.emplace_back("Model import failed: " + importError);
                     continue;
                 }
                 Model model = CreateModelFromMeshData(meshData);
