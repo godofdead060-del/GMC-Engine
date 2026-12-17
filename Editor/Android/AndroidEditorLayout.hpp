@@ -3,38 +3,39 @@
 #include <algorithm>
 
 namespace gmc::editor::android {
+// One shared geometry contract for the Android renderer, touch picking and UI.
+// Keeping these values together prevents panels from covering the scene or
+// touch selection from targeting the wrong part of the viewport.
 struct AndroidEditorLayout {
     bool landscape{false};
     float displayWidth{0.0f};
     float displayHeight{0.0f};
-    float menuTop{38.0f};
-    float toolbarTop{74.0f};
+    float menuTop{42.0f};
+    float toolbarTop{82.0f};
     float workspaceTop{174.0f};
     float leftWidth{0.0f};
     float detailsWidth{0.0f};
-    float outlinerWidth{0.0f};
     float bottomHeight{210.0f};
     float viewportLeft{0.0f};
     float viewportRight{0.0f};
-    float viewportTop{64.0f};
+    float viewportTop{174.0f};
     float viewportBottom{0.0f};
 
     AndroidEditorLayout(float width, float height)
         : landscape(width > height * 1.25f), displayWidth(width), displayHeight(height) {
         if (landscape) {
-            leftWidth = std::clamp(width * 0.17f, 190.0f, 250.0f);
-            detailsWidth = std::clamp(width * 0.21f, 250.0f, 330.0f);
-            outlinerWidth = std::clamp(width * 0.17f, 190.0f, 260.0f);
-            bottomHeight = std::clamp(height * 0.27f, 150.0f, 210.0f);
+            leftWidth = std::clamp(width * 0.17f, 190.0f, 270.0f);
+            detailsWidth = std::clamp(width * 0.22f, 230.0f, 320.0f);
+            bottomHeight = std::clamp(height * 0.28f, 165.0f, 235.0f);
             viewportLeft = leftWidth;
-            viewportRight = width - detailsWidth - outlinerWidth;
+            viewportRight = std::max(viewportLeft + 140.0f, width - detailsWidth);
             viewportTop = workspaceTop;
-            viewportBottom = height - bottomHeight;
+            viewportBottom = std::max(viewportTop + 100.0f, height - bottomHeight);
         } else {
-            bottomHeight = std::clamp(height * 0.42f, 280.0f, 410.0f);
+            bottomHeight = std::clamp(height * 0.39f, 260.0f, 390.0f);
             viewportLeft = 0.0f;
             viewportRight = width;
-            viewportTop = 64.0f;
+            viewportTop = workspaceTop;
             viewportBottom = std::max(viewportTop + 100.0f, height - bottomHeight);
         }
     }
