@@ -569,7 +569,7 @@ void DrawCameraPresets(::gmc::scene::World& world,EditorState& state){
 void DrawViewportGrid(const EditorState& state,const ImVec2& display){
     if(!state.showGrid)return;
     const float w=display.x,h=display.y;
-    const AndroidEditorLayout layout(w,h);
+    const AndroidEditorLayout layout(w,h,state.hierarchyWidthRatio,state.inspectorWidthRatio,state.bottomPanelHeightRatio);
     const float left=layout.viewportLeft;
     const float top=layout.viewportTop;
     const float vw=layout.ViewportWidth(),vh=layout.ViewportHeight();
@@ -601,7 +601,7 @@ void DrawViewportGrid(const EditorState& state,const ImVec2& display){
     draw->PopClipRect();
 }
 void DrawViewportControls(::gmc::scene::World& world,EditorState& state,float w,float h){
-    const AndroidEditorLayout layout(w,h);
+    const AndroidEditorLayout layout(w,h,state.hierarchyWidthRatio,state.inspectorWidthRatio,state.bottomPanelHeightRatio);
     const float left=layout.viewportLeft+12.0f;
     ImGui::SetNextWindowPos({left,layout.viewportTop+12.0f},ImGuiCond_Once);
     ImGui::SetNextWindowSize({std::max(220.0f,std::min(310.0f,layout.ViewportWidth()-24.0f)),48},ImGuiCond_Once);
@@ -719,6 +719,7 @@ void DrawWorkspaceSplitters(EditorState& state,const AndroidEditorLayout& layout
         ImGui::SetNextWindowPos(pos,ImGuiCond_Always);
         ImGui::SetNextWindowSize(size,ImGuiCond_Always);
         ImGui::SetNextWindowBgAlpha(0.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0.0f,0.0f));
         ImGui::Begin(id,nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
             ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|
             ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|
@@ -734,12 +735,13 @@ void DrawWorkspaceSplitters(EditorState& state,const AndroidEditorLayout& layout
         ImGui::GetWindowDrawList()->AddRectFilled({pos.x+size.x*0.5f-2.0f,pos.y+size.y*0.5f-2.0f},
             {pos.x+size.x*0.5f+2.0f,pos.y+size.y*0.5f+2.0f},color,2.0f);
         ImGui::End();
+        ImGui::PopStyleVar();
     };
     if(layout.landscape){
         handle("Hierarchy Dock Splitter",{layout.leftWidth-9.0f,layout.workspaceTop},
             {18.0f,layout.viewportBottom-layout.viewportTop},false,state.hierarchyWidthRatio,w,0.12f,0.29f);
         handle("Inspector Dock Splitter",{layout.viewportRight-9.0f,layout.workspaceTop},
-            {18.0f,layout.viewportBottom-layout.viewportTop},false,state.inspectorWidthRatio,w,0.14f,0.32f);
+            {18.0f,layout.viewportBottom-layout.viewportTop},false,state.inspectorWidthRatio,-w,0.14f,0.32f);
     }
     handle("Bottom Dock Splitter",{0.0f,layout.viewportBottom-9.0f},
         {w,18.0f},true,state.bottomPanelHeightRatio,h,0.20f,0.48f);
