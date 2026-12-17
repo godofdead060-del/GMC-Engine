@@ -219,7 +219,8 @@ Entity PickEntity(World& world, Rectangle viewport, const Camera3D& camera) {
 
 void DrawViewport(World& world, Rectangle area, Entity selected,
                   const Camera3D& camera,
-                  const std::unordered_map<std::uint32_t, Model>& importedModels) {
+                  const std::unordered_map<std::uint32_t, Model>& importedModels,
+                  std::unordered_map<std::string, Texture2D>& spriteTextures) {
     DrawRectangleRec(area, Color{17, 21, 29, 255});
     BeginScissorMode(static_cast<int>(area.x), static_cast<int>(area.y),
                      static_cast<int>(area.width), static_cast<int>(area.height));
@@ -251,6 +252,51 @@ void DrawViewport(World& world, Rectangle area, Entity selected,
         }
     }
     EndMode3D();
+    // Draw sorted 2D sprites over the 3D viewport using the engine's camera transform.
+    std::vector<Entity> sprites;
+    for(const auto entity:world.Entities().Entities()){
+        const auto* sprite=world.Entities().Get<gmc::scene::SpriteRendererComponent>(entity);
+        if(sprite&&sprite->sprite.visible&&!sprite->texturePath.empty())sprites.push_back(entity);
+    }
+    std::stable_sort(sprites.begin(),sprites.end(),[&](Entity a,Entity b){
+        const auto* sa=world.Entities().Get<gmc::scene::SpriteRendererComponent>(a);
+        const auto* sb=world.Entities().Get<gmc::scene::SpriteRendererComponent>(b);
+        if(sa->sprite.sortingLayer!=sb->sprite.sortingLayer)return sa->sprite.sortingLayer<sb->sprite.sortingLayer;
+        return sa->sprite.depth<sb->sprite.depth;
+    });
+    gmc::graphics::Camera2D camera2D;
+    camera2D.viewportSize={area.width,area.height};
+    for(const auto entity:sprites){
+        const auto* component=world.Entities().Get<gmc::scene::SpriteRendererComponent>(entity);
+        const auto* transform=world.Entities().Get<gmc::scene::TransformComponent>(entity);
+        if(!component||!transform)continue;
+        auto found=spriteTextures.find(component->texturePath);
+        if(found==spriteTextures.end()){
+            const auto texture=LoadTexture(component->texturePath.c_str());
+            found=spriteTextures.emplace(component->texturePath,texture).first;
+        }
+        const Texture2D texture=found->second;
+        if(texture.id==0)continue;
+        const auto matrix=world.WorldMatrix(entity);
+        const float scaleX=std::sqrt(matrix.data[0]*matrix.data[0]+matrix.data[1]*matrix.data[1]);
+        const float scaleY=std::sqrt(matrix.data[4]*matrix.data[4]+matrix.data[5]*matrix.data[5]);
+        const float width=component->sprite.size.x*scaleX;
+        const float height=component->sprite.size.y*scaleY;
+        const auto screen=camera2D.WorldToScreen({matrix.data[12],matrix.data[13]});
+        Rectangle source{0,0,static_cast<float>(texture.width),static_cast<float>(texture.height)};
+        if(component->sprite.source.width>0.0f){
+            source={component->sprite.source.x,component->sprite.source.y,
+                    component->sprite.source.width,component->sprite.source.height};
+        }
+        if(component->sprite.flipX)source.width=-source.width;
+        if(component->sprite.flipY)source.height=-source.height;
+        const Rectangle destination{area.x+screen.x,area.y+screen.y,width,height};
+        const Vector2 origin{component->sprite.origin.x*width,component->sprite.origin.y*height};
+        const auto& tint=component->sprite.tint;
+        const Color color{tint.r,tint.g,tint.b,tint.a};
+        const float rotation=std::atan2(matrix.data[1],matrix.data[0])+component->sprite.rotationRadians;
+        DrawTexturePro(texture,source,destination,origin,-rotation*RAD2DEG,color);
+    }
     EndScissorMode();
     DrawRectangleLinesEx(area, 1.0f, Border);
     Label("SCENE VIEW", static_cast<int>(area.x + 12), static_cast<int>(area.y + 10), 12, Muted);
@@ -275,6 +321,7 @@ int main() {
     AddCube(world, "Second Cube", {-2.0f, 0.0f, 0.0f});
     Entity selected = FindEntity(world, 0);
     std::unordered_map<std::uint32_t, Model> importedModels;
+    std::unordered_map<std::string, Texture2D> spriteTextures;
     EditorCamera editorCamera;
     std::vector<std::string> console{"GMC Engine editor initialized.", "Ready.",
         audioReady ? "Audio output device ready." : "Audio output device unavailable."};
@@ -447,7 +494,7 @@ int main() {
         Label("Project/Scenes/", 18, height - 124, 13, Text);
 
         // Scene viewport
-        DrawViewport(world, viewport, selected, editorCamera.camera, importedModels);
+        DrawViewport(world, viewport, selected, editorCamera.camera, importedModels, spriteTextures);
 
         // Inspector
         DrawRectangleRec(right, Panel);
@@ -535,6 +582,7 @@ int main() {
     }
 
     ReleaseImportedModels(importedModels);
+    for(auto& [path,texture]:spriteTextures){(void)path;if(texture.id!=0)UnloadTexture(texture);}
     audioDevice.Stop();
     CloseWindow();
     return 0;
