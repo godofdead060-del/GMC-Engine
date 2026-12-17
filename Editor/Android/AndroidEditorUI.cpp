@@ -561,10 +561,10 @@ void DrawViewportGrid(const EditorState& state,const ImVec2& display){
     if(!state.showGrid)return;
     const float w=display.x,h=display.y;
     const bool landscape=w>h*1.25f;
-    const float left=landscape?(state.showPlaceActors?std::clamp(w*0.155f,180.0f,230.0f):0.0f):0.0f;
-    const float right=landscape?((state.showDetails?std::clamp(w*0.185f,230.0f,285.0f):0.0f)+(state.showWorldOutliner?std::clamp(w*0.155f,185.0f,235.0f):0.0f)):0.0f;
+    const float left=landscape?std::clamp(w*0.205f,210.0f,300.0f):0.0f;
+    const float right=landscape?std::clamp(w*0.255f,250.0f,350.0f):0.0f;
     const float top=landscape?174.0f:64.0f;
-    const float bottom=landscape?(state.showContentBrowser?std::clamp(h*0.27f,150.0f,210.0f):0.0f):std::clamp(h*0.42f,280.0f,410.0f);
+    const float bottom=landscape?std::clamp(h*0.25f,145.0f,205.0f):std::clamp(h*0.42f,280.0f,410.0f);
     const float vw=w-left-right,vh=h-top-bottom;
     if(vw<80.0f||vh<80.0f)return;
     const math::Vec3 eye=state.cameraTarget+math::Vec3{
