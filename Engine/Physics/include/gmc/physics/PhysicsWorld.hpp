@@ -2,6 +2,7 @@
 #include "gmc/physics/Collision.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <numeric>
 #include <set>
 #include <utility>
@@ -126,6 +127,7 @@ public:
         const int substeps = std::clamp(static_cast<int>(std::ceil(dt / targetStep)), 1, 16);
         const float subDt = dt / static_cast<float>(substeps);
 
+        std::set<std::pair<std::size_t,std::size_t>> stepContacts;
         for (int step = 0; step < substeps; ++step) {
             for (auto& state : bodies_) {
                 if (state.body.isStatic || !(state.body.inverseMass > 0.0f)) continue;
@@ -153,6 +155,7 @@ public:
             constexpr int solverIterations = 6;
             for (int iteration = 0; iteration < solverIterations; ++iteration) {
                 const auto pairs = BroadphasePairs();
+                for (const auto& pair : pairs) stepContacts.insert(pair);
                 for (const auto& [a, b] : pairs) ResolvePair(bodies_[a], bodies_[b]);
             }
         }
@@ -160,8 +163,7 @@ public:
 
         // Report stable contact lifecycle events after the solver has settled.
         // Pair indices are deterministic because body storage is append-only.
-        std::set<std::pair<std::size_t,std::size_t>> currentContacts;
-        for (const auto& pair : BroadphasePairs()) currentContacts.insert(pair);
+        const auto& currentContacts = stepContacts;
         for (const auto& pair : currentContacts) {
             collisionEvents_.push_back({pair.first, pair.second,
                 previousContacts_.contains(pair) ? CollisionPhase::Stay : CollisionPhase::Enter});
