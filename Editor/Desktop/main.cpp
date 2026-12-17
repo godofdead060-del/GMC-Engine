@@ -500,7 +500,7 @@ int main() {
               playing ? Color{90, 220, 140, 255} : Muted);
 
         // Workspace tabs and hierarchy panel
-        DrawRectangle({leftWidth, topHeight, width-leftWidth-rightWidth, 28}, Panel);
+        DrawRectangleRec({leftWidth, topHeight, width-leftWidth-rightWidth, 28}, Panel);
         Label("◈ Scene", static_cast<int>(leftWidth+14), 94, 12, Text);
         Label("▣ Game", static_cast<int>(leftWidth+94), 94, 12, Muted);
         DrawLine(static_cast<int>(leftWidth), 113, width-static_cast<int>(rightWidth), 113, Border);
@@ -620,8 +620,8 @@ int main() {
                     if (shown >= 8 || scanError) break;
                     const std::string name = entry.path().filename().string();
                     const bool directory = entry.is_directory(scanError);
-                    DrawRectangle({bottom.x + 14 + shown * 118.0f, static_cast<float>(assetY),
-                                   108, 66}, PanelAlt);
+                    DrawRectangleRec({bottom.x + 14 + shown * 118.0f, static_cast<float>(assetY),
+                                      108, 66}, PanelAlt);
                     Label(directory ? "[DIR]" : "[FILE]",
                           static_cast<int>(bottom.x + 22 + shown * 118.0f), assetY + 8, 10, Accent);
                     DrawText(name.c_str(), static_cast<int>(bottom.x + 22 + shown * 118.0f),
