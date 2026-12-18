@@ -59,6 +59,7 @@ struct State {
     std::vector<std::string> discoveredProjects;
     std::string selectedProjectPath;
     std::string projectScanRoot;
+    bool projectScanCompleted{false};
     bool showCreateProjectDialog{false};
     int newProjectType{1};
     char newProjectName[96]="My Game";
@@ -546,6 +547,25 @@ void android_main(android_app* app) {
                     ImGui::SetWindowFontScale(1.45f);
                     const float width=ImGui::GetContentRegionAvail().x;
                     const float height=ImGui::GetContentRegionAvail().y;
+                    auto scanProjects=[&](){
+                        state.discoveredProjects.clear();
+                        std::error_code scanError;
+                        const std::filesystem::path root(state.projectScanRoot);
+                        if(std::filesystem::exists(root,scanError)){
+                            for(std::filesystem::recursive_directory_iterator it(root,std::filesystem::directory_options::skip_permission_denied,scanError),end;
+                                !scanError&&it!=end;it.increment(scanError)){
+                                if(it.depth()>4){it.disable_recursion_pending();continue;}
+                                if(it->is_symlink(scanError)||scanError){scanError.clear();continue;}
+                                if(it->is_regular_file(scanError)&&!scanError&&it->path().extension()==".gmcproj")
+                                    state.discoveredProjects.push_back(it->path().string());
+                            }
+                        }
+                        if(state.existingProjectLoaded)state.discoveredProjects.push_back(state.projectPath);
+                        std::sort(state.discoveredProjects.begin(),state.discoveredProjects.end());
+                        state.discoveredProjects.erase(std::unique(state.discoveredProjects.begin(),state.discoveredProjects.end()),state.discoveredProjects.end());
+                        state.projectScanCompleted=true;
+                    };
+                    if(!state.projectScanCompleted)scanProjects();
                     ImGui::TextColored(ImVec4(0.78f,0.82f,0.88f,1),"GMC");
                     ImGui::SameLine();ImGui::TextUnformatted("GAME ENGINE");
                     ImGui::SameLine(width*0.39f);
@@ -567,18 +587,8 @@ void android_main(android_app* app) {
                         if(ImGui::Button("IMPORT EXISTING PROJECT",ImVec2(205,44)))state.requestProjectOpen=true;
                         ImGui::SameLine();
                         if(ImGui::Button("SCAN PROJECTS",ImVec2(145,44))){
-                            state.discoveredProjects.clear();
-                            std::error_code scanError;
-                            const std::filesystem::path root(state.projectScanRoot);
-                            if(std::filesystem::exists(root,scanError)){
-                                for(std::filesystem::directory_iterator it(root,scanError),end;!scanError&&it!=end;it.increment(scanError)){
-                                    if(!it->is_regular_file(scanError))continue;
-                                    if(it->path().extension()==".gmcproj")state.discoveredProjects.push_back(it->path().string());
-                                }
-                            }
-                            if(state.existingProjectLoaded)state.discoveredProjects.push_back(state.projectPath);
-                            std::sort(state.discoveredProjects.begin(),state.discoveredProjects.end());
-                            state.discoveredProjects.erase(std::unique(state.discoveredProjects.begin(),state.discoveredProjects.end()),state.discoveredProjects.end());
+                            state.projectScanCompleted=false;
+                            scanProjects();
                             state.editor.status="Project scan found "+std::to_string(state.discoveredProjects.size())+" GMC project(s).";
                         }
                         ImGui::SameLine();
@@ -620,7 +630,24 @@ void android_main(android_app* app) {
                         };
                         if(state.existingProjectLoaded)drawProjectRow(currentPath,true);
                         for(const auto& path:state.discoveredProjects)if(path!=currentPath)drawProjectRow(path,false);
-                        if(!anyVisible){ImGui::Spacing();ImGui::TextUnformatted(state.discoveredProjects.empty()&&!state.existingProjectLoaded?"  No projects found. Select Import or Scan Projects.":"  No projects match your filter.");}
+                        if(!anyVisible){
+                            const float emptyW=ImGui::GetContentRegionAvail().x;
+                            ImGui::Dummy(ImVec2(1.0f,36.0f));
+                            ImGui::SetCursorPosX(std::max(18.0f,(emptyW-520.0f)*0.5f));
+                            ImGui::TextColored(ImVec4(0.32f,0.66f,0.95f,1.0f),"G M C   /   PROJECT HUB");
+                            ImGui::SetCursorPosX(std::max(18.0f,(emptyW-520.0f)*0.5f));
+                            ImGui::Text(state.discoveredProjects.empty()&&!state.existingProjectLoaded?"Welcome to GMC Engine":"No projects match your search");
+                            ImGui::SetCursorPosX(std::max(18.0f,(emptyW-520.0f)*0.5f));
+                            ImGui::TextDisabled(state.discoveredProjects.empty()&&!state.existingProjectLoaded?
+                                "Create a new project or import an existing GMC project to get started.":
+                                "Try another project name or clear the filter.");
+                            ImGui::SetCursorPosX(std::max(18.0f,(emptyW-520.0f)*0.5f));
+                            if(state.discoveredProjects.empty()&&!state.existingProjectLoaded){
+                                if(ImGui::Button("CREATE PROJECT",ImVec2(220,54)))state.showCreateProjectDialog=true;
+                                ImGui::SameLine();
+                                if(ImGui::Button("IMPORT PROJECT",ImVec2(220,54)))state.requestProjectOpen=true;
+                            }
+                        }
                         ImGui::EndChild();
                         ImGui::SameLine();
                         ImGui::BeginChild("##project_actions",ImVec2(actionsWidth,std::max(120.0f,height-118.0f)),true);
