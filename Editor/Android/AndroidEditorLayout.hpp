@@ -18,7 +18,7 @@ struct AndroidEditorLayout {
     float bottomHeight{210.0f};
     float viewportLeft{0.0f};
     float viewportRight{0.0f};
-    float viewportTop{132.0f};
+    float viewportTop{162.0f};
     float viewportBottom{0.0f};
 
     AndroidEditorLayout(float width, float height, float hierarchyRatio = 0.18f,
@@ -39,7 +39,7 @@ struct AndroidEditorLayout {
         }
         viewportLeft = leftWidth;
         viewportRight = std::max(viewportLeft + 120.0f, width - detailsWidth);
-        viewportTop = workspaceTop;
+        viewportTop = workspaceTop + 30.0f;
         viewportBottom = std::max(viewportTop + 100.0f, height - bottomHeight);
     }
 
