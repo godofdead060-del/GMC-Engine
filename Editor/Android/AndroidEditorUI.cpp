@@ -847,8 +847,8 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     DrawToolbar(world,state,scenePath,projectPath);
     DrawViewportGrid(state,d);
 
-    // Unity-style Android workspace: Hierarchy | Scene | Inspector,
-    // with Content Browser and Console sharing the bottom dock.
+    // Unreal-style Android workspace: World Outliner | Scene | Details,
+    // with Content Browser and Output Log sharing the bottom dock.
     if(d.x>d.y*1.25f && !state.touchWorkspace){
         const float top=layout.workspaceTop;
         const float leftWidth=layout.leftWidth;
@@ -863,7 +863,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         // Hierarchy: expandable-style scene list, actor creation and search.
         ImGui::SetNextWindowPos({0.0f,top},ImGuiCond_Always);
         ImGui::SetNextWindowSize({leftWidth,bottomY-top},ImGuiCond_Always);
-        ImGui::Begin("Hierarchy",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::Begin("World Outliner",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
         ImGui::TextDisabled("SCENE HIERARCHY");
         if(ImGui::Button("+",{42.0f,38.0f})&&!state.playing)ImGui::OpenPopup("HierarchyCreateActor");
         ImGui::SameLine();
@@ -908,7 +908,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         // Inspector on the right.
         ImGui::SetNextWindowPos({d.x-rightWidth,top},ImGuiCond_Always);
         ImGui::SetNextWindowSize({rightWidth,bottomY-top},ImGuiCond_Always);
-        ImGui::Begin("Inspector",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::Begin("Details",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
         ImGui::TextDisabled("OBJECT PROPERTIES");
         ImGui::Separator();
         if(!world.Entities().Valid(state.selected))ImGui::TextDisabled("Select an object in the Hierarchy.");
@@ -951,7 +951,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         // Bottom dock split between Content Browser and Console.
         ImGui::SetNextWindowPos({0.0f,bottomY},ImGuiCond_Always);
         ImGui::SetNextWindowSize({leftWidth+contentWidth,bottomHeight},ImGuiCond_Always);
-        ImGui::Begin("Project / Content Browser",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::Begin("Content Browser",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
         ImGui::TextDisabled("PROJECT  /  ASSETS  ·  3D MODELS: OBJ / STL / PLY");
         ImGui::SameLine();
         if(ImGui::SmallButton("+ Import 3D Model"))state.requestModelImport=true;
@@ -1106,7 +1106,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
 
         ImGui::SetNextWindowPos({leftWidth+contentWidth,bottomY},ImGuiCond_Always);
         ImGui::SetNextWindowSize({consoleWidth+rightWidth,bottomHeight},ImGuiCond_Always);
-        ImGui::Begin("Console",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
+        ImGui::Begin("Output Log",nullptr,ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize);
         ImGui::TextDisabled("RUNTIME LOG  /  EDITOR STATUS");
         ImGui::SameLine();
         if(ImGui::SmallButton("Clear Log"))gmc::Log::Clear();
