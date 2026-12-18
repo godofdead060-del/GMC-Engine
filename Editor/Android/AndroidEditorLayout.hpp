@@ -3,9 +3,9 @@
 #include <algorithm>
 
 namespace gmc::editor::android {
-// One shared geometry contract for the Android renderer, touch picking and UI.
-// Keeping these values together prevents panels from covering the scene or
-// touch selection from targeting the wrong part of the viewport.
+// Unreal-inspired landscape workspace: World Outliner on the left,
+// large Scene viewport in the centre, Details on the right, Content Browser
+// and Output Log along the bottom. Ratios adapt to phone and tablet widths.
 struct AndroidEditorLayout {
     bool landscape{false};
     float displayWidth{0.0f};
@@ -21,27 +21,26 @@ struct AndroidEditorLayout {
     float viewportTop{174.0f};
     float viewportBottom{0.0f};
 
-    AndroidEditorLayout(float width, float height, float hierarchyRatio = 0.17f,
-                        float inspectorRatio = 0.22f, float bottomRatio = 0.28f)
+    AndroidEditorLayout(float width, float height, float hierarchyRatio = 0.18f,
+                        float inspectorRatio = 0.23f, float bottomRatio = 0.28f)
         : landscape(width > height * 1.25f), displayWidth(width), displayHeight(height) {
         if (landscape) {
-            // Landscape phones use a full-width scene viewport. Hierarchy,
-            // Inspector, Content and Console live in the touch tab dock below.
-            // Never squeeze three desktop columns onto a narrow touchscreen.
+            // Keep all four Unreal-style work areas visible at once. The
+            // centre viewport remains the largest region on phone screens.
+            leftWidth = std::clamp(width * hierarchyRatio, 210.0f, 300.0f);
+            detailsWidth = std::clamp(width * inspectorRatio, 270.0f, 360.0f);
+            bottomHeight = std::clamp(height * bottomRatio, 175.0f, 245.0f);
+        } else {
+            // Portrait fallback keeps the editor usable without compressing
+            // the viewport into three desktop columns.
             leftWidth = 0.0f;
             detailsWidth = 0.0f;
-            bottomHeight = std::clamp(height * 0.31f, 185.0f, 245.0f);
-            viewportLeft = 0.0f;
-            viewportRight = width;
-            viewportTop = workspaceTop;
-            viewportBottom = std::max(viewportTop + 100.0f, height - bottomHeight);
-        } else {
-            bottomHeight = std::clamp(height * bottomRatio, 240.0f, 430.0f);
-            viewportLeft = 0.0f;
-            viewportRight = width;
-            viewportTop = workspaceTop;
-            viewportBottom = std::max(viewportTop + 100.0f, height - bottomHeight);
+            bottomHeight = std::clamp(height * 0.30f, 230.0f, 360.0f);
         }
+        viewportLeft = leftWidth;
+        viewportRight = std::max(viewportLeft + 120.0f, width - detailsWidth);
+        viewportTop = workspaceTop;
+        viewportBottom = std::max(viewportTop + 100.0f, height - bottomHeight);
     }
 
     float ViewportWidth() const { return std::max(1.0f, viewportRight - viewportLeft); }
