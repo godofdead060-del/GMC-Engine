@@ -10,15 +10,15 @@ struct AndroidEditorLayout {
     bool landscape{false};
     float displayWidth{0.0f};
     float displayHeight{0.0f};
-    float menuTop{42.0f};
-    float toolbarTop{82.0f};
-    float workspaceTop{174.0f};
+    float menuTop{0.0f};
+    float toolbarTop{40.0f};
+    float workspaceTop{132.0f};
     float leftWidth{0.0f};
     float detailsWidth{0.0f};
     float bottomHeight{210.0f};
     float viewportLeft{0.0f};
     float viewportRight{0.0f};
-    float viewportTop{174.0f};
+    float viewportTop{132.0f};
     float viewportBottom{0.0f};
 
     AndroidEditorLayout(float width, float height, float hierarchyRatio = 0.18f,
