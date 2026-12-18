@@ -606,7 +606,6 @@ void android_main(android_app* app) {
                                 if(ImGui::IsMouseDoubleClicked(0)&&current)state.showProjectLauncher=false;
                             }
                             const ImVec2 rowMin=ImGui::GetItemRectMin();
-                            const ImVec2 rowMax=ImGui::GetItemRectMax();
                             ImDrawList* rowDraw=ImGui::GetWindowDrawList();
                             const ImVec2 iconMin(rowMin.x+14.0f,rowMin.y+13.0f);
                             const ImVec2 iconMax(iconMin.x+76.0f,iconMin.y+76.0f);
