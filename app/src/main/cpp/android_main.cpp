@@ -556,6 +556,10 @@ void android_main(android_app* app) {
                         state.discoveredProjects.clear();
                         std::error_code scanError;
                         const std::filesystem::path root(state.projectScanRoot);
+                        const std::filesystem::path legacyProject=std::filesystem::path(app->activity->internalDataPath)/"GMC_Project.gmcproj";
+                        if(std::filesystem::is_regular_file(legacyProject,scanError))
+                            state.discoveredProjects.push_back(legacyProject.string());
+                        scanError.clear();
                         if(std::filesystem::exists(root,scanError)){
                             for(std::filesystem::recursive_directory_iterator it(root,std::filesystem::directory_options::skip_permission_denied,scanError),end;
                                 !scanError&&it!=end;it.increment(scanError)){
@@ -622,16 +626,19 @@ void android_main(android_app* app) {
                                 if(ImGui::IsMouseDoubleClicked(0)&&current)state.showProjectLauncher=false;
                             }
                             const ImVec2 rowMin=ImGui::GetItemRectMin();
+                            const ImVec2 rowMax=ImGui::GetItemRectMax();
                             ImDrawList* rowDraw=ImGui::GetWindowDrawList();
+                            rowDraw->AddRectFilled(rowMin,rowMax,selected?IM_COL32(28,61,91,255):IM_COL32(24,31,41,255),7.0f);
+                            rowDraw->AddRect(rowMin,rowMax,selected?IM_COL32(54,137,207,255):IM_COL32(47,60,76,255),7.0f,0,1.2f);
                             const ImVec2 iconMin(rowMin.x+14.0f,rowMin.y+13.0f);
                             const ImVec2 iconMax(iconMin.x+88.0f,iconMin.y+88.0f);
                             rowDraw->AddRectFilled(iconMin,iconMax,IM_COL32(32,83,132,255),12.0f);
                             rowDraw->AddRect(iconMin,iconMax,IM_COL32(82,151,211,255),12.0f,0,2.0f);
-                            rowDraw->AddText(ImVec2(iconMin.x+25.0f,iconMin.y+19.0f),IM_COL32(245,249,255,255),"G");
+                            rowDraw->AddText(ImGui::GetFont(),ImGui::GetFontSize()*1.65f,ImVec2(iconMin.x+27.0f,iconMin.y+17.0f),IM_COL32(245,249,255,255),"G");
                             const ImVec2 textPos(rowMin.x+122.0f,rowMin.y+19.0f);
-                            rowDraw->AddText(textPos,IM_COL32(245,247,250,255),label.c_str());
-                            rowDraw->AddText(ImVec2(textPos.x,textPos.y+35.0f),IM_COL32(157,166,178,255),path.c_str());
-                            rowDraw->AddText(ImVec2(textPos.x,textPos.y+65.0f),IM_COL32(105,174,226,255),current?"CURRENT PROJECT":"GMC PROJECT");
+                            rowDraw->AddText(ImGui::GetFont(),ImGui::GetFontSize()*1.35f,textPos,IM_COL32(245,247,250,255),label.c_str());
+                            rowDraw->AddText(ImGui::GetFont(),ImGui::GetFontSize()*0.95f,ImVec2(textPos.x,textPos.y+35.0f),IM_COL32(157,166,178,255),path.c_str());
+                            rowDraw->AddText(ImGui::GetFont(),ImGui::GetFontSize()*0.82f,ImVec2(textPos.x,textPos.y+65.0f),IM_COL32(105,174,226,255),current?"CURRENT PROJECT":"GMC PROJECT");
                             ImGui::PopID();
                         };
                         if(state.existingProjectLoaded)drawProjectRow(currentPath,true);
