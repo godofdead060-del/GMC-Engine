@@ -536,6 +536,7 @@ void android_main(android_app* app) {
                     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,0.0f);
                     ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.075f,0.075f,0.075f,1.0f));
                     ImGui::Begin("GMC Project Manager",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoTitleBar);
+                    ImGui::SetWindowFontScale(1.45f);
                     const float width=ImGui::GetContentRegionAvail().x;
                     const float height=ImGui::GetContentRegionAvail().y;
                     ImGui::TextColored(ImVec4(0.78f,0.82f,0.88f,1),"GMC");
