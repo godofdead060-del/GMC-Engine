@@ -59,6 +59,9 @@ struct State {
     std::vector<std::string> discoveredProjects;
     std::string selectedProjectPath;
     std::string projectScanRoot;
+    bool showCreateProjectDialog{false};
+    int newProjectType{1};
+    char newProjectName[96]="My Game";
     bool cameraGesture{false};
     bool cameraGestureMoved{false};
     float gestureStartX{0},gestureStartY{0};
@@ -559,6 +562,8 @@ void android_main(android_app* app) {
                         ImGui::Spacing();ImGui::TextUnformatted("ASSET LIBRARY");
                         ImGui::TextWrapped("Import your existing models, textures and audio through the project editor. Online asset-store integration is not available yet.");
                     }else{
+                        if(ImGui::Button("+ CREATE",ImVec2(135,44)))state.showCreateProjectDialog=true;
+                        ImGui::SameLine();
                         if(ImGui::Button("IMPORT EXISTING PROJECT",ImVec2(205,44)))state.requestProjectOpen=true;
                         ImGui::SameLine();
                         if(ImGui::Button("SCAN PROJECTS",ImVec2(145,44))){
@@ -628,7 +633,59 @@ void android_main(android_app* app) {
                     }
                     ImGui::Separator();
                     ImGui::TextDisabled("GMC Engine | Existing projects");
+
                     ImGui::End();
+                    if(state.showCreateProjectDialog){
+                        ImGui::SetNextWindowSize(ImVec2(480,330),ImGuiCond_Appearing);
+                        if(ImGui::Begin("Create New GMC Project",&state.showCreateProjectDialog,ImGuiWindowFlags_NoCollapse)){
+                            ImGui::TextUnformatted("Create a project in GMC Engine");
+                            ImGui::Spacing();
+                            ImGui::TextUnformatted("Project Name");
+                            ImGui::SetNextItemWidth(-1);
+                            ImGui::InputText("##new_project_name",state.newProjectName,sizeof(state.newProjectName));
+                            ImGui::Spacing();
+                            ImGui::TextUnformatted("Project Type");
+                            ImGui::RadioButton("3D Project",&state.newProjectType,1);ImGui::SameLine();
+                            ImGui::RadioButton("2D Project",&state.newProjectType,0);
+                            ImGui::Spacing();
+                            ImGui::TextWrapped("Location: GMC internal Projects folder. Existing projects will not be modified.");
+                            if(ImGui::Button("CREATE PROJECT",ImVec2(210,48))){
+                                std::string name(state.newProjectName);
+                                while(!name.empty()&&(name.back()==' '||name.back()=='.'))name.pop_back();
+                                const bool valid=!name.empty()&&name.size()<=80&&name.find_first_of("/\\\\:")==std::string::npos&&name!="."&&name!="..";
+                                if(!valid)state.editor.status="Enter a valid project name (1-80 characters).";
+                                else{
+                                    std::error_code ec;
+                                    const auto root=std::filesystem::path(state.projectScanRoot)/name;
+                                    const auto assets=root/"Assets";
+                                    const auto scenes=root/"Scenes";
+                                    if(std::filesystem::exists(root,ec))state.editor.status="A project with that name already exists. Choose another name.";
+                                    else if(!std::filesystem::create_directories(assets,ec)||ec)state.editor.status="Could not create project Assets folder.";
+                                    else if(!std::filesystem::create_directories(scenes,ec)||ec)state.editor.status="Could not create project Scenes folder.";
+                                    else{
+                                        const auto scene=scenes/"Main.gmcscene";
+                                        gmc::scene::World fresh(name+" Main Scene");
+                                        const std::string sceneFile=scene.string();
+                                        gmc::scene::ProjectData data;data.name=name;data.startupScene=sceneFile;
+                                        const auto projectFile=(root/(name+".gmcproj")).string();
+                                        if(gmc::scene::SceneSerializer::Save(fresh,sceneFile)&&gmc::scene::ProjectSerializer::Save(data,projectFile)){
+                                            state.world=std::move(fresh);
+                                            state.scenePath=sceneFile;state.projectPath=projectFile;
+                                            state.existingProjectLoaded=true;state.showProjectLauncher=false;
+                                            state.editor.selected={};state.editor.selection.clear();
+                                            state.editor.status=state.newProjectType==0?"New 2D project created.":"New 3D project created.";
+                                            state.discoveredProjects.push_back(projectFile);
+                                            state.selectedProjectPath=projectFile;
+                                            state.showCreateProjectDialog=false;
+                                        }else state.editor.status="Project creation failed while saving project or scene.";
+                                    }
+                                }
+                            }
+                            ImGui::SameLine();
+                            if(ImGui::Button("CANCEL",ImVec2(130,48)))state.showCreateProjectDialog=false;
+                        }
+                        ImGui::End();
+                    }
                     ImGui::PopStyleColor();
                     ImGui::PopStyleVar(4);
                     if(state.requestProjectOpen){state.requestProjectOpen=false;LaunchProjectPicker(app);}
