@@ -579,11 +579,11 @@ void android_main(android_app* app) {
                     ImGui::SameLine();ImGui::TextUnformatted("GAME ENGINE");
                     ImGui::SameLine();ImGui::TextDisabled("  /  PROJECT HUB");
                     ImGui::SameLine(width*0.39f);
-                    if(ImGui::Selectable("  PROJECTS  ",!state.launcherAssetStore&&!state.launcherSettings,ImGuiSelectableFlags_None,ImVec2(100,34))){state.launcherAssetStore=false;state.launcherSettings=false;}
+                    if(ImGui::Selectable("  PROJECTS  ",!state.launcherAssetStore&&!state.launcherSettings,ImGuiSelectableFlags_None,ImVec2(130,38))){state.launcherAssetStore=false;state.launcherSettings=false;}
                     ImGui::SameLine();
-                    if(ImGui::Selectable("  ASSET LIBRARY  ",state.launcherAssetStore,ImGuiSelectableFlags_None,ImVec2(125,34))){state.launcherAssetStore=true;state.launcherSettings=false;}
+                    if(ImGui::Selectable("  ASSET LIBRARY  ",state.launcherAssetStore,ImGuiSelectableFlags_None,ImVec2(165,38))){state.launcherAssetStore=true;state.launcherSettings=false;}
                     ImGui::SameLine(width-95);
-                    if(ImGui::Selectable("SETTINGS",state.launcherSettings,ImGuiSelectableFlags_None,ImVec2(85,34))){state.launcherSettings=true;state.launcherAssetStore=false;}
+                    if(ImGui::Selectable("SETTINGS",state.launcherSettings,ImGuiSelectableFlags_None,ImVec2(105,38))){state.launcherSettings=true;state.launcherAssetStore=false;}
                     ImGui::Separator();
                     if(state.launcherSettings){
                         ImGui::Spacing();ImGui::TextUnformatted("PROJECT MANAGER SETTINGS");
@@ -602,7 +602,7 @@ void android_main(android_app* app) {
                             state.editor.status="Project scan found "+std::to_string(state.discoveredProjects.size())+" GMC project(s).";
                         }
                         ImGui::SameLine();
-                        ImGui::SetNextItemWidth(std::max(150.0f,width-510.0f));
+                        ImGui::SetNextItemWidth(std::max(150.0f,width-720.0f));
                         ImGui::InputTextWithHint("##project_filter","Filter Projects",state.projectFilter,sizeof(state.projectFilter));
                         ImGui::SameLine();ImGui::TextUnformatted("Sort:");ImGui::SameLine();
                         ImGui::SetNextItemWidth(145);
