@@ -253,7 +253,7 @@ void DrawHistoryControls(::gmc::scene::World& world, EditorState& state) {
 }
 void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
     const float width=ImGui::GetIO().DisplaySize.x;
-    ImGui::SetNextWindowPos({0.0f,42.0f},ImGuiCond_Always);
+    ImGui::SetNextWindowPos({0.0f,0.0f},ImGuiCond_Always);
     ImGui::SetNextWindowSize({width,40.0f},ImGuiCond_Always);
     ImGui::Begin("GMC Main Menu",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_MenuBar);
     if(ImGui::BeginMenuBar()){
@@ -290,7 +290,7 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
 }
 void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath) {
     const float width=ImGui::GetIO().DisplaySize.x;
-    ImGui::SetNextWindowPos({0,82},ImGuiCond_Always); // Status bar + dedicated menu row above toolbar.
+    ImGui::SetNextWindowPos({0,40},ImGuiCond_Always); // Compact Unreal-style menu row above the tool ribbon.
     ImGui::SetNextWindowSize({width,92},ImGuiCond_Always);
     ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar);
     const ImVec2 brandOrigin=ImGui::GetCursorScreenPos();
@@ -760,8 +760,8 @@ void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float
 void DrawWorkspaceDockspace(const ImVec2& display) {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     const ImGuiID dockspaceId = ImGui::GetID("GMC_Editor_Dockspace_2026");
-    ImGui::SetNextWindowPos(ImVec2(0.0f, 174.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(display.x, std::max(1.0f, display.y - 174.0f)), ImGuiCond_Always);
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 132.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(display.x, std::max(1.0f, display.y - 132.0f)), ImGuiCond_Always);
     ImGui::SetNextWindowViewport(viewport->ID);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
