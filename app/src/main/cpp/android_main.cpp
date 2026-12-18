@@ -582,7 +582,7 @@ void android_main(android_app* app) {
                             state.editor.status="Project scan found "+std::to_string(state.discoveredProjects.size())+" GMC project(s).";
                         }
                         ImGui::SameLine();
-                        ImGui::SetNextItemWidth(ImMax(150.0f,width-510.0f));
+                        ImGui::SetNextItemWidth(std::max(150.0f,width-510.0f));
                         ImGui::InputTextWithHint("##project_filter","Filter Projects",state.projectFilter,sizeof(state.projectFilter));
                         ImGui::SameLine();ImGui::TextUnformatted("Sort:");ImGui::SameLine();
                         ImGui::SetNextItemWidth(145);
@@ -591,13 +591,13 @@ void android_main(android_app* app) {
                         ImGui::Combo("##project_sort",&sortMode,sortNames,3);
                         ImGui::Spacing();
                         const float actionsWidth=176.0f;
-                        const float listWidth=ImMax(260.0f,width-actionsWidth-12.0f);
-                        ImGui::BeginChild("##project_list",ImVec2(listWidth,ImMax(120.0f,height-118.0f)),true);
+                        const float listWidth=std::max(260.0f,width-actionsWidth-12.0f);
+                        ImGui::BeginChild("##project_list",ImVec2(listWidth,std::max(120.0f,height-118.0f)),true);
                         const std::string currentPath=state.existingProjectLoaded?state.projectPath:std::string();
                         bool anyVisible=false;
                         auto drawProjectRow=[&](const std::string& path,bool current){
                             const std::string label=std::filesystem::path(path).stem().string();
-                            if(state.projectFilter[0]!='\\0'&&label.find(state.projectFilter)==std::string::npos&&path.find(state.projectFilter)==std::string::npos)return;
+                            if(state.projectFilter[0]!='\0'&&label.find(state.projectFilter)==std::string::npos&&path.find(state.projectFilter)==std::string::npos)return;
                             anyVisible=true;
                             ImGui::PushID(path.c_str());
                             const bool selected=state.selectedProjectPath==path||(state.selectedProjectPath.empty()&&current);
@@ -618,7 +618,7 @@ void android_main(android_app* app) {
                         if(!anyVisible){ImGui::Spacing();ImGui::TextUnformatted(state.discoveredProjects.empty()&&!state.existingProjectLoaded?"  No projects found. Select Import or Scan Projects.":"  No projects match your filter.");}
                         ImGui::EndChild();
                         ImGui::SameLine();
-                        ImGui::BeginChild("##project_actions",ImVec2(actionsWidth,ImMax(120.0f,height-118.0f)),true);
+                        ImGui::BeginChild("##project_actions",ImVec2(actionsWidth,std::max(120.0f,height-118.0f)),true);
                         ImGui::TextUnformatted("PROJECT ACTIONS");ImGui::Separator();
                         if(ImGui::Button("EDIT / OPEN",ImVec2(-1,44))){
                             const std::string target=state.selectedProjectPath.empty()?state.projectPath:state.selectedProjectPath;
