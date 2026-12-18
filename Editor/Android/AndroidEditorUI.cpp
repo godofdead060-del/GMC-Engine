@@ -66,8 +66,8 @@ void SetEditorStyle() {
     ImVec4* c = s.Colors;
     c[ImGuiCol_Text]                 = ImVec4(0.98f,0.985f,1.00f,1.00f);
     c[ImGuiCol_TextDisabled]         = ImVec4(0.72f,0.76f,0.82f,1.00f);
-    c[ImGuiCol_WindowBg]             = ImVec4(0.055f,0.067f,0.086f,1.00f);
-    c[ImGuiCol_ChildBg]              = ImVec4(0.035f,0.047f,0.064f,1.00f);
+    c[ImGuiCol_WindowBg]             = ImVec4(0.075f,0.086f,0.105f,1.00f);
+    c[ImGuiCol_ChildBg]              = ImVec4(0.050f,0.061f,0.078f,1.00f);
     c[ImGuiCol_PopupBg]              = ImVec4(0.095f,0.104f,0.119f,0.99f);
     c[ImGuiCol_Border]               = ImVec4(0.17f,0.19f,0.22f,1.00f);
     c[ImGuiCol_BorderShadow]         = ImVec4(0.00f,0.00f,0.00f,0.00f);
@@ -85,21 +85,21 @@ void SetEditorStyle() {
     c[ImGuiCol_CheckMark]            = ImVec4(0.18f,0.62f,0.98f,1.00f);
     c[ImGuiCol_SliderGrab]           = ImVec4(0.12f,0.48f,0.82f,1.00f);
     c[ImGuiCol_SliderGrabActive]     = ImVec4(0.30f,0.72f,1.00f,1.00f);
-    c[ImGuiCol_Button]               = ImVec4(0.16f,0.17f,0.19f,1.00f);
-    c[ImGuiCol_ButtonHovered]        = ImVec4(0.25f,0.26f,0.28f,1.00f);
-    c[ImGuiCol_ButtonActive]         = ImVec4(0.36f,0.22f,0.13f,1.00f);
+    c[ImGuiCol_Button]               = ImVec4(0.13f,0.18f,0.25f,1.00f);
+    c[ImGuiCol_ButtonHovered]        = ImVec4(0.19f,0.31f,0.43f,1.00f);
+    c[ImGuiCol_ButtonActive]         = ImVec4(0.12f,0.43f,0.72f,1.00f);
     c[ImGuiCol_Header]               = ImVec4(0.10f,0.28f,0.43f,1.00f);
     c[ImGuiCol_HeaderHovered]        = ImVec4(0.13f,0.38f,0.58f,1.00f);
     c[ImGuiCol_HeaderActive]         = ImVec4(0.16f,0.49f,0.76f,1.00f);
     c[ImGuiCol_Separator]            = ImVec4(0.18f,0.20f,0.23f,1.00f);
-    c[ImGuiCol_SeparatorHovered]     = ImVec4(0.75f,0.38f,0.16f,1.00f);
-    c[ImGuiCol_SeparatorActive]      = ImVec4(0.95f,0.48f,0.17f,1.00f);
-    c[ImGuiCol_ResizeGrip]           = ImVec4(0.72f,0.36f,0.14f,0.35f);
-    c[ImGuiCol_ResizeGripHovered]    = ImVec4(0.90f,0.43f,0.15f,0.75f);
-    c[ImGuiCol_ResizeGripActive]     = ImVec4(1.00f,0.52f,0.18f,1.00f);
+    c[ImGuiCol_SeparatorHovered]     = ImVec4(0.18f,0.52f,0.82f,1.00f);
+    c[ImGuiCol_SeparatorActive]      = ImVec4(0.22f,0.62f,0.95f,1.00f);
+    c[ImGuiCol_ResizeGrip]           = ImVec4(0.16f,0.46f,0.72f,0.35f);
+    c[ImGuiCol_ResizeGripHovered]    = ImVec4(0.20f,0.57f,0.88f,0.75f);
+    c[ImGuiCol_ResizeGripActive]     = ImVec4(0.28f,0.68f,1.00f,1.00f);
     c[ImGuiCol_Tab]                  = ImVec4(0.10f,0.11f,0.13f,1.00f);
-    c[ImGuiCol_TabHovered]           = ImVec4(0.38f,0.22f,0.13f,1.00f);
-    c[ImGuiCol_TabSelected]          = ImVec4(0.20f,0.14f,0.10f,1.00f);
+    c[ImGuiCol_TabHovered]           = ImVec4(0.12f,0.39f,0.65f,1.00f);
+    c[ImGuiCol_TabSelected]          = ImVec4(0.10f,0.25f,0.40f,1.00f);
     c[ImGuiCol_TabDimmed]            = ImVec4(0.08f,0.09f,0.10f,1.00f);
     c[ImGuiCol_TabDimmedSelected]    = ImVec4(0.15f,0.11f,0.09f,1.00f);
     c[ImGuiCol_DockingPreview]       = ImVec4(0.95f,0.46f,0.16f,0.55f);
@@ -307,15 +307,15 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     auto toolModeButton=[&](const char* label,GizmoMode mode){
         const bool active=state.gizmoMode==mode;
         if(active)ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0.10f,0.38f,0.62f,1.0f));
-        if(ImGui::Button(label,ImVec2(112.0f,48.0f)))state.gizmoMode=mode;
+        if(ImGui::Button(label,ImVec2(100.0f,46.0f)))state.gizmoMode=mode;
         if(active)ImGui::PopStyleColor();
     };
     toolModeButton("SELECT / MOVE",GizmoMode::Move);ImGui::SameLine();
     toolModeButton("ROTATE",GizmoMode::Rotate);ImGui::SameLine();
     toolModeButton("SCALE",GizmoMode::Scale);ImGui::SameLine();
-    if(ImGui::Button("IMPORT 3D MODEL",ImVec2(142.0f,38.0f))&&!state.playing)state.requestModelImport=true;
+    if(ImGui::Button("IMPORT MODEL",ImVec2(132.0f,42.0f))&&!state.playing)state.requestModelImport=true;
     ImGui::SameLine();
-    if(ImGui::Button("+ Add Object",ImVec2(112.0f,38.0f))&&!state.playing)ImGui::OpenPopup("MobileAddObject");
+    if(ImGui::Button("+ ACTOR",ImVec2(100.0f,42.0f))&&!state.playing)ImGui::OpenPopup("MobileAddObject");
     if(ImGui::BeginPopup("MobileAddObject")){
         if(ImGui::MenuItem("Cube")){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Cube created";}
         if(ImGui::MenuItem("Sphere")){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Sphere created";}
@@ -325,10 +325,9 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
         ImGui::EndPopup();
     }
     ImGui::SameLine();
-    if(ImGui::Button("Import Texture",ImVec2(112.0f,38.0f))&&!state.playing)state.requestTextureImport=true;
+    if(ImGui::Button("TEXTURE",ImVec2(112.0f,38.0f))&&!state.playing)state.requestTextureImport=true;
     ImGui::SameLine();
-    ImGui::SameLine();
-    if(ImGui::Button(state.playing?"Stop":"Play")){
+    if(ImGui::Button(state.playing?"STOP":"PLAY",ImVec2(86.0f,42.0f))){
         if(!state.playing){
             state.snapshotSaved=scene::SceneSerializer::Save(world,scenePath+".play_snapshot");
             if(state.snapshotSaved){state.playing=true;state.status="Play mode";}
@@ -339,13 +338,13 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
         }
     }
     ImGui::SameLine();
-    if(ImGui::Button("Save Project")){
+    if(ImGui::Button("SAVE",ImVec2(86.0f,42.0f))){
         const bool sceneSaved=scene::SceneSerializer::Save(world,scenePath);
         const bool projectSaved=sceneSaved&&scene::ProjectSerializer::Save({world.GetName(),scenePath},projectPath);
         state.status=projectSaved?"Project saved":"Project save failed";
     }
     ImGui::SameLine();
-    if(ImGui::Button("Load Project")&&!state.playing){
+    if(ImGui::Button("RELOAD",ImVec2(92.0f,42.0f))&&!state.playing){
         scene::ProjectData project;
         if(scene::ProjectSerializer::Load(project,projectPath)&&scene::SceneSerializer::Load(world,project.startupScene)){
             state.selected={};const auto entities=world.Entities().Entities();if(!entities.empty())state.selected=entities.front();state.resetRenderResources=true;state.status="Project loaded";
