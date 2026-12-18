@@ -590,7 +590,7 @@ void android_main(android_app* app) {
                         const char* sortNames[]={"Last Edited","Name","Path"};
                         ImGui::Combo("##project_sort",&sortMode,sortNames,3);
                         ImGui::Spacing();
-                        const float actionsWidth=176.0f;
+                        const float actionsWidth=std::clamp(width*0.19f,230.0f,285.0f);
                         const float listWidth=std::max(260.0f,width-actionsWidth-12.0f);
                         ImGui::BeginChild("##project_list",ImVec2(listWidth,std::max(120.0f,height-118.0f)),true);
                         const std::string currentPath=state.existingProjectLoaded?state.projectPath:std::string();
@@ -601,16 +601,22 @@ void android_main(android_app* app) {
                             anyVisible=true;
                             ImGui::PushID(path.c_str());
                             const bool selected=state.selectedProjectPath==path||(state.selectedProjectPath.empty()&&current);
-                            if(ImGui::Selectable("##project_row",selected,ImGuiSelectableFlags_AllowDoubleClick,ImVec2(0,78))){
+                            if(ImGui::Selectable("##project_row",selected,ImGuiSelectableFlags_AllowDoubleClick,ImVec2(0,106))){
                                 state.selectedProjectPath=path;
                                 if(ImGui::IsMouseDoubleClicked(0)&&current)state.showProjectLauncher=false;
                             }
-                            ImGui::SameLine();
-                            ImGui::BeginGroup();
-                            ImGui::TextColored(ImVec4(0.35f,0.68f,0.95f,1),"GMC");
-                            ImGui::SameLine();ImGui::TextUnformatted(label.c_str());
-                            ImGui::TextDisabled("%s",path.c_str());
-                            ImGui::EndGroup();
+                            const ImVec2 rowMin=ImGui::GetItemRectMin();
+                            const ImVec2 rowMax=ImGui::GetItemRectMax();
+                            ImDrawList* rowDraw=ImGui::GetWindowDrawList();
+                            const ImVec2 iconMin(rowMin.x+14.0f,rowMin.y+13.0f);
+                            const ImVec2 iconMax(iconMin.x+76.0f,iconMin.y+76.0f);
+                            rowDraw->AddRectFilled(iconMin,iconMax,IM_COL32(32,83,132,255),12.0f);
+                            rowDraw->AddRect(iconMin,iconMax,IM_COL32(82,151,211,255),12.0f,0,2.0f);
+                            rowDraw->AddText(ImVec2(iconMin.x+25.0f,iconMin.y+19.0f),IM_COL32(245,249,255,255),"G");
+                            const ImVec2 textPos(rowMin.x+108.0f,rowMin.y+17.0f);
+                            rowDraw->AddText(textPos,IM_COL32(245,247,250,255),label.c_str());
+                            rowDraw->AddText(ImVec2(textPos.x,textPos.y+31.0f),IM_COL32(157,166,178,255),path.c_str());
+                            rowDraw->AddText(ImVec2(textPos.x,textPos.y+56.0f),IM_COL32(105,174,226,255),current?"CURRENT PROJECT":"GMC PROJECT");
                             ImGui::PopID();
                         };
                         if(state.existingProjectLoaded)drawProjectRow(currentPath,true);
@@ -619,16 +625,16 @@ void android_main(android_app* app) {
                         ImGui::EndChild();
                         ImGui::SameLine();
                         ImGui::BeginChild("##project_actions",ImVec2(actionsWidth,std::max(120.0f,height-118.0f)),true);
-                        ImGui::TextUnformatted("PROJECT ACTIONS");ImGui::Separator();
-                        if(ImGui::Button("EDIT / OPEN",ImVec2(-1,44))){
+                        ImGui::TextUnformatted("PROJECT DETAILS");ImGui::Separator();
+                        if(ImGui::Button("OPEN IN EDITOR",ImVec2(-1,52))){
                             const std::string target=state.selectedProjectPath.empty()?state.projectPath:state.selectedProjectPath;
                             if(!target.empty()&&target==state.projectPath&&state.existingProjectLoaded)state.showProjectLauncher=false;
                             else if(!target.empty()){std::lock_guard<std::mutex> lock(state.importMutex);state.pendingProjectPath=target;}
                         }
-                        if(ImGui::Button("RUN",ImVec2(-1,44)))state.editor.status="Open the project in Edit before running it.";
-                        if(ImGui::Button("RENAME",ImVec2(-1,44)))state.editor.status="Rename is not available yet.";
-                        if(ImGui::Button("DUPLICATE",ImVec2(-1,44)))state.editor.status="Project duplication is not available yet.";
-                        if(ImGui::Button("REMOVE",ImVec2(-1,44)))state.editor.status="No project was removed.";
+                        if(ImGui::Button("RUN PROJECT",ImVec2(-1,52)))state.editor.status="Open the project in Edit before running it.";
+                        if(ImGui::Button("RENAME",ImVec2(-1,52)))state.editor.status="Rename is not available yet.";
+                        if(ImGui::Button("DUPLICATE",ImVec2(-1,52)))state.editor.status="Project duplication is not available yet.";
+                        if(ImGui::Button("REMOVE",ImVec2(-1,52)))state.editor.status="No project was removed.";
                         ImGui::EndChild();
                     }
                     ImGui::Separator();
