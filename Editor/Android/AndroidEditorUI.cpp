@@ -62,7 +62,7 @@ void SetEditorStyle() {
     // independently so labels remain legible without making every control huge.
     ImGui::GetIO().FontGlobalScale = 1.72f;
 
-    // Unreal-inspired dark slate editor palette with restrained orange selection.
+    // Unreal-inspired dark slate editor palette with restrained blue selection.
     ImVec4* c = s.Colors;
     c[ImGuiCol_Text]                 = ImVec4(0.98f,0.985f,1.00f,1.00f);
     c[ImGuiCol_TextDisabled]         = ImVec4(0.72f,0.76f,0.82f,1.00f);
@@ -101,8 +101,8 @@ void SetEditorStyle() {
     c[ImGuiCol_TabHovered]           = ImVec4(0.12f,0.39f,0.65f,1.00f);
     c[ImGuiCol_TabSelected]          = ImVec4(0.10f,0.25f,0.40f,1.00f);
     c[ImGuiCol_TabDimmed]            = ImVec4(0.08f,0.09f,0.10f,1.00f);
-    c[ImGuiCol_TabDimmedSelected]    = ImVec4(0.15f,0.11f,0.09f,1.00f);
-    c[ImGuiCol_DockingPreview]       = ImVec4(0.95f,0.46f,0.16f,0.55f);
+    c[ImGuiCol_TabDimmedSelected]    = ImVec4(0.10f,0.17f,0.25f,1.00f);
+    c[ImGuiCol_DockingPreview]       = ImVec4(0.18f,0.52f,0.84f,0.55f);
     c[ImGuiCol_DockingEmptyBg]       = ImVec4(0.035f,0.039f,0.046f,1.00f);
 }
 bool IsSelected(const EditorState& state, ecs::Entity entity) {
@@ -1161,7 +1161,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         for(int i=0;i<6;++i){
             if(i)ImGui::SameLine();
             const bool active=state.mobilePanel==i;
-            if(active)ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0.48f,0.25f,0.12f,1.0f));
+            if(active)ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0.10f,0.36f,0.58f,1.0f));
             if(ImGui::Button(tabs[i],{tabWidth,62.0f}))state.mobilePanel=i;
             if(active)ImGui::PopStyleColor();
         }
