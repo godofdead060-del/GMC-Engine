@@ -832,9 +832,9 @@ void DrawWorkspaceSplitters(EditorState& state,const AndroidEditorLayout& layout
     };
     if(layout.landscape){
         handle("Hierarchy Dock Splitter",{layout.leftWidth-9.0f,layout.workspaceTop},
-            {18.0f,layout.viewportBottom-layout.viewportTop},false,state.hierarchyWidthRatio,w,0.12f,0.29f);
+            {18.0f,layout.viewportBottom-layout.workspaceTop},false,state.hierarchyWidthRatio,w,0.12f,0.29f);
         handle("Inspector Dock Splitter",{layout.viewportRight-9.0f,layout.workspaceTop},
-            {18.0f,layout.viewportBottom-layout.viewportTop},false,state.inspectorWidthRatio,-w,0.14f,0.32f);
+            {18.0f,layout.viewportBottom-layout.workspaceTop},false,state.inspectorWidthRatio,-w,0.14f,0.32f);
     }
     handle("Bottom Dock Splitter",{0.0f,layout.viewportBottom-9.0f},
         {w,18.0f},true,state.bottomPanelHeightRatio,h,0.20f,0.48f);
@@ -846,6 +846,20 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     DrawMainMenu(world,state,scenePath,projectPath);
     DrawToolbar(world,state,scenePath,projectPath);
     DrawViewportGrid(state,d);
+
+    // Dedicated scene-viewport tab strip, like the Unreal editor viewport header.
+    if(layout.landscape&&!state.touchWorkspace){
+        const float x=layout.viewportLeft;
+        const float y=layout.workspaceTop;
+        const float right=layout.viewportRight;
+        ImDrawList* draw=ImGui::GetForegroundDrawList();
+        draw->AddRectFilled({x,y},{right,y+30.0f},IM_COL32(24,30,39,250));
+        draw->AddLine({x,y+29.0f},{right,y+29.0f},IM_COL32(67,81,99,255),1.0f);
+        draw->AddText({x+14.0f,y+8.0f},IM_COL32(239,243,249,255),"SCENE VIEWPORT");
+        draw->AddText({x+190.0f,y+8.0f},IM_COL32(151,166,184,255),"PERSPECTIVE");
+        draw->AddText({x+310.0f,y+8.0f},IM_COL32(151,166,184,255),"LIT");
+        draw->AddText({std::max(x+420.0f,right-170.0f),y+8.0f},IM_COL32(151,166,184,255),"GMC  |  3D");
+    }
 
     // Unreal-style Android workspace: World Outliner | Scene | Details,
     // with Content Browser and Output Log sharing the bottom dock.
