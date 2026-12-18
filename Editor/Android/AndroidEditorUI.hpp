@@ -40,7 +40,7 @@ struct EditorState {
     bool resetRenderResources{false};
     math::Vec3 lightDirection{-0.5f, -1.0f, -0.4f};
     int mobilePanel{0};
-    bool touchWorkspace{true};
+    bool touchWorkspace{false};
     // User-adjustable dock proportions shared with renderer and touch picking.
     float hierarchyWidthRatio{0.17f};
     float inspectorWidthRatio{0.22f};
