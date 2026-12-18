@@ -56,6 +56,9 @@ struct State {
     bool launcherAssetStore{false};
     bool launcherFavorite{false};
     char projectFilter[128]{};
+    std::vector<std::string> discoveredProjects;
+    std::string selectedProjectPath;
+    std::string projectScanRoot;
     bool cameraGesture{false};
     bool cameraGestureMoved{false};
     float gestureStartX{0},gestureStartY{0};
@@ -348,6 +351,7 @@ void android_main(android_app* app) {
     else gmc::Log::Write(gmc::LogLevel::Warning,"Android audio output device could not be started.");
     state.scenePath = std::string(app->activity->internalDataPath) + "/GMC_MainScene.gmc";
     state.projectPath = std::string(app->activity->internalDataPath) + "/GMC_Project.gmcproj";
+    state.projectScanRoot = std::string(app->activity->internalDataPath) + "/Projects";
 
     gmc::scene::ProjectData project;
     const bool loadedProject=gmc::scene::ProjectSerializer::Load(project,state.projectPath)&&
@@ -558,7 +562,19 @@ void android_main(android_app* app) {
                         if(ImGui::Button("IMPORT EXISTING PROJECT",ImVec2(205,44)))state.requestProjectOpen=true;
                         ImGui::SameLine();
                         if(ImGui::Button("SCAN PROJECTS",ImVec2(145,44))){
-                            state.editor.status="Project scan: choose an existing .gmcproj file with Import.";
+                            state.discoveredProjects.clear();
+                            std::error_code scanError;
+                            const std::filesystem::path root(state.projectScanRoot);
+                            if(std::filesystem::exists(root,scanError)){
+                                for(std::filesystem::directory_iterator it(root,scanError),end;!scanError&&it!=end;it.increment(scanError)){
+                                    if(!it->is_regular_file(scanError))continue;
+                                    if(it->path().extension()==".gmcproj")state.discoveredProjects.push_back(it->path().string());
+                                }
+                            }
+                            if(state.existingProjectLoaded)state.discoveredProjects.push_back(state.projectPath);
+                            std::sort(state.discoveredProjects.begin(),state.discoveredProjects.end());
+                            state.discoveredProjects.erase(std::unique(state.discoveredProjects.begin(),state.discoveredProjects.end()),state.discoveredProjects.end());
+                            state.editor.status="Project scan found "+std::to_string(state.discoveredProjects.size())+" GMC project(s).";
                         }
                         ImGui::SameLine();
                         ImGui::SetNextItemWidth(ImMax(150.0f,width-510.0f));
@@ -573,31 +589,37 @@ void android_main(android_app* app) {
                         const float listWidth=ImMax(260.0f,width-actionsWidth-12.0f);
                         ImGui::BeginChild("##project_list",ImVec2(listWidth,ImMax(120.0f,height-118.0f)),true);
                         const std::string currentPath=state.existingProjectLoaded?state.projectPath:std::string();
-                        const std::string projectLabel=state.existingProjectLoaded?"Current GMC Project":"No project opened yet";
-                        const bool filterEmpty=state.projectFilter[0]=='\\0';
-                        const bool matches=filterEmpty||projectLabel.find(state.projectFilter)!=std::string::npos||currentPath.find(state.projectFilter)!=std::string::npos;
-                        if(state.existingProjectLoaded&&matches){
-                            ImGui::PushID("current_project");
-                            ImGui::Selectable("##project_row",true,ImGuiSelectableFlags_AllowDoubleClick,ImVec2(0,88));
+                        bool anyVisible=false;
+                        auto drawProjectRow=[&](const std::string& path,bool current){
+                            const std::string label=std::filesystem::path(path).stem().string();
+                            if(state.projectFilter[0]!='\\0'&&label.find(state.projectFilter)==std::string::npos&&path.find(state.projectFilter)==std::string::npos)return;
+                            anyVisible=true;
+                            ImGui::PushID(path.c_str());
+                            const bool selected=state.selectedProjectPath==path||(state.selectedProjectPath.empty()&&current);
+                            if(ImGui::Selectable("##project_row",selected,ImGuiSelectableFlags_AllowDoubleClick,ImVec2(0,78))){
+                                state.selectedProjectPath=path;
+                                if(ImGui::IsMouseDoubleClicked(0)&&current)state.showProjectLauncher=false;
+                            }
                             ImGui::SameLine();
                             ImGui::BeginGroup();
                             ImGui::TextColored(ImVec4(0.35f,0.68f,0.95f,1),"GMC");
-                            ImGui::SameLine();ImGui::TextUnformatted(projectLabel.c_str());
-                            ImGui::TextDisabled("%s",currentPath.c_str());
+                            ImGui::SameLine();ImGui::TextUnformatted(label.c_str());
+                            ImGui::TextDisabled("%s",path.c_str());
                             ImGui::EndGroup();
-                            if(ImGui::IsItemHovered()&&ImGui::IsMouseDoubleClicked(0))state.showProjectLauncher=false;
                             ImGui::PopID();
-                        }else if(!state.existingProjectLoaded){
-                            ImGui::Spacing();ImGui::TextUnformatted("  No recent projects found");
-                            ImGui::TextWrapped("Import an existing GMC project file (.gmcproj) to add it to this list.");
-                        }else{
-                            ImGui::TextUnformatted("No projects match your filter.");
-                        }
+                        };
+                        if(state.existingProjectLoaded)drawProjectRow(currentPath,true);
+                        for(const auto& path:state.discoveredProjects)if(path!=currentPath)drawProjectRow(path,false);
+                        if(!anyVisible){ImGui::Spacing();ImGui::TextUnformatted(state.discoveredProjects.empty()&&!state.existingProjectLoaded?"  No projects found. Select Import or Scan Projects.":"  No projects match your filter.");}
                         ImGui::EndChild();
                         ImGui::SameLine();
                         ImGui::BeginChild("##project_actions",ImVec2(actionsWidth,ImMax(120.0f,height-118.0f)),true);
                         ImGui::TextUnformatted("PROJECT ACTIONS");ImGui::Separator();
-                        if(ImGui::Button("EDIT / OPEN",ImVec2(-1,44)))if(state.existingProjectLoaded)state.showProjectLauncher=false;
+                        if(ImGui::Button("EDIT / OPEN",ImVec2(-1,44))){
+                            const std::string target=state.selectedProjectPath.empty()?state.projectPath:state.selectedProjectPath;
+                            if(!target.empty()&&target==state.projectPath&&state.existingProjectLoaded)state.showProjectLauncher=false;
+                            else if(!target.empty())state.editor.status="Selected project file: "+target+". Re-import it to load its startup scene.";
+                        }
                         if(ImGui::Button("RUN",ImVec2(-1,44)))state.editor.status="Open the project in Edit before running it.";
                         if(ImGui::Button("RENAME",ImVec2(-1,44)))state.editor.status="Rename is not available yet.";
                         if(ImGui::Button("DUPLICATE",ImVec2(-1,44)))state.editor.status="Project duplication is not available yet.";
