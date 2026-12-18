@@ -618,7 +618,7 @@ void android_main(android_app* app) {
                         if(ImGui::Button("EDIT / OPEN",ImVec2(-1,44))){
                             const std::string target=state.selectedProjectPath.empty()?state.projectPath:state.selectedProjectPath;
                             if(!target.empty()&&target==state.projectPath&&state.existingProjectLoaded)state.showProjectLauncher=false;
-                            else if(!target.empty())state.editor.status="Selected project file: "+target+". Re-import it to load its startup scene.";
+                            else if(!target.empty()){std::lock_guard<std::mutex> lock(state.importMutex);state.pendingProjectPath=target;}
                         }
                         if(ImGui::Button("RUN",ImVec2(-1,44)))state.editor.status="Open the project in Edit before running it.";
                         if(ImGui::Button("RENAME",ImVec2(-1,44)))state.editor.status="Rename is not available yet.";
