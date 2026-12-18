@@ -542,9 +542,14 @@ void android_main(android_app* app) {
                     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,ImVec2(10,9));
                     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,ImVec2(12,10));
                     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,0.0f);
-                    ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.075f,0.075f,0.075f,1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.055f,0.067f,0.086f,1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_ChildBg,ImVec4(0.075f,0.088f,0.108f,1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0.12f,0.22f,0.34f,1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(0.16f,0.34f,0.52f,1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_ButtonActive,ImVec4(0.10f,0.42f,0.70f,1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_Header,ImVec4(0.10f,0.28f,0.44f,1.0f));
                     ImGui::Begin("GMC Project Manager",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoTitleBar);
-                    ImGui::SetWindowFontScale(1.45f);
+                    ImGui::SetWindowFontScale(1.60f);
                     const float width=ImGui::GetContentRegionAvail().x;
                     const float height=ImGui::GetContentRegionAvail().y;
                     auto scanProjects=[&](){
@@ -566,8 +571,9 @@ void android_main(android_app* app) {
                         state.projectScanCompleted=true;
                     };
                     if(!state.projectScanCompleted)scanProjects();
-                    ImGui::TextColored(ImVec4(0.78f,0.82f,0.88f,1),"GMC");
+                    ImGui::TextColored(ImVec4(0.34f,0.68f,0.96f,1),"GMC");
                     ImGui::SameLine();ImGui::TextUnformatted("GAME ENGINE");
+                    ImGui::SameLine();ImGui::TextDisabled("  /  PROJECT HUB");
                     ImGui::SameLine(width*0.39f);
                     if(ImGui::Selectable("  PROJECTS  ",!state.launcherAssetStore&&!state.launcherSettings,ImGuiSelectableFlags_None,ImVec2(100,34))){state.launcherAssetStore=false;state.launcherSettings=false;}
                     ImGui::SameLine();
@@ -611,21 +617,21 @@ void android_main(android_app* app) {
                             anyVisible=true;
                             ImGui::PushID(path.c_str());
                             const bool selected=state.selectedProjectPath==path||(state.selectedProjectPath.empty()&&current);
-                            if(ImGui::Selectable("##project_row",selected,ImGuiSelectableFlags_AllowDoubleClick,ImVec2(0,106))){
+                            if(ImGui::Selectable("##project_row",selected,ImGuiSelectableFlags_AllowDoubleClick,ImVec2(0,122))){
                                 state.selectedProjectPath=path;
                                 if(ImGui::IsMouseDoubleClicked(0)&&current)state.showProjectLauncher=false;
                             }
                             const ImVec2 rowMin=ImGui::GetItemRectMin();
                             ImDrawList* rowDraw=ImGui::GetWindowDrawList();
                             const ImVec2 iconMin(rowMin.x+14.0f,rowMin.y+13.0f);
-                            const ImVec2 iconMax(iconMin.x+76.0f,iconMin.y+76.0f);
+                            const ImVec2 iconMax(iconMin.x+88.0f,iconMin.y+88.0f);
                             rowDraw->AddRectFilled(iconMin,iconMax,IM_COL32(32,83,132,255),12.0f);
                             rowDraw->AddRect(iconMin,iconMax,IM_COL32(82,151,211,255),12.0f,0,2.0f);
                             rowDraw->AddText(ImVec2(iconMin.x+25.0f,iconMin.y+19.0f),IM_COL32(245,249,255,255),"G");
-                            const ImVec2 textPos(rowMin.x+108.0f,rowMin.y+17.0f);
+                            const ImVec2 textPos(rowMin.x+122.0f,rowMin.y+19.0f);
                             rowDraw->AddText(textPos,IM_COL32(245,247,250,255),label.c_str());
-                            rowDraw->AddText(ImVec2(textPos.x,textPos.y+31.0f),IM_COL32(157,166,178,255),path.c_str());
-                            rowDraw->AddText(ImVec2(textPos.x,textPos.y+56.0f),IM_COL32(105,174,226,255),current?"CURRENT PROJECT":"GMC PROJECT");
+                            rowDraw->AddText(ImVec2(textPos.x,textPos.y+35.0f),IM_COL32(157,166,178,255),path.c_str());
+                            rowDraw->AddText(ImVec2(textPos.x,textPos.y+65.0f),IM_COL32(105,174,226,255),current?"CURRENT PROJECT":"GMC PROJECT");
                             ImGui::PopID();
                         };
                         if(state.existingProjectLoaded)drawProjectRow(currentPath,true);
@@ -718,7 +724,7 @@ void android_main(android_app* app) {
                         }
                         ImGui::End();
                     }
-                    ImGui::PopStyleColor();
+                    ImGui::PopStyleColor(6);
                     ImGui::PopStyleVar(4);
                     if(state.requestProjectOpen){state.requestProjectOpen=false;LaunchProjectPicker(app);}
                 }else gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath, state.projectPath);
