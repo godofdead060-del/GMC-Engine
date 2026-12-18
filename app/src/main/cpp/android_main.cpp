@@ -52,6 +52,10 @@ struct State {
     bool showProjectLauncher{true};
     bool existingProjectLoaded{false};
     bool requestProjectOpen{false};
+    bool launcherSettings{false};
+    bool launcherAssetStore{false};
+    bool launcherFavorite{false};
+    char projectFilter[128]{};
     bool cameraGesture{false};
     bool cameraGestureMoved{false};
     float gestureStartX{0},gestureStartY{0};
@@ -523,25 +527,87 @@ void android_main(android_app* app) {
                 ImGui_ImplAndroid_NewFrame();
                 ImGui::NewFrame();
                 if(state.showProjectLauncher){
+                    ImGuiIO& io=ImGui::GetIO();
                     ImGui::SetNextWindowPos(ImVec2(0,0),ImGuiCond_Always);
-                    ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize,ImGuiCond_Always);
-                    ImGui::Begin("GMC Project Launcher",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoSavedSettings);
-                    ImGui::Spacing();ImGui::Spacing();
-                    ImGui::TextUnformatted("GMC GAME ENGINE");
-                    ImGui::Separator();ImGui::Spacing();
-                    ImGui::TextWrapped("Welcome back. Open an existing project or continue where you left off.");
-                    ImGui::Spacing();ImGui::Spacing();
-                    if(state.existingProjectLoaded){
-                        ImGui::Text("Existing project: %s",state.projectPath.c_str());
-                        if(ImGui::Button("CONTINUE EXISTING PROJECT",ImVec2(-1,64)))state.showProjectLauncher=false;
+                    ImGui::SetNextWindowSize(io.DisplaySize,ImGuiCond_Always);
+                    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(18,12));
+                    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,ImVec2(10,9));
+                    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,ImVec2(12,10));
+                    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,0.0f);
+                    ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.075f,0.075f,0.075f,1.0f));
+                    ImGui::Begin("GMC Project Manager",nullptr,ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoTitleBar);
+                    const float width=ImGui::GetContentRegionAvail().x;
+                    const float height=ImGui::GetContentRegionAvail().y;
+                    ImGui::TextColored(ImVec4(0.78f,0.82f,0.88f,1),"GMC");
+                    ImGui::SameLine();ImGui::TextUnformatted("GAME ENGINE");
+                    ImGui::SameLine(width*0.39f);
+                    if(ImGui::Selectable("  PROJECTS  ",!state.launcherAssetStore&&!state.launcherSettings,ImGuiSelectableFlags_None,ImVec2(100,34))){state.launcherAssetStore=false;state.launcherSettings=false;}
+                    ImGui::SameLine();
+                    if(ImGui::Selectable("  ASSET LIBRARY  ",state.launcherAssetStore,ImGuiSelectableFlags_None,ImVec2(125,34))){state.launcherAssetStore=true;state.launcherSettings=false;}
+                    ImGui::SameLine(width-95);
+                    if(ImGui::Selectable("SETTINGS",state.launcherSettings,ImGuiSelectableFlags_None,ImVec2(85,34))){state.launcherSettings=true;state.launcherAssetStore=false;}
+                    ImGui::Separator();
+                    if(state.launcherSettings){
+                        ImGui::Spacing();ImGui::TextUnformatted("PROJECT MANAGER SETTINGS");
+                        ImGui::TextWrapped("GMC Engine project manager settings will appear here.");
+                    }else if(state.launcherAssetStore){
+                        ImGui::Spacing();ImGui::TextUnformatted("ASSET LIBRARY");
+                        ImGui::TextWrapped("Import your existing models, textures and audio through the project editor. Online asset-store integration is not available yet.");
                     }else{
-                        ImGui::TextWrapped("No previously saved GMC project was found on this device.");
+                        if(ImGui::Button("IMPORT EXISTING PROJECT",ImVec2(205,44)))state.requestProjectOpen=true;
+                        ImGui::SameLine();
+                        if(ImGui::Button("SCAN PROJECTS",ImVec2(145,44))){
+                            state.editor.status="Project scan: choose an existing .gmcproj file with Import.";
+                        }
+                        ImGui::SameLine();
+                        ImGui::SetNextItemWidth(ImMax(150.0f,width-510.0f));
+                        ImGui::InputTextWithHint("##project_filter","Filter Projects",state.projectFilter,sizeof(state.projectFilter));
+                        ImGui::SameLine();ImGui::TextUnformatted("Sort:");ImGui::SameLine();
+                        ImGui::SetNextItemWidth(145);
+                        static int sortMode=0;
+                        const char* sortNames[]={"Last Edited","Name","Path"};
+                        ImGui::Combo("##project_sort",&sortMode,sortNames,3);
+                        ImGui::Spacing();
+                        const float actionsWidth=176.0f;
+                        const float listWidth=ImMax(260.0f,width-actionsWidth-12.0f);
+                        ImGui::BeginChild("##project_list",ImVec2(listWidth,ImMax(120.0f,height-118.0f)),true);
+                        const std::string currentPath=state.existingProjectLoaded?state.projectPath:std::string();
+                        const std::string projectLabel=state.existingProjectLoaded?"Current GMC Project":"No project opened yet";
+                        const bool filterEmpty=state.projectFilter[0]=='\\0';
+                        const bool matches=filterEmpty||projectLabel.find(state.projectFilter)!=std::string::npos||currentPath.find(state.projectFilter)!=std::string::npos;
+                        if(state.existingProjectLoaded&&matches){
+                            ImGui::PushID("current_project");
+                            ImGui::Selectable("##project_row",true,ImGuiSelectableFlags_AllowDoubleClick,ImVec2(0,88));
+                            ImGui::SameLine();
+                            ImGui::BeginGroup();
+                            ImGui::TextColored(ImVec4(0.35f,0.68f,0.95f,1),"GMC");
+                            ImGui::SameLine();ImGui::TextUnformatted(projectLabel.c_str());
+                            ImGui::TextDisabled("%s",currentPath.c_str());
+                            ImGui::EndGroup();
+                            if(ImGui::IsItemHovered()&&ImGui::IsMouseDoubleClicked(0))state.showProjectLauncher=false;
+                            ImGui::PopID();
+                        }else if(!state.existingProjectLoaded){
+                            ImGui::Spacing();ImGui::TextUnformatted("  No recent projects found");
+                            ImGui::TextWrapped("Import an existing GMC project file (.gmcproj) to add it to this list.");
+                        }else{
+                            ImGui::TextUnformatted("No projects match your filter.");
+                        }
+                        ImGui::EndChild();
+                        ImGui::SameLine();
+                        ImGui::BeginChild("##project_actions",ImVec2(actionsWidth,ImMax(120.0f,height-118.0f)),true);
+                        ImGui::TextUnformatted("PROJECT ACTIONS");ImGui::Separator();
+                        if(ImGui::Button("EDIT / OPEN",ImVec2(-1,44)))if(state.existingProjectLoaded)state.showProjectLauncher=false;
+                        if(ImGui::Button("RUN",ImVec2(-1,44)))state.editor.status="Open the project in Edit before running it.";
+                        if(ImGui::Button("RENAME",ImVec2(-1,44)))state.editor.status="Rename is not available yet.";
+                        if(ImGui::Button("DUPLICATE",ImVec2(-1,44)))state.editor.status="Project duplication is not available yet.";
+                        if(ImGui::Button("REMOVE",ImVec2(-1,44)))state.editor.status="No project was removed.";
+                        ImGui::EndChild();
                     }
-                    ImGui::Spacing();
-                    if(ImGui::Button("OPEN EXISTING PROJECT (.gmcproj)",ImVec2(-1,64)))state.requestProjectOpen=true;
-                    ImGui::Spacing();
-                    ImGui::TextWrapped("Your existing scenes and assets are kept. GMC project files use the .gmcproj extension.");
+                    ImGui::Separator();
+                    ImGui::TextDisabled("GMC Engine | Existing projects");
                     ImGui::End();
+                    ImGui::PopStyleColor();
+                    ImGui::PopStyleVar(4);
                     if(state.requestProjectOpen){state.requestProjectOpen=false;LaunchProjectPicker(app);}
                 }else gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath, state.projectPath);
                 if(state.editor.requestModelImport){state.editor.requestModelImport=false;LaunchModelPicker(app);}
