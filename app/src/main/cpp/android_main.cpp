@@ -9,6 +9,7 @@
 #include "AndroidEditorUI.hpp"
 #include "AndroidEditorLayout.hpp"
 #include "gmc/assets/ObjImporter.hpp"
+#include "gmc/assets/GltfImporter.hpp"
 #include "gmc/assets/StlImporter.hpp"
 #include "gmc/assets/PlyImporter.hpp"
 #include <jni.h>
@@ -149,11 +150,14 @@ void ReloadSceneAssets(gmc::scene::World& world) {
         if(!component)continue;
         if(!component->meshData&&!component->assetPath.empty()){
             auto mesh=std::make_shared<gmc::graphics::MeshData>();
-            const auto extension=std::filesystem::path(component->assetPath).extension().string();
+            std::string extension=std::filesystem::path(component->assetPath).extension().string();
+            std::transform(extension.begin(),extension.end(),extension.begin(),
+                [](unsigned char c){return static_cast<char>(std::tolower(c));});
             bool imported=false;
-            if(extension==".stl"||extension==".STL")imported=gmc::assets::StlImporter::Load(component->assetPath,*mesh).success;
-            else if(extension==".ply"||extension==".PLY")imported=gmc::assets::PlyImporter::Load(component->assetPath,*mesh).success;
-            else imported=gmc::assets::ObjImporter::Load(component->assetPath,*mesh).success;
+            if(extension==".stl")imported=gmc::assets::StlImporter::Load(component->assetPath,*mesh).success;
+            else if(extension==".ply")imported=gmc::assets::PlyImporter::Load(component->assetPath,*mesh).success;
+            else if(extension==".gltf"||extension==".glb")imported=gmc::assets::GltfImporter::Load(component->assetPath,*mesh).success;
+            else if(extension==".obj")imported=gmc::assets::ObjImporter::Load(component->assetPath,*mesh).success;
             if(imported)component->meshData=std::move(mesh);
         }
         if(!component->albedoTexture&&!component->texturePath.empty())
@@ -439,7 +443,7 @@ void android_main(android_app* app) {
                 std::error_code modelSizeError;
                 const auto modelBytes=std::filesystem::file_size(importedPath,modelSizeError);
                 if(modelSizeError||modelBytes==0){
-                    state.editor.status=modelSizeError?"Cannot read selected model file size":"Selected OBJ file is empty";
+                    state.editor.status=modelSizeError?"Cannot read selected model file size":"Selected model file is empty";
                 }else{
                 auto mesh=std::make_shared<gmc::graphics::MeshData>();
                 std::string extension=std::filesystem::path(importedPath).extension().string();
@@ -457,7 +461,10 @@ void android_main(android_app* app) {
                 }else if(extension==".ply"){
                     const auto result=gmc::assets::PlyImporter::Load(importedPath,*mesh);
                     imported=result.success;importError=result.error;triangleCount=result.triangles;
-                }else importError="Unsupported model format";
+                }else if(extension==".gltf"||extension==".glb"){
+                    const auto result=gmc::assets::GltfImporter::Load(importedPath,*mesh);
+                    imported=result.success;importError=result.error;triangleCount=result.triangles;
+                }else importError="Unsupported model format (supported: OBJ, STL, PLY, glTF, GLB)";
                 if(imported){
                     auto entity=state.editor.selected;
                     if(!state.world.Entities().Valid(entity)||!state.world.Entities().Has<gmc::scene::MeshRendererComponent>(entity)){
