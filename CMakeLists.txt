@@ -61,6 +61,14 @@ if(ANDROID)
     if(NOT imgui_POPULATED)
         FetchContent_Populate(imgui)
     endif()
+    FetchContent_Declare(stb
+        GIT_REPOSITORY https://github.com/nothings/stb.git
+        GIT_TAG master
+        GIT_SHALLOW TRUE)
+    FetchContent_GetProperties(stb)
+    if(NOT stb_POPULATED)
+        FetchContent_Populate(stb)
+    endif()
     add_library(gmc_imgui STATIC
         ${imgui_SOURCE_DIR}/imgui.cpp
         ${imgui_SOURCE_DIR}/imgui_draw.cpp
@@ -89,7 +97,7 @@ if(ANDROID)
         Engine/Core/include Engine/Graphics/include Engine/Platform/Android
         Engine/Math/include Engine/ECS/include Engine/Scene/include
         Engine/Physics/include Engine/Jobs/include Engine/Assets/include Engine/Input/include
-        Editor/Android ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends
+        Editor/Android ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends ${stb_SOURCE_DIR}
         "${NATIVE_APP_GLUE_DIR}")
     target_compile_definitions(gmc_android PRIVATE GMC_ANDROID=1)
     target_compile_features(gmc_android PRIVATE cxx_std_23)
