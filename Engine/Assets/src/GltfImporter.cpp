@@ -4,6 +4,7 @@
 #include "gmc/assets/GltfImporter.hpp"
 
 #include <cmath>
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <unordered_set>
@@ -188,8 +189,36 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
 
     if (!candidate.IsValid())
         return {false, "glTF file contains no supported triangle mesh data"};
+    Result result;
+    result.success = true;
+    result.meshes = data->meshes_count;
+    result.vertices = candidate.vertices.size();
+    result.triangles = triangles;
+    for (cgltf_size i = 0; i < data->meshes_count && !result.hasMaterial; ++i) {
+        const auto& mesh = data->meshes[i];
+        for (cgltf_size p = 0; p < mesh.primitives_count; ++p) {
+            const auto* material = mesh.primitives[p].material;
+            if (!material) continue;
+            const auto& pbr = material->pbr_metallic_roughness;
+            result.baseColor = {pbr.base_color_factor[0],
+                                pbr.base_color_factor[1],
+                                pbr.base_color_factor[2]};
+            result.roughness = std::clamp(pbr.roughness_factor, 0.045f, 1.0f);
+            result.metallic = std::clamp(pbr.metallic_factor, 0.0f, 1.0f);
+            result.hasMaterial = true;
+            if (pbr.base_color_texture.texture &&
+                pbr.base_color_texture.texture->image &&
+                pbr.base_color_texture.texture->image->uri) {
+                const std::string uri = pbr.base_color_texture.texture->image->uri;
+                if (!uri.empty() && !uri.starts_with("data:"))
+                    result.albedoTexturePath =
+                        (path.parent_path() / std::filesystem::path(uri)).lexically_normal().string();
+            }
+            break;
+        }
+    }
     output = std::move(candidate);
-    return {true, {}, data->meshes_count, output.vertices.size(), triangles};
+    return result;
 }
 
 } // namespace gmc::assets
