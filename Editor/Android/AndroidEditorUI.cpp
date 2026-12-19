@@ -1122,7 +1122,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::End();
 
         ImGui::SetNextWindowPos({leftWidth+contentWidth,bottomY},ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize({consoleWidth+rightWidth,bottomHeight},ImGuiCond_Always);
+        ImGui::SetNextWindowSize({consoleWidth+rightWidth,bottomHeight},ImGuiCond_FirstUseEver);
         ImGui::Begin("Output Log",nullptr,ImGuiWindowFlags_NoCollapse);
         ImGui::TextDisabled("RUNTIME LOG  /  EDITOR STATUS");
         ImGui::SameLine();
