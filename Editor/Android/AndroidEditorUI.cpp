@@ -8,6 +8,7 @@
 #include "gmc/assets/ObjImporter.hpp"
 #include "gmc/assets/StlImporter.hpp"
 #include "gmc/assets/PlyImporter.hpp"
+#include "gmc/assets/GltfImporter.hpp"
 #include "gmc/core/Profiler.hpp"
 #include "gmc/core/Log.hpp"
 #include <imgui.h>
