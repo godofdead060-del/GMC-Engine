@@ -109,6 +109,23 @@ void LaunchTexturePicker(android_app* app) {
     if(cls)env->DeleteLocalRef(cls);if(attached)app->activity->vm->DetachCurrentThread();
 }
 
+void LaunchTextEntry(android_app* app,int field,const char* initialValue) {
+    if(!app||!app->activity||!app->activity->vm)return;
+    JNIEnv* env=nullptr;bool attached=false;
+    if(app->activity->vm->GetEnv(reinterpret_cast<void**>(&env),JNI_VERSION_1_6)!=JNI_OK){
+        if(app->activity->vm->AttachCurrentThread(&env,nullptr)!=JNI_OK)return;
+        attached=true;
+    }
+    jclass cls=env->GetObjectClass(app->activity->clazz);
+    jmethodID method=cls?env->GetMethodID(cls,"showTextEntry","(ILjava/lang/String;)V"):nullptr;
+    jstring value=env->NewStringUTF(initialValue?initialValue:"");
+    if(method&&value)env->CallVoidMethod(app->activity->clazz,method,field,value);
+    if(env->ExceptionCheck()){env->ExceptionDescribe();env->ExceptionClear();}
+    if(value)env->DeleteLocalRef(value);
+    if(cls)env->DeleteLocalRef(cls);
+    if(attached)app->activity->vm->DetachCurrentThread();
+}
+
 std::shared_ptr<gmc::graphics::TextureData> LoadRgbaTextureFile(const std::string& path) {
     std::ifstream input(path,std::ios::binary);
     unsigned char header[8]{};
@@ -604,6 +621,7 @@ void android_main(android_app* app) {
                         ImGui::SameLine();
                         ImGui::SetNextItemWidth(std::max(150.0f,width-720.0f));
                         ImGui::InputTextWithHint("##project_filter","Filter Projects",state.projectFilter,sizeof(state.projectFilter));
+                        if(ImGui::IsItemActivated())LaunchTextEntry(app,1,state.projectFilter);
                         ImGui::SameLine();ImGui::TextUnformatted("Sort:");ImGui::SameLine();
                         ImGui::SetNextItemWidth(145);
                         static int sortMode=0;
@@ -688,6 +706,7 @@ void android_main(android_app* app) {
                             ImGui::TextUnformatted("Project Name");
                             ImGui::SetNextItemWidth(-1);
                             ImGui::InputText("##new_project_name",state.newProjectName,sizeof(state.newProjectName));
+                            if(ImGui::IsItemActivated())LaunchTextEntry(app,2,state.newProjectName);
                             ImGui::Spacing();
                             ImGui::TextUnformatted("Project Type");
                             ImGui::RadioButton("3D Project",&state.newProjectType,1);ImGui::SameLine();
@@ -769,6 +788,19 @@ Java_com_gmc_engine_MainActivity_nativeOnTexturePicked(JNIEnv* env,jclass,jstrin
     const char* raw=env->GetStringUTFChars(pathValue,nullptr);if(!raw)return;
     const std::string path(raw);env->ReleaseStringUTFChars(pathValue,raw);
     {std::lock_guard<std::mutex> lock(gState->importMutex);gState->pendingTexturePath=path;}
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_gmc_engine_MainActivity_nativeOnTextEntry(JNIEnv* env,jclass,jint field,jstring value){
+    if(!gState||!value)return;
+    const char* raw=env->GetStringUTFChars(value,nullptr);
+    if(!raw)return;
+    if(field==1){
+        std::snprintf(gState->projectFilter,sizeof(gState->projectFilter),"%s",raw);
+    }else if(field==2){
+        std::snprintf(gState->newProjectName,sizeof(gState->newProjectName),"%s",raw);
+    }
+    env->ReleaseStringUTFChars(value,raw);
 }
 
 extern "C" JNIEXPORT void JNICALL
