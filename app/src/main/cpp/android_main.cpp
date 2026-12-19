@@ -478,7 +478,10 @@ void android_main(android_app* app) {
                         component->color=gltfResult.baseColor;
                         component->roughness=gltfResult.roughness;
                         component->metallic=gltfResult.metallic;
-                        if(!gltfResult.albedoTexturePath.empty()){
+                        if(gltfResult.albedoTexture){
+                            component->albedoTexture=gltfResult.albedoTexture;
+                            component->texturePath=gltfResult.albedoTexturePath;
+                        }else if(!gltfResult.albedoTexturePath.empty()){
                             component->texturePath=gltfResult.albedoTexturePath;
                             component->albedoTexture=LoadRgbaTextureFile(component->texturePath);
                         }
