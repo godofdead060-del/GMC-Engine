@@ -51,9 +51,9 @@ Vec3 TransformNormal(const cgltf_float* m, Vec3 n) {
                     a20*n.x+a21*n.y+a22*n.z}.normalized();
     }
     const float invDet=1.0f/determinant;
-    return Vec3{(c00*n.x+c10*n.y+c20*n.z)*invDet,
-                (c01*n.x+c11*n.y+c21*n.z)*invDet,
-                (c02*n.x+c12*n.y+c22*n.z)*invDet}.normalized();
+    return Vec3{(c00*n.x+c01*n.y+c02*n.z)*invDet,
+                (c10*n.x+c11*n.y+c12*n.z)*invDet,
+                (c20*n.x+c21*n.y+c22*n.z)*invDet}.normalized();
 }
 
 bool DecodeBase64(const std::string& encoded, std::vector<stbi_uc>& output) {
