@@ -19,6 +19,8 @@
 #include <filesystem>
 #include <fstream>
 #include <imgui.h>
+#define STB_IMAGE_IMPLEMENTATION
+#include <stb_image.h>
 #include <backends/imgui_impl_android.h>
 #include <backends/imgui_impl_opengl3.h>
 #include <android_native_app_glue.h>
@@ -127,16 +129,17 @@ void LaunchTextEntry(android_app* app,int field,const char* initialValue) {
 }
 
 std::shared_ptr<gmc::graphics::TextureData> LoadRgbaTextureFile(const std::string& path) {
-    std::ifstream input(path,std::ios::binary);
-    unsigned char header[8]{};
-    if(!input.read(reinterpret_cast<char*>(header),8))return {};
-    const std::uint32_t width=(std::uint32_t(header[0])<<24)|(std::uint32_t(header[1])<<16)|(std::uint32_t(header[2])<<8)|header[3];
-    const std::uint32_t height=(std::uint32_t(header[4])<<24)|(std::uint32_t(header[5])<<16)|(std::uint32_t(header[6])<<8)|header[7];
-    const std::uint64_t bytes=std::uint64_t(width)*height*4u;
-    if(bytes==0||bytes>64ull*1024ull*1024ull)return {};
+    int width=0,height=0,channels=0;
+    stbi_uc* pixels=stbi_load(path.c_str(),&width,&height,&channels,STBI_rgb_alpha);
+    if(!pixels||width<=0||height<=0){if(pixels)stbi_image_free(pixels);return {};}
+    const std::uint64_t bytes=static_cast<std::uint64_t>(width)*static_cast<std::uint64_t>(height)*4u;
+    if(bytes==0||bytes>64ull*1024ull*1024ull){stbi_image_free(pixels);return {};}
     auto texture=std::make_shared<gmc::graphics::TextureData>();
-    texture->width=width;texture->height=height;texture->rgba.resize(static_cast<std::size_t>(bytes));
-    if(!input.read(reinterpret_cast<char*>(texture->rgba.data()),static_cast<std::streamsize>(bytes))||!texture->IsValid())return {};
+    texture->width=static_cast<std::uint32_t>(width);
+    texture->height=static_cast<std::uint32_t>(height);
+    texture->rgba.assign(pixels,pixels+static_cast<std::size_t>(bytes));
+    stbi_image_free(pixels);
+    if(!texture->IsValid())return {};
     return texture;
 }
 
@@ -153,16 +156,8 @@ void ReloadSceneAssets(gmc::scene::World& world) {
             else imported=gmc::assets::ObjImporter::Load(component->assetPath,*mesh).success;
             if(imported)component->meshData=std::move(mesh);
         }
-        if(!component->albedoTexture&&!component->texturePath.empty()){
-            std::ifstream input(component->texturePath,std::ios::binary);
-            unsigned char header[8]{};if(!input.read(reinterpret_cast<char*>(header),8))continue;
-            const std::uint32_t width=(std::uint32_t(header[0])<<24)|(std::uint32_t(header[1])<<16)|(std::uint32_t(header[2])<<8)|header[3];
-            const std::uint32_t height=(std::uint32_t(header[4])<<24)|(std::uint32_t(header[5])<<16)|(std::uint32_t(header[6])<<8)|header[7];
-            const std::uint64_t bytes=std::uint64_t(width)*height*4u;
-            if(bytes==0||bytes>64ull*1024ull*1024ull)continue;
-            auto texture=std::make_shared<gmc::graphics::TextureData>();texture->width=width;texture->height=height;texture->rgba.resize(static_cast<std::size_t>(bytes));
-            if(input.read(reinterpret_cast<char*>(texture->rgba.data()),static_cast<std::streamsize>(bytes))&&texture->IsValid())component->albedoTexture=std::move(texture);
-        }
+        if(!component->albedoTexture&&!component->texturePath.empty())
+            component->albedoTexture=LoadRgbaTextureFile(component->texturePath);
     }
 }
 
@@ -424,28 +419,21 @@ void android_main(android_app* app) {
                 }else state.editor.status="Could not open project: check its project and startup scene files";
             }
             if(!importedTexturePath.empty()){
-                std::ifstream input(importedTexturePath,std::ios::binary);
-                unsigned char header[8]{};std::uint32_t width=0,height=0;
-                if(input.read(reinterpret_cast<char*>(header),8)){
-                    width=(std::uint32_t(header[0])<<24)|(std::uint32_t(header[1])<<16)|(std::uint32_t(header[2])<<8)|header[3];
-                    height=(std::uint32_t(header[4])<<24)|(std::uint32_t(header[5])<<16)|(std::uint32_t(header[6])<<8)|header[7];
-                    auto texture=std::make_shared<gmc::graphics::TextureData>();texture->width=width;texture->height=height;
-                    const std::uint64_t bytes=std::uint64_t(width)*height*4u;
-                    if(bytes>0&&bytes<=64ull*1024ull*1024ull){
-                        texture->rgba.resize(static_cast<std::size_t>(bytes));
-                        if(input.read(reinterpret_cast<char*>(texture->rgba.data()),static_cast<std::streamsize>(bytes))&&texture->IsValid()){
-                            auto entity=state.editor.selected;
-                            if(!state.world.Entities().Valid(entity)||!state.world.Entities().Has<gmc::scene::MeshRendererComponent>(entity)){
-                                entity=state.world.CreateEntity("Textured Object");
-                                gmc::scene::MeshRendererComponent texturedMesh;
-                                texturedMesh.meshData=std::make_shared<gmc::graphics::MeshData>(gmc::graphics::MeshFactory::Cube());
-                                state.world.Entities().Add<gmc::scene::MeshRendererComponent>(entity,std::move(texturedMesh));
-                            }
-                            auto* component=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
-                            component->albedoTexture=std::move(texture);component->texturePath=importedTexturePath;state.editor.selected=entity;state.editor.status="Texture imported";
-                        } else state.editor.status="Invalid texture file";
-                    } else state.editor.status="Texture exceeds size limit";
-                } else state.editor.status="Texture read failed";
+                auto texture=LoadRgbaTextureFile(importedTexturePath);
+                if(texture){
+                    auto entity=state.editor.selected;
+                    if(!state.world.Entities().Valid(entity)||!state.world.Entities().Has<gmc::scene::MeshRendererComponent>(entity)){
+                        entity=state.world.CreateEntity("Textured Object");
+                        gmc::scene::MeshRendererComponent texturedMesh;
+                        texturedMesh.meshData=std::make_shared<gmc::graphics::MeshData>(gmc::graphics::MeshFactory::Cube());
+                        state.world.Entities().Add<gmc::scene::MeshRendererComponent>(entity,std::move(texturedMesh));
+                    }
+                    auto* component=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
+                    component->albedoTexture=std::move(texture);
+                    component->texturePath=importedTexturePath;
+                    state.editor.selected=entity;
+                    state.editor.status="Texture imported and decoded";
+                }else state.editor.status="Texture import failed: unsupported, corrupt, or larger than 64 MiB";
             }
             if(!importedPath.empty()){
                 std::error_code modelSizeError;
