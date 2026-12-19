@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gmc/graphics/Mesh.hpp"
+#include "gmc/math/Math.hpp"
 #include <cstddef>
 #include <filesystem>
 #include <string>
@@ -17,6 +18,11 @@ public:
         std::size_t meshes{};
         std::size_t vertices{};
         std::size_t triangles{};
+        bool hasMaterial{false};
+        math::Vec3 baseColor{1.0f,1.0f,1.0f};
+        float roughness{1.0f};
+        float metallic{1.0f};
+        std::string albedoTexturePath;
     };
 
     [[nodiscard]] static Result Load(const std::filesystem::path& path,
