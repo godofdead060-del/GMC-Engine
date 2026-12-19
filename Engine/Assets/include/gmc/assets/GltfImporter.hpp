@@ -1,9 +1,11 @@
 #pragma once
 
 #include "gmc/graphics/Mesh.hpp"
+#include "gmc/graphics/Texture.hpp"
 #include "gmc/math/Math.hpp"
 #include <cstddef>
 #include <filesystem>
+#include <memory>
 #include <string>
 
 namespace gmc::assets {
@@ -23,6 +25,7 @@ public:
         float roughness{1.0f};
         float metallic{1.0f};
         std::string albedoTexturePath;
+        std::shared_ptr<graphics::TextureData> albedoTexture;
     };
 
     [[nodiscard]] static Result Load(const std::filesystem::path& path,
