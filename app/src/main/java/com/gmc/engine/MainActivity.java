@@ -16,6 +16,7 @@ public final class MainActivity extends NativeActivity {
     private static native void nativeOnModelPicked(String path);
     private static native void nativeOnTexturePicked(String path);
     private static native void nativeOnProjectPicked(String path);
+    private static native void nativeOnTextEntry(int field, String value);
 
     // The editor is a landscape, touch-first workspace. Keep Android's status
     // and navigation bars from covering the top toolbar or right-side panels.
@@ -39,6 +40,26 @@ public final class MainActivity extends NativeActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) applyImmersiveEditorMode();
+    }
+
+    public void showTextEntry(int field, String initialValue) {
+        runOnUiThread(() -> {
+            final android.widget.EditText edit = new android.widget.EditText(this);
+            edit.setSingleLine(true);
+            edit.setText(initialValue == null ? "" : initialValue);
+            edit.setSelection(edit.length());
+            edit.setTextSize(18.0f);
+            edit.setPadding(28, 20, 28, 20);
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(field == 1 ? "Filter Projects" : "Project Name")
+                    .setView(edit)
+                    .setPositiveButton("DONE", (dialog, which) ->
+                            nativeOnTextEntry(field, edit.getText().toString()))
+                    .setNegativeButton("CANCEL", null)
+                    .setOnDismissListener(dialog -> applyImmersiveEditorMode())
+                    .show();
+            edit.requestFocus();
+        });
     }
 
     public void openModelPicker() {
