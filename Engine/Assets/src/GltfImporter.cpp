@@ -5,7 +5,7 @@
 #include "gmc/assets/GltfImporter.hpp"
 
 #include <cmath>
-#include <algorithm>
+#include <algorithm>\n#include <array>\n#include <string_view>
 #include <cstdint>
 #include <climits>
 #include <limits>
@@ -30,11 +30,58 @@ Vec3 TransformPosition(const cgltf_float* m, Vec3 p) {
 }
 
 Vec3 TransformNormal(const cgltf_float* m, Vec3 n) {
-    return Vec3{
-        m[0]*n.x + m[4]*n.y + m[8]*n.z,
-        m[1]*n.x + m[5]*n.y + m[9]*n.z,
-        m[2]*n.x + m[6]*n.y + m[10]*n.z
-    }.normalized();
+    // Normals use the inverse-transpose of the world matrix's upper 3x3.
+    // This keeps lighting correct when a node has non-uniform scale.
+    const float a00=m[0],a01=m[4],a02=m[8];
+    const float a10=m[1],a11=m[5],a12=m[9];
+    const float a20=m[2],a21=m[6],a22=m[10];
+    const float c00=a11*a22-a12*a21;
+    const float c01=a12*a20-a10*a22;
+    const float c02=a10*a21-a11*a20;
+    const float c10=a02*a21-a01*a22;
+    const float c11=a00*a22-a02*a20;
+    const float c12=a01*a20-a00*a21;
+    const float c20=a01*a12-a02*a11;
+    const float c21=a02*a10-a00*a12;
+    const float c22=a00*a11-a01*a10;
+    const float determinant=a00*c00+a01*c01+a02*c02;
+    if (std::fabs(determinant) <= 1.0e-8f) {
+        return Vec3{a00*n.x+a01*n.y+a02*n.z,
+                    a10*n.x+a11*n.y+a12*n.z,
+                    a20*n.x+a21*n.y+a22*n.z}.normalized();
+    }
+    const float invDet=1.0f/determinant;
+    return Vec3{(c00*n.x+c10*n.y+c20*n.z)*invDet,
+                (c01*n.x+c11*n.y+c21*n.z)*invDet,
+                (c02*n.x+c12*n.y+c22*n.z)*invDet}.normalized();
+}
+
+bool DecodeBase64(const std::string& encoded, std::vector<stbi_uc>& output) {
+    static constexpr signed char invalid=-1;
+    static const auto table=[] {
+        std::array<signed char,256> values{};
+        values.fill(invalid);
+        const char* alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        for (int i=0;i<64;++i) values[static_cast<unsigned char>(alphabet[i])]=static_cast<signed char>(i);
+        return values;
+    }();
+    output.clear();
+    output.reserve((encoded.size()*3)/4);
+    unsigned int accumulator=0;
+    int bits=0;
+    for (unsigned char ch:encoded) {
+        if (ch=='=') break;
+        if (ch==' '||ch=='\\r'||ch=='\\n'||ch=='\\t') continue;
+        const signed char value=table[ch];
+        if (value<0) return false;
+        accumulator=(accumulator<<6)|static_cast<unsigned int>(value);
+        bits+=6;
+        if (bits>=8) {
+            bits-=8;
+            output.push_back(static_cast<stbi_uc>((accumulator>>bits)&0xffu));
+        }
+    }
+    return !output.empty();
 }
 
 bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
@@ -222,7 +269,19 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
                                                        &width, &height, &channels, STBI_rgb_alpha);
                 } else if (image->uri) {
                     const std::string uri = image->uri;
-                    if (!uri.empty() && !uri.starts_with("data:")) {
+                    if (uri.starts_with("data:")) {
+                        const auto comma=uri.find(',');
+                        if (comma!=std::string::npos &&
+                            uri.substr(0,comma).find(";base64")!=std::string::npos) {
+                            std::vector<stbi_uc> decoded;
+                            if (DecodeBase64(uri.substr(comma+1),decoded) &&
+                                decoded.size()<=static_cast<std::size_t>(INT_MAX)) {
+                                pixels=stbi_load_from_memory(decoded.data(),
+                                    static_cast<int>(decoded.size()),&width,&height,
+                                    &channels,STBI_rgb_alpha);
+                            }
+                        }
+                    } else if (!uri.empty()) {
                         result.albedoTexturePath =
                             (path.parent_path() / std::filesystem::path(uri)).lexically_normal().string();
                         pixels = stbi_load(result.albedoTexturePath.c_str(), &width, &height,
