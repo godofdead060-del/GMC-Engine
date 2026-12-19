@@ -99,6 +99,7 @@ if(ANDROID)
         app/src/main/cpp/android_main.cpp
         Editor/Android/AndroidEditorUI.cpp
         Engine/Platform/Android/AndroidEglRenderer.cpp
+        Engine/Assets/src/GltfImporter.cpp
         Engine/Graphics/src/VulkanDeviceProbe.cpp
         "${NATIVE_APP_GLUE_DIR}/android_native_app_glue.c")
     target_include_directories(gmc_android PRIVATE
