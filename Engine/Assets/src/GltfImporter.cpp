@@ -1,11 +1,13 @@
 #define CGLTF_IMPLEMENTATION
 #include <cgltf.h>
+#include <stb_image.h>
 
 #include "gmc/assets/GltfImporter.hpp"
 
 #include <cmath>
 #include <algorithm>
 #include <cstdint>
+#include <climits>
 #include <limits>
 #include <unordered_set>
 #include <utility>
@@ -207,12 +209,38 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
             result.metallic = std::clamp(pbr.metallic_factor, 0.0f, 1.0f);
             result.hasMaterial = true;
             if (pbr.base_color_texture.texture &&
-                pbr.base_color_texture.texture->image &&
-                pbr.base_color_texture.texture->image->uri) {
-                const std::string uri = pbr.base_color_texture.texture->image->uri;
-                if (!uri.empty() && !uri.starts_with("data:"))
-                    result.albedoTexturePath =
-                        (path.parent_path() / std::filesystem::path(uri)).lexically_normal().string();
+                pbr.base_color_texture.texture->image) {
+                const auto* image = pbr.base_color_texture.texture->image;
+                int width = 0, height = 0, channels = 0;
+                stbi_uc* pixels = nullptr;
+                if (image->buffer_view) {
+                    const auto* bytes = static_cast<const stbi_uc*>(
+                        cgltf_buffer_view_data(image->buffer_view));
+                    const auto byteCount = image->buffer_view->size;
+                    if (bytes && byteCount > 0 && byteCount <= static_cast<std::size_t>(INT_MAX))
+                        pixels = stbi_load_from_memory(bytes, static_cast<int>(byteCount),
+                                                       &width, &height, &channels, STBI_rgb_alpha);
+                } else if (image->uri) {
+                    const std::string uri = image->uri;
+                    if (!uri.empty() && !uri.starts_with("data:")) {
+                        result.albedoTexturePath =
+                            (path.parent_path() / std::filesystem::path(uri)).lexically_normal().string();
+                        pixels = stbi_load(result.albedoTexturePath.c_str(), &width, &height,
+                                           &channels, STBI_rgb_alpha);
+                    }
+                }
+                if (pixels && width > 0 && height > 0) {
+                    const std::uint64_t byteCount =
+                        static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) * 4u;
+                    if (byteCount > 0 && byteCount <= 64ull * 1024ull * 1024ull) {
+                        auto texture = std::make_shared<graphics::TextureData>();
+                        texture->width = static_cast<std::uint32_t>(width);
+                        texture->height = static_cast<std::uint32_t>(height);
+                        texture->rgba.assign(pixels, pixels + static_cast<std::size_t>(byteCount));
+                        if (texture->IsValid()) result.albedoTexture = std::move(texture);
+                    }
+                }
+                if (pixels) stbi_image_free(pixels);
             }
             break;
         }
