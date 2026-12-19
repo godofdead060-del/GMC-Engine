@@ -1026,8 +1026,9 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 if(assetSearch[0]&&name.find(assetSearch)==std::string::npos)continue;
                 std::string ext=path.extension().string();
                 std::transform(ext.begin(),ext.end(),ext.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
-                const char* kind=(ext==".obj")?"MODEL":
-                    (ext==".png"||ext==".jpg"||ext==".jpeg"||ext==".tga"||ext==".rgba")?"TEXTURE":
+                const bool isModel=(ext==".obj"||ext==".stl"||ext==".ply"||ext==".gltf"||ext==".glb");
+                const char* kind=isModel?"3D MODEL":
+                    (ext==".png"||ext==".jpg"||ext==".jpeg"||ext==".tga"||ext==".bmp"||ext==".rgba")?"TEXTURE":
                     (ext==".gmcmtl"||ext==".mat")?"MATERIAL":
                     (ext==".wav"||ext==".ogg"||ext==".mp3")?"AUDIO":"FILE";
                 const std::string fullPath=path.string();
@@ -1036,7 +1037,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                     selectedAssetPath=fullPath;
                 if(selected){
                     ImGui::SameLine();
-                    if((ext==".obj"||ext==".stl"||ext==".ply")&&ImGui::SmallButton(("Apply Model##"+fullPath).c_str())&&!state.playing){
+                    if(isModel&&ImGui::SmallButton(("Apply Model##"+fullPath).c_str())&&!state.playing){
                         auto meshData=std::make_shared<graphics::MeshData>();
                         bool imported=false;std::string importError;
                         if(ext==".obj"){
@@ -1045,8 +1046,11 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                         }else if(ext==".stl"){
                             const auto result=assets::StlImporter::Load(fullPath,*meshData);
                             imported=result.success;importError=result.error;
-                        }else{
+                        }else if(ext==".ply"){
                             const auto result=assets::PlyImporter::Load(fullPath,*meshData);
+                            imported=result.success;importError=result.error;
+                        }else{
+                            const auto result=assets::GltfImporter::Load(fullPath,*meshData);
                             imported=result.success;importError=result.error;
                         }
                         if(imported){
