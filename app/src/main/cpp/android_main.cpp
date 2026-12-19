@@ -452,6 +452,7 @@ void android_main(android_app* app) {
                 bool imported=false;
                 std::string importError;
                 std::size_t triangleCount=0;
+                gmc::assets::GltfImporter::Result gltfResult;
                 if(extension==".obj"){
                     const auto result=gmc::assets::ObjImporter::Load(importedPath,*mesh);
                     imported=result.success;importError=result.error;triangleCount=result.triangles;
@@ -462,8 +463,8 @@ void android_main(android_app* app) {
                     const auto result=gmc::assets::PlyImporter::Load(importedPath,*mesh);
                     imported=result.success;importError=result.error;triangleCount=result.triangles;
                 }else if(extension==".gltf"||extension==".glb"){
-                    const auto result=gmc::assets::GltfImporter::Load(importedPath,*mesh);
-                    imported=result.success;importError=result.error;triangleCount=result.triangles;
+                    gltfResult=gmc::assets::GltfImporter::Load(importedPath,*mesh);
+                    imported=gltfResult.success;importError=gltfResult.error;triangleCount=gltfResult.triangles;
                 }else importError="Unsupported model format (supported: OBJ, STL, PLY, glTF, GLB)";
                 if(imported){
                     auto entity=state.editor.selected;
@@ -473,6 +474,15 @@ void android_main(android_app* app) {
                     }
                     auto* component=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
                     component->meshData=std::move(mesh);component->assetPath=importedPath;
+                    if((extension==".gltf"||extension==".glb")&&gltfResult.hasMaterial){
+                        component->color=gltfResult.baseColor;
+                        component->roughness=gltfResult.roughness;
+                        component->metallic=gltfResult.metallic;
+                        if(!gltfResult.albedoTexturePath.empty()){
+                            component->texturePath=gltfResult.albedoTexturePath;
+                            component->albedoTexture=LoadRgbaTextureFile(component->texturePath);
+                        }
+                    }
                     state.editor.selected=entity;
                     state.editor.status="Imported "+extension+": "+std::to_string(triangleCount)+" triangles";
                 } else state.editor.status="Model import failed: "+importError;
