@@ -68,6 +68,46 @@ public:
         }
         return m;
     }
+    // Stylized starter assets assembled from editable mesh primitives.
+    // These are built-in blockout assets, not downloaded or photorealistic models.
+    static MeshData Character(){
+        MeshData out;
+        auto add=[&](MeshData part,math::Vec3 scale,math::Vec3 offset){
+            const auto base=static_cast<std::uint32_t>(out.vertices.size());
+            for(auto v:part.vertices){
+                v.position={v.position.x*scale.x+offset.x,v.position.y*scale.y+offset.y,v.position.z*scale.z+offset.z};
+                v.normal=math::Vec3{v.normal.x/scale.x,v.normal.y/scale.y,v.normal.z/scale.z}.normalized();
+                out.vertices.push_back(v);
+            }
+            for(auto i:part.indices)out.indices.push_back(base+i);
+        };
+        add(Cube(),{0.72f,0.92f,0.38f},{0,0.05f,0});       // torso
+        add(UvSphere(0.31f,20,14),{1,1,1},{0,0.82f,0});    // head
+        add(Cube(),{0.24f,0.78f,0.25f},{-0.48f,-0.05f,0}); // left arm
+        add(Cube(),{0.24f,0.78f,0.25f},{0.48f,-0.05f,0});  // right arm
+        add(Cube(),{0.29f,0.92f,0.30f},{-0.19f,-0.87f,0}); // left leg
+        add(Cube(),{0.29f,0.92f,0.30f},{0.19f,-0.87f,0});  // right leg
+        return out;
+    }
+    static MeshData Car(){
+        MeshData out;
+        auto add=[&](MeshData part,math::Vec3 scale,math::Vec3 offset){
+            const auto base=static_cast<std::uint32_t>(out.vertices.size());
+            for(auto v:part.vertices){
+                v.position={v.position.x*scale.x+offset.x,v.position.y*scale.y+offset.y,v.position.z*scale.z+offset.z};
+                v.normal=math::Vec3{v.normal.x/scale.x,v.normal.y/scale.y,v.normal.z/scale.z}.normalized();
+                out.vertices.push_back(v);
+            }
+            for(auto i:part.indices)out.indices.push_back(base+i);
+        };
+        add(Cube(),{2.2f,0.48f,1.05f},{0,0.15f,0});         // chassis
+        add(Cube(),{1.18f,0.48f,0.88f},{-0.12f,0.58f,0});  // cabin
+        add(UvSphere(0.34f,16,10),{1,1,1},{-0.72f,-0.22f,0.56f});
+        add(UvSphere(0.34f,16,10),{1,1,1},{0.72f,-0.22f,0.56f});
+        add(UvSphere(0.34f,16,10),{1,1,1},{-0.72f,-0.22f,-0.56f});
+        add(UvSphere(0.34f,16,10),{1,1,1},{0.72f,-0.22f,-0.56f});
+        return out;
+    }
     static MeshData UvSphere(float radius=0.5f,std::uint32_t segments=24,std::uint32_t rings=16){
         if(!(radius>0)||segments<3||rings<2)throw std::invalid_argument("Invalid sphere dimensions");MeshData m;
         for(std::uint32_t y=0;y<=rings;++y){const float v=float(y)/rings,phi=v*math::pi;
