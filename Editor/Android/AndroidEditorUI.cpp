@@ -1071,6 +1071,16 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                         }else{
                             const auto result=assets::GltfImporter::Load(fullPath,*meshData);
                             imported=result.success;importError=result.error;
+                            if(imported&&result.hasMaterial){
+                                ecs::Entity target=world.Entities().Valid(state.selected)?state.selected:world.CreateEntity(path.stem().string());
+                                auto* component=world.Entities().Get<scene::MeshRendererComponent>(target);
+                                if(!component)component=&world.Entities().Add<scene::MeshRendererComponent>(target);
+                                component->color=result.baseColor;
+                                component->roughness=result.roughness;
+                                component->metallic=result.metallic;
+                                component->albedoTexture=result.albedoTexture;
+                                component->texturePath=result.albedoTexturePath;
+                            }
                         }
                         if(imported){
                             ecs::Entity target=world.Entities().Valid(state.selected)?state.selected:world.CreateEntity(path.stem().string());
@@ -1330,7 +1340,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             if(ImGui::Button("IMPORT 3D MODEL",{importHalf,64.0f})&&!state.playing)state.requestModelImport=true;
             ImGui::SameLine();
             if(ImGui::Button("IMPORT TEXTURE",{importHalf,64.0f})&&!state.playing)state.requestTextureImport=true;
-            ImGui::TextDisabled("Supported 3D formats: OBJ, STL and PLY");
+            ImGui::TextDisabled("Supported 3D formats: OBJ, STL, PLY, glTF and GLB");
             ImGui::BeginChild("MobileAssetsList",ImVec2(0,ImGui::GetContentRegionAvail().y),false);
             namespace fs = std::filesystem;
             std::error_code fsError;
@@ -1356,8 +1366,9 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                         continue;
                     }
                     if(!it->is_regular_file(fsError))continue;
-                    const std::string ext=entryPath.extension().string();
-                    const bool model=ext==".obj"||ext==".fbx"||ext==".gltf"||ext==".glb";
+                    std::string ext=entryPath.extension().string();
+                    std::transform(ext.begin(),ext.end(),ext.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
+                    const bool model=ext==".obj"||ext==".stl"||ext==".ply"||ext==".gltf"||ext==".glb";
                     const bool texture=ext==".png"||ext==".jpg"||ext==".jpeg"||ext==".bmp"||ext==".tga";
                     const bool audio=ext==".wav"||ext==".ogg"||ext==".mp3";
                     const char* kind=model?"MODEL":texture?"TEXTURE":audio?"AUDIO":"FILE";
