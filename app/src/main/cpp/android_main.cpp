@@ -199,6 +199,9 @@ void HandleCommand(android_app* app, int32_t command) {
                 imguiIO.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
                 imguiIO.ConfigDockingWithShift = false;
                 ImGui::StyleColorsDark();
+                // Increase touch-target and editor text readability on phone displays.
+                ImGui::GetStyle().ScaleAllSizes(1.12f);
+                imguiIO.FontGlobalScale=1.12f;
                 const bool androidBackend = ImGui_ImplAndroid_Init(app->window);
                 const bool glBackend = ImGui_ImplOpenGL3_Init("#version 300 es");
                 state->uiReady = androidBackend && glBackend;
