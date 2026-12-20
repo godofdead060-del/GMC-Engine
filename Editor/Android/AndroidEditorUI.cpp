@@ -332,14 +332,32 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::SameLine();
     if(ImGui::Button("TEXTURE",ImVec2(112.0f,38.0f))&&!state.playing)state.requestTextureImport=true;
     ImGui::SameLine();
-    if(ImGui::Button(state.playing?"STOP":"PLAY",ImVec2(86.0f,42.0f))){
-        if(!state.playing){
+    if(!state.playing){
+        if(ImGui::Button("PLAY",ImVec2(86.0f,42.0f))){
             state.snapshotSaved=scene::SceneSerializer::Save(world,scenePath+".play_snapshot");
-            if(state.snapshotSaved){state.playing=true;state.status="Play mode";}
+            if(state.snapshotSaved){state.playing=true;state.paused=false;state.status="Play mode started";}
             else state.status="Could not create play snapshot";
-        } else {
-            if(state.snapshotSaved){if(scene::SceneSerializer::Load(world,scenePath+".play_snapshot")){const auto entities=world.Entities().Entities();state.selected=entities.empty()?ecs::Entity{}:entities.front();state.resetRenderResources=true;state.status="Edit mode - runtime changes reverted";}else state.status="Snapshot restore failed";}
-            std::remove((scenePath+".play_snapshot").c_str());state.snapshotSaved=false;state.playing=false;
+        }
+    }else{
+        if(ImGui::Button(state.paused?"RESUME":"PAUSE",ImVec2(96.0f,42.0f))){
+            state.paused=!state.paused;
+            state.status=state.paused?"Play mode paused":"Play mode resumed";
+        }
+        ImGui::SameLine();
+        if(ImGui::Button("STOP",ImVec2(82.0f,42.0f))){
+            bool restored=!state.snapshotSaved;
+            if(state.snapshotSaved){
+                restored=scene::SceneSerializer::Load(world,scenePath+".play_snapshot");
+                if(restored){
+                    const auto entities=world.Entities().Entities();
+                    state.selected=entities.empty()?ecs::Entity{}:entities.front();
+                    state.selection.clear();
+                    state.resetRenderResources=true;
+                }
+            }
+            std::remove((scenePath+".play_snapshot").c_str());
+            state.snapshotSaved=false;state.playing=false;state.paused=false;
+            state.status=restored?"Edit mode - runtime changes reverted":"Snapshot restore failed";
         }
     }
     ImGui::SameLine();
