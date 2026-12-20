@@ -156,7 +156,17 @@ void ReloadSceneAssets(gmc::scene::World& world) {
             bool imported=false;
             if(extension==".stl")imported=gmc::assets::StlImporter::Load(component->assetPath,*mesh).success;
             else if(extension==".ply")imported=gmc::assets::PlyImporter::Load(component->assetPath,*mesh).success;
-            else if(extension==".gltf"||extension==".glb")imported=gmc::assets::GltfImporter::Load(component->assetPath,*mesh).success;
+            else if(extension==".gltf"||extension==".glb"){
+                const auto result=gmc::assets::GltfImporter::Load(component->assetPath,*mesh);
+                imported=result.success;
+                if(imported&&result.hasMaterial){
+                    component->color=result.baseColor;
+                    component->roughness=result.roughness;
+                    component->metallic=result.metallic;
+                    component->albedoTexture=result.albedoTexture;
+                    component->texturePath=result.albedoTexturePath;
+                }
+            }
             else if(extension==".obj")imported=gmc::assets::ObjImporter::Load(component->assetPath,*mesh).success;
             if(imported)component->meshData=std::move(mesh);
         }
