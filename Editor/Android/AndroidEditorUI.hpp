@@ -15,6 +15,7 @@ enum class GizmoMode { Move, Rotate, Scale };
 struct EditorState {
     ecs::Entity selected{};
     bool playing{false};
+    bool paused{false};
     bool snapshotSaved{false};
     bool requestModelImport{false};
     bool requestTextureImport{false};
