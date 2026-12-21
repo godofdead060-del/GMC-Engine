@@ -15,8 +15,8 @@ struct Vertex {
     math::Vec3 normal{0,1,0};
     math::Vec2 uv{};
     math::Vec3 color{1,1,1};
-    std::array<std::uint16_t,4> joints{};
-    std::array<float,4> weights{};
+    std::array<std::uint16_t,8> joints{};
+    std::array<float,8> weights{};
 };
 struct SkeletonJoint {
     std::string name;
@@ -99,7 +99,7 @@ struct MeshData {
         if (!skeleton.joints.empty() && !skeleton.IsValid()) return false;
         for(const auto& vertex:vertices){
             float total=0.0f;
-            for(std::size_t i=0;i<4;++i){
+            for(std::size_t i=0;i<8;++i){
                 if(!std::isfinite(vertex.weights[i])||vertex.weights[i]<0.0f) return false;
                 if(vertex.weights[i]>0.0f && vertex.joints[i]>=skeleton.joints.size()) return false;
                 total+=vertex.weights[i];
