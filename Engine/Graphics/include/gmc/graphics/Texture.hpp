@@ -3,6 +3,7 @@
 #include <vector>
 namespace gmc::graphics {
 enum class TextureWrap : std::uint8_t { Repeat, ClampToEdge, MirroredRepeat };
+enum class TextureColorSpace : std::uint8_t { Linear, Srgb };
 enum class TextureFilter : std::uint8_t {
     Nearest, Linear, NearestMipmapNearest, LinearMipmapNearest,
     NearestMipmapLinear, LinearMipmapLinear
@@ -10,6 +11,7 @@ enum class TextureFilter : std::uint8_t {
 struct TextureData {
     std::uint32_t width{0},height{0};
     std::vector<std::uint8_t> rgba;
+    TextureColorSpace colorSpace{TextureColorSpace::Linear};
     TextureWrap wrapS{TextureWrap::Repeat},wrapT{TextureWrap::Repeat};
     TextureFilter minFilter{TextureFilter::Linear},magFilter{TextureFilter::Linear};
     [[nodiscard]] bool IsValid() const noexcept {
