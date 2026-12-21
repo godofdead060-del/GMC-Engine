@@ -417,6 +417,7 @@ void android_main(android_app* app) {
         const auto entities=state.world.Entities().Entities();
         if(!entities.empty())state.editor.selected=entities.front();
         state.editor.status="Project restored";
+        ReloadSceneAssets(state);
     }else{
         // Start with a genuinely empty scene. Primitive meshes are created only
         // when the user explicitly chooses an Add command.
