@@ -135,8 +135,31 @@ else()
             URL https://github.com/raysan5/raylib/archive/refs/tags/5.5.tar.gz
             DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
         FetchContent_MakeAvailable(raylib)
+        FetchContent_Declare(gmc_desktop_stb
+            GIT_REPOSITORY https://github.com/nothings/stb.git
+            GIT_TAG master
+            GIT_SHALLOW TRUE)
+        FetchContent_GetProperties(gmc_desktop_stb)
+        if(NOT gmc_desktop_stb_POPULATED)
+            FetchContent_Populate(gmc_desktop_stb)
+        endif()
+        FetchContent_Declare(gmc_desktop_cgltf
+            GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
+            GIT_TAG v1.15
+            GIT_SHALLOW TRUE)
+        FetchContent_GetProperties(gmc_desktop_cgltf)
+        if(NOT gmc_desktop_cgltf_POPULATED)
+            FetchContent_Populate(gmc_desktop_cgltf)
+        endif()
+        add_library(gmc_desktop_gltf_importer STATIC
+            Engine/Assets/src/GltfImporter.cpp Tests/StbImageImplementation.cpp)
+        target_include_directories(gmc_desktop_gltf_importer PUBLIC
+            Engine/Assets/include Engine/Graphics/include Engine/Math/include
+            ${gmc_desktop_stb_SOURCE_DIR} ${gmc_desktop_cgltf_SOURCE_DIR})
+        target_link_libraries(gmc_desktop_gltf_importer PUBLIC gmc_graphics gmc_math)
+        target_compile_features(gmc_desktop_gltf_importer PUBLIC cxx_std_23)
         add_executable(gmc_editor Editor/Desktop/main.cpp)
-        target_link_libraries(gmc_editor PRIVATE gmc_core gmc_graphics gmc_audio gmc_scene gmc_assets raylib)
+        target_link_libraries(gmc_editor PRIVATE gmc_core gmc_graphics gmc_audio gmc_scene gmc_assets gmc_desktop_gltf_importer raylib)
     endif()
     if(GMC_BUILD_TESTS)
         enable_testing()
