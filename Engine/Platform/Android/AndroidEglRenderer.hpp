@@ -58,6 +58,7 @@ private:
     int spriteTextureLocation_{-1};
     graphics::Camera2D camera2D_{};
     int shadowLightMvpLocation_{-1};
+    int shadowSkinningEnabledLocation_{-1};
     int shadowMapSize_{1024};
     int width_{1};
     int height_{1};
