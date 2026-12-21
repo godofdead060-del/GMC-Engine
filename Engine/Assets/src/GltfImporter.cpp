@@ -157,6 +157,7 @@ graphics::TextureFilter ConvertFilter(cgltf_filter_type mode) {
 }
 std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
     const cgltf_image* image, const cgltf_sampler* sampler,
+    graphics::TextureColorSpace colorSpace,
     const std::filesystem::path& modelPath, std::string& resolvedPath) {
     if (!image) return {};
     int width = 0, height = 0, channels = 0;
@@ -208,6 +209,7 @@ std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
             auto candidate = std::make_shared<graphics::TextureData>();
             candidate->width = static_cast<std::uint32_t>(width);
             candidate->height = static_cast<std::uint32_t>(height);
+            candidate->colorSpace=colorSpace;
             if(sampler) {
                 candidate->wrapS=ConvertWrap(sampler->wrap_s);
                 candidate->wrapT=ConvertWrap(sampler->wrap_t);
@@ -357,6 +359,7 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                                 std::shared_ptr<graphics::TextureData>& target,
                                 std::string& targetPath,
                                 graphics::TextureUvTransform& uvTransform,
+                                graphics::TextureColorSpace colorSpace,
                                 const char* slot) {
                 if (!view.texture) return true;
                 const cgltf_int texCoord=(view.has_transform&&view.transform.has_texcoord)
@@ -375,7 +378,7 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                     error = std::string("glTF material texture has no image source: ") + slot;
                     return false;
                 }
-                target = LoadBaseColorTexture(view.texture->image, view.texture->sampler, modelPath, targetPath);
+                target = LoadBaseColorTexture(view.texture->image, view.texture->sampler, colorSpace, modelPath, targetPath);
                 if (!target) {
                     error = std::string("Could not decode referenced glTF material texture: ") + slot;
                     return false;
@@ -384,19 +387,19 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
             };
             if (!loadView(pbr.base_color_texture, importedMaterial.albedoTexture,
                           importedMaterial.albedoTexturePath, importedMaterial.albedoUvTransform,
-                          "baseColorTexture") ||
+                          graphics::TextureColorSpace::Srgb,"baseColorTexture") ||
                 !loadView(pbr.metallic_roughness_texture, importedMaterial.metallicRoughnessTexture,
                           importedMaterial.metallicRoughnessTexturePath, importedMaterial.metallicRoughnessUvTransform,
-                          "metallicRoughnessTexture") ||
+                          graphics::TextureColorSpace::Linear,"metallicRoughnessTexture") ||
                 !loadView(primitive.material->normal_texture, importedMaterial.normalTexture,
                           importedMaterial.normalTexturePath, importedMaterial.normalUvTransform,
-                          "normalTexture") ||
+                          graphics::TextureColorSpace::Linear,"normalTexture") ||
                 !loadView(primitive.material->occlusion_texture, importedMaterial.occlusionTexture,
                           importedMaterial.occlusionTexturePath, importedMaterial.occlusionUvTransform,
-                          "occlusionTexture") ||
+                          graphics::TextureColorSpace::Linear,"occlusionTexture") ||
                 !loadView(primitive.material->emissive_texture, importedMaterial.emissiveTexture,
                           importedMaterial.emissiveTexturePath, importedMaterial.emissiveUvTransform,
-                          "emissiveTexture")) return false;
+                          graphics::TextureColorSpace::Srgb,"emissiveTexture")) return false;
             importedMaterial.emissiveFactor = {
                 primitive.material->emissive_factor[0],
                 primitive.material->emissive_factor[1],
