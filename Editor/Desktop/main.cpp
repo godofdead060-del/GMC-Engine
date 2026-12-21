@@ -12,11 +12,13 @@
 #include "gmc/assets/GltfImporter.hpp"
 #include "gmc/animation/AnimationSystem.hpp"
 #include <algorithm>
+#include <cstdint>
 #include <cctype>
 #include <cmath>
 #include <filesystem>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <limits>
 #include <vector>
 
