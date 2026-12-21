@@ -281,20 +281,29 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
             importedMaterial.metallic = std::clamp(pbr.metallic_factor, 0.0f, 1.0f);
             auto loadView = [&](const cgltf_texture_view& view,
                                 std::shared_ptr<graphics::TextureData>& target,
-                                std::string& targetPath) {
-                if (view.texture && view.texture->image)
-                    target = LoadBaseColorTexture(view.texture->image, modelPath, targetPath);
+                                std::string& targetPath, const char* slot) {
+                if (!view.texture) return true;
+                if (!view.texture->image) {
+                    error = std::string("glTF material texture has no image source: ") + slot;
+                    return false;
+                }
+                target = LoadBaseColorTexture(view.texture->image, modelPath, targetPath);
+                if (!target) {
+                    error = std::string("Could not decode referenced glTF material texture: ") + slot;
+                    return false;
+                }
+                return true;
             };
-            loadView(pbr.base_color_texture, importedMaterial.albedoTexture,
-                     importedMaterial.albedoTexturePath);
-            loadView(pbr.metallic_roughness_texture, importedMaterial.metallicRoughnessTexture,
-                     importedMaterial.metallicRoughnessTexturePath);
-            loadView(primitive.material->normal_texture, importedMaterial.normalTexture,
-                     importedMaterial.normalTexturePath);
-            loadView(primitive.material->occlusion_texture, importedMaterial.occlusionTexture,
-                     importedMaterial.occlusionTexturePath);
-            loadView(primitive.material->emissive_texture, importedMaterial.emissiveTexture,
-                     importedMaterial.emissiveTexturePath);
+            if (!loadView(pbr.base_color_texture, importedMaterial.albedoTexture,
+                          importedMaterial.albedoTexturePath, "baseColorTexture") ||
+                !loadView(pbr.metallic_roughness_texture, importedMaterial.metallicRoughnessTexture,
+                          importedMaterial.metallicRoughnessTexturePath, "metallicRoughnessTexture") ||
+                !loadView(primitive.material->normal_texture, importedMaterial.normalTexture,
+                          importedMaterial.normalTexturePath, "normalTexture") ||
+                !loadView(primitive.material->occlusion_texture, importedMaterial.occlusionTexture,
+                          importedMaterial.occlusionTexturePath, "occlusionTexture") ||
+                !loadView(primitive.material->emissive_texture, importedMaterial.emissiveTexture,
+                          importedMaterial.emissiveTexturePath, "emissiveTexture")) return false;
             importedMaterial.emissiveFactor = {
                 primitive.material->emissive_factor[0],
                 primitive.material->emissive_factor[1],
