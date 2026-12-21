@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <fstream>
 #include <vector>
+#include <utility>
 #include <filesystem>
 #include <iostream>
 
@@ -31,12 +32,12 @@ int main(int argc,char** argv) {
     eightInfluenceMesh.vertices={weightedVertex,weightedVertex,weightedVertex};
     eightInfluenceMesh.indices={0,1,2};
     if(!eightInfluenceMesh.IsValid()) {
-        std::cerr<<"Eight-influence skin vertex failed mesh validation\\n";
+        std::cerr<<"Eight-influence skin vertex failed mesh validation\n";
         return 1;
     }
     eightInfluenceMesh.vertices[0].joints[7]=8;
     if(eightInfluenceMesh.IsValid()) {
-        std::cerr<<"Out-of-range eighth joint index was accepted\\n";
+        std::cerr<<"Out-of-range eighth joint index was accepted\n";
         return 1;
     }
 
@@ -47,7 +48,7 @@ int main(int argc,char** argv) {
     std::filesystem::remove_all(fixtureDir,fixtureError);
     std::filesystem::create_directories(fixtureDir,fixtureError);
     if(fixtureError) {
-        std::cerr<<"Could not create eight-influence glTF fixture directory\\n";
+        std::cerr<<"Could not create eight-influence glTF fixture directory\n";
         return 1;
     }
     std::vector<std::uint8_t> binary;
@@ -74,41 +75,41 @@ int main(int argc,char** argv) {
         std::ofstream stream(binaryPath,std::ios::binary);
         stream.write(reinterpret_cast<const char*>(binary.data()),static_cast<std::streamsize>(binary.size()));
         if(!stream) {
-            std::cerr<<"Could not write eight-influence glTF binary fixture\\n";
+            std::cerr<<"Could not write eight-influence glTF binary fixture\n";
             return 1;
         }
     }
     auto viewJson=[](const auto& view) {
-        return "{\\\"buffer\\\":0,\\\"byteOffset\\\":"+std::to_string(view.first)+
-            ",\\\"byteLength\\\":"+std::to_string(view.second)+"}";
+        return "{\"buffer\":0,\"byteOffset\":"+std::to_string(view.first)+
+            ",\"byteLength\":"+std::to_string(view.second)+"}";
     };
     const auto gltfPath=fixtureDir/"skin.gltf";
     {
         std::ofstream stream(gltfPath);
-        stream<<"{\\\"asset\\\":{\\\"version\\\":\\\"2.0\\\"},"
-              <<"\\\"buffers\\\":[{\\\"uri\\\":\\\"skin.bin\\\",\\\"byteLength\\\":"<<binary.size()<<"}],"
-              <<"\\\"bufferViews\\\":["<<viewJson(v0)<<","<<viewJson(v1)<<","<<viewJson(v2)<<","
+        stream<<"{\"asset\":{\"version\":\"2.0\"},"
+              <<"\"buffers\":[{\"uri\":\"skin.bin\",\"byteLength\":"<<binary.size()<<"}],"
+              <<"\"bufferViews\":["<<viewJson(v0)<<","<<viewJson(v1)<<","<<viewJson(v2)<<","
               <<viewJson(v3)<<","<<viewJson(v4)<<","<<viewJson(v5)<<","<<viewJson(v6)<<"],"
-              <<"\\\"accessors\\\":["
-              <<"{\\\"bufferView\\\":0,\\\"componentType\\\":5126,\\\"count\\\":3,\\\"type\\\":\\\"VEC3\\\"},"
-              <<"{\\\"bufferView\\\":1,\\\"componentType\\\":5123,\\\"count\\\":3,\\\"type\\\":\\\"VEC4\\\"},"
-              <<"{\\\"bufferView\\\":2,\\\"componentType\\\":5126,\\\"count\\\":3,\\\"type\\\":\\\"VEC4\\\"},"
-              <<"{\\\"bufferView\\\":3,\\\"componentType\\\":5123,\\\"count\\\":3,\\\"type\\\":\\\"VEC4\\\"},"
-              <<"{\\\"bufferView\\\":4,\\\"componentType\\\":5126,\\\"count\\\":3,\\\"type\\\":\\\"VEC4\\\"},"
-              <<"{\\\"bufferView\\\":5,\\\"componentType\\\":5123,\\\"count\\\":3,\\\"type\\\":\\\"SCALAR\\\"},"
-              <<"{\\\"bufferView\\\":6,\\\"componentType\\\":5126,\\\"count\\\":8,\\\"type\\\":\\\"MAT4\\\"}],"
-              <<"\\\"meshes\\\":[{\\\"primitives\\\":[{\\\"attributes\\\":{\\\"POSITION\\\":0,"
-              <<"\\\"JOINTS_0\\\":1,\\\"WEIGHTS_0\\\":2,\\\"JOINTS_1\\\":3,\\\"WEIGHTS_1\\\":4},"
-              <<"\\\"indices\\\":5}]}],"
-              <<"\\\"nodes\\\":[{\\\"name\\\":\\\"J0\\\"},{\\\"name\\\":\\\"J1\\\"},"
-              <<"{\\\"name\\\":\\\"J2\\\"},{\\\"name\\\":\\\"J3\\\"},"
-              <<"{\\\"name\\\":\\\"J4\\\"},{\\\"name\\\":\\\"J5\\\"},"
-              <<"{\\\"name\\\":\\\"J6\\\"},{\\\"name\\\":\\\"J7\\\"},"
-              <<"{\\\"mesh\\\":0,\\\"skin\\\":0}],"
-              <<"\\\"skins\\\":[{\\\"inverseBindMatrices\\\":6,\\\"joints\\\":[0,1,2,3,4,5,6,7]}],"
-              <<"\\\"scenes\\\":[{\\\"nodes\\\":[0,1,2,3,4,5,6,7,8]}],\\\"scene\\\":0}";
+              <<"\"accessors\":["
+              <<"{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+              <<"{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"VEC4\"},"
+              <<"{\"bufferView\":2,\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"},"
+              <<"{\"bufferView\":3,\"componentType\":5123,\"count\":3,\"type\":\"VEC4\"},"
+              <<"{\"bufferView\":4,\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"},"
+              <<"{\"bufferView\":5,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"},"
+              <<"{\"bufferView\":6,\"componentType\":5126,\"count\":8,\"type\":\"MAT4\"}],"
+              <<"\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,"
+              <<"\"JOINTS_0\":1,\"WEIGHTS_0\":2,\"JOINTS_1\":3,\"WEIGHTS_1\":4},"
+              <<"\"indices\":5}]}],"
+              <<"\"nodes\":[{\"name\":\"J0\"},{\"name\":\"J1\"},"
+              <<"{\"name\":\"J2\"},{\"name\":\"J3\"},"
+              <<"{\"name\":\"J4\"},{\"name\":\"J5\"},"
+              <<"{\"name\":\"J6\"},{\"name\":\"J7\"},"
+              <<"{\"mesh\":0,\"skin\":0}],"
+              <<"\"skins\":[{\"inverseBindMatrices\":6,\"joints\":[0,1,2,3,4,5,6,7]}],"
+              <<"\"scenes\":[{\"nodes\":[0,1,2,3,4,5,6,7,8]}],\"scene\":0}";
         if(!stream) {
-            std::cerr<<"Could not write eight-influence glTF JSON fixture\\n";
+            std::cerr<<"Could not write eight-influence glTF JSON fixture\n";
             return 1;
         }
     }
@@ -116,20 +117,20 @@ int main(int argc,char** argv) {
     const auto eightResult=gmc::assets::GltfImporter::Load(gltfPath,eightInfluenceImported);
     if(!eightResult.success||!eightInfluenceImported.IsValid()||
        eightInfluenceImported.skeleton.joints.size()!=8||eightInfluenceImported.vertices.empty()) {
-        std::cerr<<"glTF importer failed eight-influence fixture: "<<eightResult.error<<"\\n";
+        std::cerr<<"glTF importer failed eight-influence fixture: "<<eightResult.error<<"\n";
         return 1;
     }
     for(const auto& vertex:eightInfluenceImported.vertices) {
         float sum=0.0f;
         for(std::size_t i=0;i<8;++i) {
             if(vertex.joints[i]!=i||std::abs(vertex.weights[i]-0.125f)>1.0e-5f) {
-                std::cerr<<"glTF importer lost a secondary skin influence\\n";
+                std::cerr<<"glTF importer lost a secondary skin influence\n";
                 return 1;
             }
             sum+=vertex.weights[i];
         }
         if(std::abs(sum-1.0f)>1.0e-5f) {
-            std::cerr<<"glTF importer did not normalize eight skin weights\\n";
+            std::cerr<<"glTF importer did not normalize eight skin weights\n";
             return 1;
         }
     }
