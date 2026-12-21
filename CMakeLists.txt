@@ -151,12 +151,12 @@ else()
         if(NOT gmc_desktop_cgltf_POPULATED)
             FetchContent_Populate(gmc_desktop_cgltf)
         endif()
-        add_library(gmc_desktop_gltf_importer STATIC
-            Engine/Assets/src/GltfImporter.cpp Tests/StbImageImplementation.cpp)
+        add_library(gmc_desktop_gltf_importer STATIC Engine/Assets/src/GltfImporter.cpp)
         target_include_directories(gmc_desktop_gltf_importer PUBLIC
             Engine/Assets/include Engine/Graphics/include Engine/Math/include
             ${gmc_desktop_stb_SOURCE_DIR} ${gmc_desktop_cgltf_SOURCE_DIR})
-        target_link_libraries(gmc_desktop_gltf_importer PUBLIC gmc_graphics gmc_math)
+        target_compile_definitions(gmc_desktop_gltf_importer PRIVATE GMC_EXTERNAL_CGLTF=1)
+        target_link_libraries(gmc_desktop_gltf_importer PUBLIC gmc_graphics gmc_math raylib)
         target_compile_features(gmc_desktop_gltf_importer PUBLIC cxx_std_23)
         add_executable(gmc_editor Editor/Desktop/main.cpp)
         target_link_libraries(gmc_editor PRIVATE gmc_core gmc_graphics gmc_audio gmc_scene gmc_assets gmc_desktop_gltf_importer raylib)
