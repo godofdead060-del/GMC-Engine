@@ -153,7 +153,8 @@ std::shared_ptr<gmc::graphics::TextureData> LoadRgbaTextureFile(const std::strin
     return texture;
 }
 
-void ReloadSceneAssets(gmc::scene::World& world) {
+void ReloadSceneAssets(State& state) {
+    auto& world=state.world;
     for(const auto entity:world.Entities().Entities()){
         auto* component=world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
         if(!component)continue;
@@ -181,6 +182,18 @@ void ReloadSceneAssets(gmc::scene::World& world) {
         }
         if(!component->albedoTexture&&!component->texturePath.empty())
             component->albedoTexture=LoadRgbaTextureFile(component->texturePath);
+        if(component->meshData && !component->jointMatrices &&
+           !component->meshData->skeleton.joints.empty() &&
+           !component->meshData->animations.empty()){
+            SkeletalPreview preview;
+            preview.entity=entity;
+            if(preview.player.Play(*component->meshData,0,true)){
+                preview.palette=std::make_shared<std::vector<gmc::math::Mat4>>(
+                    preview.player.JointMatrices());
+                component->jointMatrices=preview.palette;
+                state.skeletalPreviews.push_back(std::move(preview));
+            }
+        }
     }
 }
 
@@ -433,6 +446,7 @@ void android_main(android_app* app) {
                 gmc::scene::ProjectData openedProject;
                 if(gmc::scene::ProjectSerializer::Load(openedProject,importedProjectPath) &&
                    gmc::scene::SceneSerializer::Load(state.world,openedProject.startupScene)){
+                    state.skeletalPreviews.clear();
                     state.projectPath=importedProjectPath;
                     state.scenePath=openedProject.startupScene;
                     state.existingProjectLoaded=true;
@@ -441,7 +455,7 @@ void android_main(android_app* app) {
                     const auto entities=state.world.Entities().Entities();
                     if(!entities.empty()){state.editor.selected=entities.front();state.editor.selection={entities.front()};}
                     state.editor.status="Project opened: "+openedProject.name;
-                    ReloadSceneAssets(state.world);
+                    ReloadSceneAssets(state);
                 }else state.editor.status="Could not open project: check its project and startup scene files";
             }
             if(!importedTexturePath.empty()){
