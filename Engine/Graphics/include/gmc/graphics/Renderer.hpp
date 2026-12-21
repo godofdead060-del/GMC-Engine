@@ -14,6 +14,8 @@ struct RenderItem {
     const TextureData* albedoTexture{nullptr};
     float roughness{0.55f};
     float metallic{0.0f};
+    const math::Mat4* jointMatrices{nullptr};
+    std::uint32_t jointMatrixCount{0};
 };
 struct SpriteRenderItem {
     Sprite2D sprite{};
