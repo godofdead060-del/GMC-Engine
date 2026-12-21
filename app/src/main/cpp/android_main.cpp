@@ -545,7 +545,7 @@ void android_main(android_app* app) {
                 } else state.editor.status="Model import failed: "+importError;
                 }
             }
-            ReloadSceneAssets(state.world);
+            ReloadSceneAssets(state);
             const auto frameTime=state.engine->Tick();
             for(auto it=state.skeletalPreviews.begin();it!=state.skeletalPreviews.end();){
                 if(!state.world.Entities().Valid(it->entity) ||
