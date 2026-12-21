@@ -15,6 +15,27 @@ int main(int argc,char** argv) {
         std::cout<<"SKIP: external glTF fixtures are not present\n";
         return 77;
     }
+    // Exercise the engine's maximum eight-influence vertex layout independently
+    // of the external fixtures, which may only contain four influences.
+    gmc::graphics::MeshData eightInfluenceMesh;
+    eightInfluenceMesh.skeleton.joints.resize(8);
+    gmc::graphics::Vertex weightedVertex;
+    for(std::size_t i=0;i<8;++i) {
+        weightedVertex.joints[i]=static_cast<std::uint16_t>(i);
+        weightedVertex.weights[i]=0.125f;
+    }
+    eightInfluenceMesh.vertices={weightedVertex,weightedVertex,weightedVertex};
+    eightInfluenceMesh.indices={0,1,2};
+    if(!eightInfluenceMesh.IsValid()) {
+        std::cerr<<"Eight-influence skin vertex failed mesh validation\\n";
+        return 1;
+    }
+    eightInfluenceMesh.vertices[0].joints[7]=8;
+    if(eightInfluenceMesh.IsValid()) {
+        std::cerr<<"Out-of-range eighth joint index was accepted\\n";
+        return 1;
+    }
+
     gmc::graphics::MeshData character;
     const auto characterResult=gmc::assets::GltfImporter::Load(argv[1],character);
     if(!characterResult.success) {
