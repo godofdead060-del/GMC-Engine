@@ -51,7 +51,7 @@ struct SkeletalAnimationClip {
 struct Skeleton {
     std::vector<SkeletonJoint> joints;
     [[nodiscard]] bool IsValid() const noexcept {
-        if (joints.empty() || joints.size() > 256) return false;
+        if (joints.empty() || joints.size() > 128) return false;
         for (std::size_t i=0;i<joints.size();++i) {
             if (joints[i].parent < -1 || joints[i].parent >= static_cast<std::int32_t>(joints.size()) ||
                 joints[i].parent == static_cast<std::int32_t>(i)) return false;
