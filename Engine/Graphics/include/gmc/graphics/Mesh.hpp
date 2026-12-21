@@ -14,6 +14,7 @@ struct Vertex {
     math::Vec3 position{};
     math::Vec3 normal{0,1,0};
     math::Vec2 uv{};
+    math::Vec2 uv1{};
     math::Vec3 color{1,1,1};
     std::array<std::uint16_t,8> joints{};
     std::array<float,8> weights{};
@@ -72,6 +73,7 @@ struct TextureUvTransform {
     math::Vec2 offset{};
     math::Vec2 scale{1.0f,1.0f};
     float rotation{};
+    std::uint8_t texCoord{};
 };
 struct MeshMaterial {
     std::string name;
