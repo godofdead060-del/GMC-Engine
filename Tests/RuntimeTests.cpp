@@ -78,6 +78,28 @@ int main() {
     assert(animationTransform && animationTransform->value.position.x > 0.0f);
     assert(integrated.Stop());
 
+    // Imported skeletal clip -> runtime palette -> scene render component.
+    const auto skinnedEntity=world.CreateEntity("Skinned actor");
+    auto skinnedComponent=scene::MeshRendererComponent{};
+    skinnedComponent.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());
+    skinnedComponent.meshData->skeleton.joints.push_back({"Root",-1,{},math::Mat4::identity()});
+    graphics::SkeletalAnimationClip skeletalClip;
+    skeletalClip.name="Armature motion";skeletalClip.duration=1.0f;
+    graphics::JointAnimationTrack skeletalTrack;skeletalTrack.jointIndex=0;
+    skeletalTrack.translations={ {0.0f,{0,0,0}}, {1.0f,{0,1,0}} };
+    skeletalClip.tracks.push_back(skeletalTrack);
+    skinnedComponent.meshData->animations.push_back(skeletalClip);
+    world.Entities().Add<scene::MeshRendererComponent>(skinnedEntity,std::move(skinnedComponent));
+    runtime::GameplayRuntime skeletalRuntime({0.5,0.5,2});
+    skeletalRuntime.SetCallbacks({},[](scene::World&,double){});
+    assert(skeletalRuntime.AddSkeletalAnimation(world,skinnedEntity,0,false));
+    assert(skeletalRuntime.Start(world));
+    assert(skeletalRuntime.Tick(0.5).fixedUpdates==1);
+    const auto* skinned=world.Entities().Get<scene::MeshRendererComponent>(skinnedEntity);
+    assert(skinned&&skinned->jointMatrices&&skinned->jointMatrices->size()==1);
+    assert(std::abs(skinned->jointMatrices->front().data[13]-0.5f)<1.0e-4f);
+    assert(skeletalRuntime.Stop());
+
     int starts = 0, updates = 0, stops = 0;
     double updateSum = 0.0;
     runtime::GameplayRuntime game({0.01, 0.1, 4});
