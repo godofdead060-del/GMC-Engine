@@ -21,7 +21,32 @@ struct Vertex {
 struct SkeletonJoint {
     std::string name;
     std::int32_t parent{-1};
+    math::Transform bindLocal{};
     math::Mat4 inverseBindMatrix{math::Mat4::identity()};
+};
+enum class AnimationInterpolation : std::uint8_t { Linear, Step, CubicSpline };
+struct Vec3AnimationKey {
+    float time{};
+    math::Vec3 value{};
+    math::Vec3 inTangent{},outTangent{};
+};
+struct QuaternionAnimationKey {
+    float time{};
+    math::Quaternion value{};
+    math::Quaternion inTangent{},outTangent{};
+};
+struct JointAnimationTrack {
+    std::uint16_t jointIndex{};
+    AnimationInterpolation translationInterpolation{AnimationInterpolation::Linear};
+    AnimationInterpolation rotationInterpolation{AnimationInterpolation::Linear};
+    AnimationInterpolation scaleInterpolation{AnimationInterpolation::Linear};
+    std::vector<Vec3AnimationKey> translations,scales;
+    std::vector<QuaternionAnimationKey> rotations;
+};
+struct SkeletalAnimationClip {
+    std::string name{"Animation"};
+    float duration{};
+    std::vector<JointAnimationTrack> tracks;
 };
 struct Skeleton {
     std::vector<SkeletonJoint> joints;
@@ -65,6 +90,7 @@ struct MeshData {
     std::vector<MeshMaterial> materials;
     std::vector<SubmeshRange> submeshes;
     Skeleton skeleton{};
+    std::vector<SkeletalAnimationClip> animations;
     [[nodiscard]] bool IsValid()const noexcept{
         if(vertices.empty()||indices.empty()||indices.size()%3!=0)return false;
         for(auto i:indices)if(i>=vertices.size())return false;
