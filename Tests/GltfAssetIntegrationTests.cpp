@@ -3,6 +3,10 @@
 
 #include <cassert>
 #include <cmath>
+#include <array>
+#include <cstdint>
+#include <fstream>
+#include <vector>
 #include <filesystem>
 #include <iostream>
 
@@ -35,6 +39,101 @@ int main(int argc,char** argv) {
         std::cerr<<"Out-of-range eighth joint index was accepted\\n";
         return 1;
     }
+
+    // Build a tiny glTF fixture with both JOINTS_0/WEIGHTS_0 and
+    // JOINTS_1/WEIGHTS_1 so the importer is tested beyond the four-weight case.
+    const auto fixtureDir=std::filesystem::temp_directory_path()/"gmc_eight_influence_fixture";
+    std::error_code fixtureError;
+    std::filesystem::remove_all(fixtureDir,fixtureError);
+    std::filesystem::create_directories(fixtureDir,fixtureError);
+    if(fixtureError) {
+        std::cerr<<"Could not create eight-influence glTF fixture directory\\n";
+        return 1;
+    }
+    std::vector<std::uint8_t> binary;
+    auto appendView=[&](const auto& values) {
+        while(binary.size()%4u)binary.push_back(0);
+        const std::size_t offset=binary.size();
+        const auto* bytes=reinterpret_cast<const std::uint8_t*>(values.data());
+        binary.insert(binary.end(),bytes,bytes+values.size()*sizeof(values[0]));
+        return std::pair<std::size_t,std::size_t>{offset,binary.size()-offset};
+    };
+    const std::array<float,9> positions={0,0,0, 1,0,0, 0,1,0};
+    const std::array<std::uint16_t,12> joints0={0,1,2,3, 0,1,2,3, 0,1,2,3};
+    const std::array<float,12> weights0={.125f,.125f,.125f,.125f, .125f,.125f,.125f,.125f, .125f,.125f,.125f,.125f};
+    const std::array<std::uint16_t,12> joints1={4,5,6,7, 4,5,6,7, 4,5,6,7};
+    const std::array<float,12> weights1={.125f,.125f,.125f,.125f, .125f,.125f,.125f,.125f, .125f,.125f,.125f,.125f};
+    const std::array<std::uint16_t,3> indices={0,1,2};
+    std::array<float,128> inverseBind{};
+    for(std::size_t joint=0;joint<8;++joint)
+        for(std::size_t axis=0;axis<4;++axis)inverseBind[joint*16+axis*5]=1.0f;
+    const auto v0=appendView(positions),v1=appendView(joints0),v2=appendView(weights0);
+    const auto v3=appendView(joints1),v4=appendView(weights1),v5=appendView(indices),v6=appendView(inverseBind);
+    const auto binaryPath=fixtureDir/"skin.bin";
+    {
+        std::ofstream stream(binaryPath,std::ios::binary);
+        stream.write(reinterpret_cast<const char*>(binary.data()),static_cast<std::streamsize>(binary.size()));
+        if(!stream) {
+            std::cerr<<"Could not write eight-influence glTF binary fixture\\n";
+            return 1;
+        }
+    }
+    auto viewJson=[](const auto& view) {
+        return "{\\\"buffer\\\":0,\\\"byteOffset\\\":"+std::to_string(view.first)+
+            ",\\\"byteLength\\\":"+std::to_string(view.second)+"}";
+    };
+    const auto gltfPath=fixtureDir/"skin.gltf";
+    {
+        std::ofstream stream(gltfPath);
+        stream<<"{\\\"asset\\\":{\\\"version\\\":\\\"2.0\\\"},"
+              <<"\\\"buffers\\\":[{\\\"uri\\\":\\\"skin.bin\\\",\\\"byteLength\\\":"<<binary.size()<<"}],"
+              <<"\\\"bufferViews\\\":["<<viewJson(v0)<<","<<viewJson(v1)<<","<<viewJson(v2)<<","
+              <<viewJson(v3)<<","<<viewJson(v4)<<","<<viewJson(v5)<<","<<viewJson(v6)<<"],"
+              <<"\\\"accessors\\\":["
+              <<"{\\\"bufferView\\\":0,\\\"componentType\\\":5126,\\\"count\\\":3,\\\"type\\\":\\\"VEC3\\\"},"
+              <<"{\\\"bufferView\\\":1,\\\"componentType\\\":5123,\\\"count\\\":3,\\\"type\\\":\\\"VEC4\\\"},"
+              <<"{\\\"bufferView\\\":2,\\\"componentType\\\":5126,\\\"count\\\":3,\\\"type\\\":\\\"VEC4\\\"},"
+              <<"{\\\"bufferView\\\":3,\\\"componentType\\\":5123,\\\"count\\\":3,\\\"type\\\":\\\"VEC4\\\"},"
+              <<"{\\\"bufferView\\\":4,\\\"componentType\\\":5126,\\\"count\\\":3,\\\"type\\\":\\\"VEC4\\\"},"
+              <<"{\\\"bufferView\\\":5,\\\"componentType\\\":5123,\\\"count\\\":3,\\\"type\\\":\\\"SCALAR\\\"},"
+              <<"{\\\"bufferView\\\":6,\\\"componentType\\\":5126,\\\"count\\\":8,\\\"type\\\":\\\"MAT4\\\"}],"
+              <<"\\\"meshes\\\":[{\\\"primitives\\\":[{\\\"attributes\\\":{\\\"POSITION\\\":0,"
+              <<"\\\"JOINTS_0\\\":1,\\\"WEIGHTS_0\\\":2,\\\"JOINTS_1\\\":3,\\\"WEIGHTS_1\\\":4},"
+              <<"\\\"indices\\\":5}]}],"
+              <<"\\\"nodes\\\":[{\\\"name\\\":\\\"J0\\\"},{\\\"name\\\":\\\"J1\\\"},"
+              <<"{\\\"name\\\":\\\"J2\\\"},{\\\"name\\\":\\\"J3\\\"},"
+              <<"{\\\"name\\\":\\\"J4\\\"},{\\\"name\\\":\\\"J5\\\"},"
+              <<"{\\\"name\\\":\\\"J6\\\"},{\\\"name\\\":\\\"J7\\\"},"
+              <<"{\\\"mesh\\\":0,\\\"skin\\\":0}],"
+              <<"\\\"skins\\\":[{\\\"inverseBindMatrices\\\":6,\\\"joints\\\":[0,1,2,3,4,5,6,7]}],"
+              <<"\\\"scenes\\\":[{\\\"nodes\\\":[0,1,2,3,4,5,6,7,8]}],\\\"scene\\\":0}";
+        if(!stream) {
+            std::cerr<<"Could not write eight-influence glTF JSON fixture\\n";
+            return 1;
+        }
+    }
+    gmc::graphics::MeshData eightInfluenceImported;
+    const auto eightResult=gmc::assets::GltfImporter::Load(gltfPath,eightInfluenceImported);
+    if(!eightResult.success||!eightInfluenceImported.IsValid()||
+       eightInfluenceImported.skeleton.joints.size()!=8||eightInfluenceImported.vertices.empty()) {
+        std::cerr<<"glTF importer failed eight-influence fixture: "<<eightResult.error<<"\\n";
+        return 1;
+    }
+    for(const auto& vertex:eightInfluenceImported.vertices) {
+        float sum=0.0f;
+        for(std::size_t i=0;i<8;++i) {
+            if(vertex.joints[i]!=i||std::abs(vertex.weights[i]-0.125f)>1.0e-5f) {
+                std::cerr<<"glTF importer lost a secondary skin influence\\n";
+                return 1;
+            }
+            sum+=vertex.weights[i];
+        }
+        if(std::abs(sum-1.0f)>1.0e-5f) {
+            std::cerr<<"glTF importer did not normalize eight skin weights\\n";
+            return 1;
+        }
+    }
+    std::filesystem::remove_all(fixtureDir,fixtureError);
 
     gmc::graphics::MeshData character;
     const auto characterResult=gmc::assets::GltfImporter::Load(argv[1],character);
