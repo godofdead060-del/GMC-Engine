@@ -41,6 +41,15 @@ int main(int argc,char** argv) {
         return 1;
     }
 
+    gmc::graphics::Skeleton cyclicSkeleton;
+    cyclicSkeleton.joints.resize(2);
+    cyclicSkeleton.joints[0].parent=1;
+    cyclicSkeleton.joints[1].parent=0;
+    if(cyclicSkeleton.IsValid()) {
+        std::cerr<<"Cyclic skeletal hierarchy was accepted\n";
+        return 1;
+    }
+
     // Build a tiny glTF fixture with both JOINTS_0/WEIGHTS_0 and
     // JOINTS_1/WEIGHTS_1 so the importer is tested beyond the four-weight case.
     const auto fixtureDir=std::filesystem::temp_directory_path()/"gmc_eight_influence_fixture";
