@@ -1,4 +1,5 @@
 #include "gmc/core/Engine.hpp"
+#include "gmc/animation/AnimationSystem.hpp"
 #include "gmc/core/Log.hpp"
 #include "gmc/audio/AudioDevice.hpp"
 #include "gmc/graphics/Renderer.hpp"
@@ -26,6 +27,7 @@
 #include <backends/imgui_impl_opengl3.h>
 #include <android_native_app_glue.h>
 #include <memory>
+#include <vector>
 #include <string>
 
 namespace {
@@ -36,11 +38,18 @@ public:
     void OnStop() override { gmc::Log::Write(gmc::LogLevel::Info, "GMC application stopped."); }
 };
 
+struct SkeletalPreview {
+    gmc::ecs::Entity entity{};
+    gmc::animation::SkeletalAnimationPlayer player{};
+    std::shared_ptr<std::vector<gmc::math::Mat4>> palette{};
+};
+
 struct State {
     GMCApplication application;
     std::unique_ptr<gmc::Engine> engine;
     gmc::audio::AudioDevice audioDevice;
     gmc::scene::World world{"GMC Main Scene"};
+    std::vector<SkeletalPreview> skeletalPreviews;
     gmc::platform::android::AndroidEglRenderer renderer;
     gmc::editor::android::EditorState editor;
     std::string scenePath;
@@ -499,13 +508,42 @@ void android_main(android_app* app) {
                             component->albedoTexture=LoadRgbaTextureFile(component->texturePath);
                         }
                     }
+                    // Start the first imported glTF skeletal clip as an editor preview.
+                    // The same joint palette is consumed by the Android GLES skinning shader.
+                    std::erase_if(state.skeletalPreviews,[&](const SkeletalPreview& preview){
+                        return preview.entity==entity;
+                    });
+                    component->jointMatrices.reset();
+                    if(!component->meshData->skeleton.joints.empty() &&
+                       !component->meshData->animations.empty()){
+                        SkeletalPreview preview;
+                        preview.entity=entity;
+                        if(preview.player.Play(*component->meshData,0,true)){
+                            preview.palette=std::make_shared<std::vector<gmc::math::Mat4>>(
+                                preview.player.JointMatrices());
+                            component->jointMatrices=preview.palette;
+                            state.skeletalPreviews.push_back(std::move(preview));
+                        }
+                    }
                     state.editor.selected=entity;
-                    state.editor.status="Imported "+extension+": "+std::to_string(triangleCount)+" triangles";
+                    state.editor.status="Imported "+extension+": "+std::to_string(triangleCount)+
+                        " triangles"+(component->jointMatrices?" | skeletal animation preview playing":"");
                 } else state.editor.status="Model import failed: "+importError;
                 }
             }
             ReloadSceneAssets(state.world);
-            state.engine->Tick();
+            const auto frameTime=state.engine->Tick();
+            for(auto it=state.skeletalPreviews.begin();it!=state.skeletalPreviews.end();){
+                if(!state.world.Entities().Valid(it->entity) ||
+                   !state.world.Entities().Has<gmc::scene::MeshRendererComponent>(it->entity)){
+                    it=state.skeletalPreviews.erase(it);
+                    continue;
+                }
+                if(frameTime.deltaSeconds>0.0)
+                    it->player.Update(static_cast<float>(std::min(frameTime.deltaSeconds,0.1)));
+                if(it->palette)*it->palette=it->player.JointMatrices();
+                ++it;
+            }
             const float cp = std::cos(state.editor.orbitPitch);
             const gmc::math::Vec3 cameraOffset{
                 std::sin(state.editor.orbitYaw) * cp * state.editor.orbitDistance,
