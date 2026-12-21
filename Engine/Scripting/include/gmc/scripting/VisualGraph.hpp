@@ -9,7 +9,7 @@
 
 namespace gmc::scripting {
 
-enum class NodeType : std::uint8_t { Constant, Add, Subtract, Multiply, Divide, Sine, Clamp01 };
+enum class NodeType : std::uint8_t { Constant, Add, Subtract, Multiply, Divide, Sine, Clamp01, Minimum, Maximum, Absolute, Negate, Greater, Less, Equal, And, Or, Not };
 
 struct FloatNode {
     std::uint32_t id{};
@@ -58,9 +58,12 @@ private:
         const auto& node=it->second;
         float a=0.0f,b=0.0f;
         if(node.type!=NodeType::Constant&&!EvaluateNode(node.inputA,a,visiting,cache)){visiting.erase(id);return false;}
-        if((node.type==NodeType::Add||node.type==NodeType::Subtract||
-            node.type==NodeType::Multiply||node.type==NodeType::Divide)&&
-            !EvaluateNode(node.inputB,b,visiting,cache)){visiting.erase(id);return false;}
+        const bool binary = node.type==NodeType::Add || node.type==NodeType::Subtract ||
+            node.type==NodeType::Multiply || node.type==NodeType::Divide ||
+            node.type==NodeType::Minimum || node.type==NodeType::Maximum ||
+            node.type==NodeType::Greater || node.type==NodeType::Less ||
+            node.type==NodeType::Equal || node.type==NodeType::And || node.type==NodeType::Or;
+        if(binary && !EvaluateNode(node.inputB,b,visiting,cache)){visiting.erase(id);return false;}
         switch(node.type){
             case NodeType::Constant:out=node.value;break;
             case NodeType::Add:out=a+b;break;
@@ -69,6 +72,16 @@ private:
             case NodeType::Divide:if(std::abs(b)<1.0e-8f){visiting.erase(id);return false;}out=a/b;break;
             case NodeType::Sine:out=std::sin(a);break;
             case NodeType::Clamp01:out=std::clamp(a,0.0f,1.0f);break;
+            case NodeType::Minimum:out=std::min(a,b);break;
+            case NodeType::Maximum:out=std::max(a,b);break;
+            case NodeType::Absolute:out=std::abs(a);break;
+            case NodeType::Negate:out=-a;break;
+            case NodeType::Greater:out=a>b?1.0f:0.0f;break;
+            case NodeType::Less:out=a<b?1.0f:0.0f;break;
+            case NodeType::Equal:out=std::abs(a-b)<=1.0e-6f?1.0f:0.0f;break;
+            case NodeType::And:out=(a!=0.0f&&b!=0.0f)?1.0f:0.0f;break;
+            case NodeType::Or:out=(a!=0.0f||b!=0.0f)?1.0f:0.0f;break;
+            case NodeType::Not:out=a==0.0f?1.0f:0.0f;break;
         }
         visiting.erase(id);
         if(!std::isfinite(out))return false;
