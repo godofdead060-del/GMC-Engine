@@ -211,6 +211,8 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
         const cgltf_accessor* texcoords = nullptr;
         const cgltf_accessor* joints = nullptr;
         const cgltf_accessor* weights = nullptr;
+        const cgltf_accessor* joints1 = nullptr;
+        const cgltf_accessor* weights1 = nullptr;
         for (cgltf_size a = 0; a < primitive.attributes_count; ++a) {
             const auto& attribute = primitive.attributes[a];
             if (attribute.type == cgltf_attribute_type_position && attribute.index == 0)
@@ -223,16 +225,26 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 joints = attribute.data;
             else if (attribute.type == cgltf_attribute_type_weights && attribute.index == 0)
                 weights = attribute.data;
+            else if (attribute.type == cgltf_attribute_type_joints && attribute.index == 1)
+                joints1 = attribute.data;
+            else if (attribute.type == cgltf_attribute_type_weights && attribute.index == 1)
+                weights1 = attribute.data;
         }
         if (!positions || positions->count == 0) {
             error = "glTF primitive has no position accessor";
             return false;
         }
-        if ((joints == nullptr) != (weights == nullptr) ||
-            (joints && (!skin || joints->count != positions->count ||
-                        weights->count != positions->count ||
-                        joints->type != cgltf_type_vec4 || weights->type != cgltf_type_vec4))) {
-            error = "Skinned glTF primitives require matching VEC4 JOINTS_0 and WEIGHTS_0 attributes and a node skin";
+        const bool hasSet0 = joints != nullptr || weights != nullptr;
+        const bool hasSet1 = joints1 != nullptr || weights1 != nullptr;
+        if ((hasSet0 && (!joints || !weights)) || (hasSet1 && (!joints1 || !weights1)) ||
+            (!hasSet0 && hasSet1) ||
+            (hasSet0 && (!skin || joints->count != positions->count ||
+                         weights->count != positions->count ||
+                         joints->type != cgltf_type_vec4 || weights->type != cgltf_type_vec4)) ||
+            (hasSet1 && (joints1->count != positions->count ||
+                         weights1->count != positions->count ||
+                         joints1->type != cgltf_type_vec4 || weights1->type != cgltf_type_vec4))) {
+            error = "Skinned glTF primitives require matching VEC4 joint/weight sets and a node skin";
             return false;
         }
         if ((normals && normals->count != positions->count) ||
@@ -399,6 +411,25 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                     vertex.joints[influence]=static_cast<std::uint16_t>(ji);
                     vertex.weights[influence]=wi;
                     total+=wi;
+                }
+                if (joints1 && weights1) {
+                    cgltf_float jointValues1[4]{}, weightValues1[4]{};
+                    if (!cgltf_accessor_read_float(joints1,i,jointValues1,4) ||
+                        !cgltf_accessor_read_float(weights1,i,weightValues1,4)) {
+                        error = "Could not read glTF secondary joint indices or weights";
+                        return false;
+                    }
+                    for (std::size_t influence=0;influence<4;++influence) {
+                        const float ji=jointValues1[influence], wi=weightValues1[influence];
+                        if (!std::isfinite(ji)||ji<0.0f||ji>=static_cast<float>(skin->joints_count)||
+                            !std::isfinite(wi)||wi<0.0f) {
+                            error = "glTF skin contains an invalid secondary joint index or weight";
+                            return false;
+                        }
+                        vertex.joints[influence+4]=static_cast<std::uint16_t>(ji);
+                        vertex.weights[influence+4]=wi;
+                        total+=wi;
+                    }
                 }
                 if (total>gmc::math::epsilon)
                     for (float& weight:vertex.weights) weight/=total;
