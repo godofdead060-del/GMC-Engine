@@ -373,10 +373,29 @@ unsigned int AndroidEglRenderer::UploadTexture(const graphics::TextureData& text
     if(found!=textureCache_.end())return found->second;
     GLuint id=0;glGenTextures(1,&id);if(!id)return 0;
     glBindTexture(GL_TEXTURE_2D,id);
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
+    auto wrap=[](graphics::TextureWrap value)->GLint {
+        switch(value) {
+            case graphics::TextureWrap::ClampToEdge:return GL_CLAMP_TO_EDGE;
+            case graphics::TextureWrap::MirroredRepeat:return GL_MIRRORED_REPEAT;
+            case graphics::TextureWrap::Repeat:
+            default:return GL_REPEAT;
+        }
+    };
+    auto filter=[](graphics::TextureFilter value)->GLint {
+        switch(value) {
+            case graphics::TextureFilter::Nearest:return GL_NEAREST;
+            case graphics::TextureFilter::NearestMipmapNearest:return GL_NEAREST_MIPMAP_NEAREST;
+            case graphics::TextureFilter::LinearMipmapNearest:return GL_LINEAR_MIPMAP_NEAREST;
+            case graphics::TextureFilter::NearestMipmapLinear:return GL_NEAREST_MIPMAP_LINEAR;
+            case graphics::TextureFilter::LinearMipmapLinear:return GL_LINEAR_MIPMAP_LINEAR;
+            case graphics::TextureFilter::Linear:
+            default:return GL_LINEAR;
+        }
+    };
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,filter(texture.minFilter));
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,filter(texture.magFilter));
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,wrap(texture.wrapS));
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,wrap(texture.wrapT));
     glPixelStorei(GL_UNPACK_ALIGNMENT,1);
     glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,static_cast<GLsizei>(texture.width),static_cast<GLsizei>(texture.height),0,GL_RGBA,GL_UNSIGNED_BYTE,texture.rgba.data());
     glGenerateMipmap(GL_TEXTURE_2D);
