@@ -120,7 +120,8 @@ int main(int argc,char** argv) {
               <<"{\"bufferView\":6,\"componentType\":5126,\"count\":8,\"type\":\"MAT4\"},"
               <<"{\"bufferView\":7,\"componentType\":5126,\"count\":3,\"type\":\"VEC2\"}],"
               <<"\"images\":[{\"uri\":\"tex%20test.ppm\"}],"
-              <<"\"textures\":[{\"source\":0}],"
+              <<"\"samplers\":[{\"magFilter\":9728,\"minFilter\":9987,\"wrapS\":33071,\"wrapT\":33648}],"
+              <<"\"textures\":[{\"source\":0,\"sampler\":0}],"
               <<"\"extensionsUsed\":[\"KHR_texture_transform\"],"
               <<"\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,"
               <<"\"extensions\":{\"KHR_texture_transform\":{\"offset\":[0.25,0.5],"
@@ -175,6 +176,10 @@ int main(int argc,char** argv) {
        !importedMaterial.normalTexture||!importedMaterial.occlusionTexture||
        !importedMaterial.emissiveTexture||importedMaterial.albedoTexture->width!=1||
        importedMaterial.albedoTexturePath.find("tex test.ppm")==std::string::npos||
+       importedMaterial.albedoTexture->wrapS!=gmc::graphics::TextureWrap::ClampToEdge||
+       importedMaterial.albedoTexture->wrapT!=gmc::graphics::TextureWrap::MirroredRepeat||
+       importedMaterial.albedoTexture->magFilter!=gmc::graphics::TextureFilter::Nearest||
+       importedMaterial.albedoTexture->minFilter!=gmc::graphics::TextureFilter::LinearMipmapLinear||
        std::abs(importedMaterial.normalScale-0.7f)>1.0e-5f||
        std::abs(importedMaterial.occlusionStrength-0.4f)>1.0e-5f||
        std::abs(importedMaterial.albedoUvTransform.offset.x-0.25f)>1.0e-5f||
