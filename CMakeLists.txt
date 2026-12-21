@@ -156,5 +156,41 @@ else()
             target_compile_options(gmc_runtime_tests PRIVATE -UNDEBUG)
         endif()
         add_test(NAME gmc_runtime_tests COMMAND gmc_runtime_tests)
+        if(UNIX)
+            include(FetchContent)
+            FetchContent_Declare(gmc_stb
+                GIT_REPOSITORY https://github.com/nothings/stb.git
+                GIT_TAG master
+                GIT_SHALLOW TRUE)
+            FetchContent_GetProperties(gmc_stb)
+            if(NOT gmc_stb_POPULATED)
+                FetchContent_Populate(gmc_stb)
+            endif()
+            FetchContent_Declare(gmc_cgltf
+                GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
+                GIT_TAG v1.15
+                GIT_SHALLOW TRUE)
+            FetchContent_GetProperties(gmc_cgltf)
+            if(NOT gmc_cgltf_POPULATED)
+                FetchContent_Populate(gmc_cgltf)
+            endif()
+            add_library(gmc_gltf_importer STATIC Engine/Assets/src/GltfImporter.cpp)
+            target_include_directories(gmc_gltf_importer PUBLIC
+                Engine/Assets/include Engine/Graphics/include Engine/Math/include
+                ${gmc_stb_SOURCE_DIR} ${gmc_cgltf_SOURCE_DIR})
+            target_link_libraries(gmc_gltf_importer PUBLIC gmc_graphics gmc_math)
+            target_compile_features(gmc_gltf_importer PUBLIC cxx_std_23)
+            add_executable(gmc_gltf_asset_tests Tests/GltfAssetIntegrationTests.cpp)
+            target_link_libraries(gmc_gltf_asset_tests PRIVATE gmc_gltf_importer gmc_scene)
+            if(MSVC)
+                target_compile_options(gmc_gltf_asset_tests PRIVATE /UNDEBUG)
+            else()
+                target_compile_options(gmc_gltf_asset_tests PRIVATE -UNDEBUG)
+            endif()
+            add_test(NAME gmc_gltf_asset_tests COMMAND gmc_gltf_asset_tests
+                ${CMAKE_BINARY_DIR}/test-assets/CesiumMan.glb
+                ${CMAKE_BINARY_DIR}/test-assets/CesiumMilkTruck.glb)
+            set_tests_properties(gmc_gltf_asset_tests PROPERTIES SKIP_RETURN_CODE 77)
+        endif()
     endif()
 endif()
