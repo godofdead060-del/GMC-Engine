@@ -124,7 +124,7 @@ int main(int argc,char** argv) {
               <<"\"extensionsUsed\":[\"KHR_texture_transform\"],"
               <<"\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,"
               <<"\"extensions\":{\"KHR_texture_transform\":{\"offset\":[0.25,0.5],"
-              <<"\"rotation\":0.5,\"scale\":[2.0,3.0]}}},"
+              <<"\"rotation\":0.5,\"scale\":[2.0,3.0],\"texCoord\":1}}},"
               <<"\"metallicRoughnessTexture\":{\"index\":0}},"
               <<"\"normalTexture\":{\"index\":0,\"scale\":0.7},"
               <<"\"occlusionTexture\":{\"index\":0,\"strength\":0.4},"
