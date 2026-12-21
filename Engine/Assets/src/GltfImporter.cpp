@@ -353,7 +353,7 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 primitive.material->emissive_factor[1],
                 primitive.material->emissive_factor[2]};
             importedMaterial.normalScale=primitive.material->normal_texture.scale;
-            importedMaterial.occlusionStrength=1.0f;
+            importedMaterial.occlusionStrength=std::clamp(primitive.material->occlusion_texture.scale,0.0f,1.0f);
         } else {
             importedMaterial.name = "Default";
         }
