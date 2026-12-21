@@ -216,6 +216,24 @@ int main(){
     // Procedural geometry generation and bounds.
     auto cube=gmc::graphics::MeshFactory::Cube(2.0f);assert(cube.IsValid()&&cube.vertices.size()==24&&cube.indices.size()==36);
     auto cubeBounds=cube.CalculateBounds();assert(near(cubeBounds.min.x,-1)&&near(cubeBounds.max.z,1));
+    // Skeletal vertex validation, imported-clip playback and skin palette evaluation.
+    {
+        auto skinned=gmc::graphics::MeshFactory::Cube();
+        skinned.skeleton.joints.push_back({"Root",-1,{},gmc::math::Mat4::identity()});
+        for(auto& vertex:skinned.vertices){vertex.joints={0,0,0,0};vertex.weights={1,0,0,0};}
+        gmc::graphics::SkeletalAnimationClip clip;clip.name="Move";clip.duration=1.0f;
+        gmc::graphics::JointAnimationTrack track;track.jointIndex=0;
+        track.translations={{{0.0f},{0,0,0}},{{1.0f},{1,0,0}}};
+        clip.tracks.push_back(track);skinned.animations.push_back(clip);
+        assert(skinned.IsValid());
+        gmc::animation::SkeletalAnimationPlayer player;
+        assert(player.Play(skinned,0,false));
+        assert(player.Update(0.5f));
+        assert(player.JointMatrices().size()==1);
+        assert(near(player.JointMatrices()[0].data[12],0.5f));
+        assert(player.Update(0.5f)&&!player.IsPlaying());
+        assert(near(player.JointMatrices()[0].data[12],1.0f));
+    }
     auto plane=gmc::graphics::MeshFactory::Plane(10,6);assert(plane.IsValid()&&plane.indices.size()==6);
     auto sphere=gmc::graphics::MeshFactory::UvSphere(1,12,8);assert(sphere.IsValid()&&sphere.vertices.size()==117);
     auto terrain=gmc::graphics::MeshFactory::Terrain(10,8,16,12,1.0f,0.2f);
