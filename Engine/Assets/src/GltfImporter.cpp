@@ -379,6 +379,10 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
             break;
         }
     }
+    // Preserve the decoded first-material texture on the first imported
+    // primitive material while keeping the other material slots independent.
+    if (!candidate.materials.empty() && result.albedoTexture)
+        candidate.materials.front().albedoTexture = result.albedoTexture;
     output = std::move(candidate);
     return result;
 }
