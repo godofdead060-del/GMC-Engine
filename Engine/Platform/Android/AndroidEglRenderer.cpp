@@ -51,7 +51,7 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "layout(std140) uniform SkinPalette { mat4 uJointMatrices[128]; }; uniform int uSkinningEnabled;\n"
         "uniform mat4 uMvp; uniform mat4 uModel; uniform mat4 uLightSpace; uniform vec3 uCameraPosition;\n"
         "out vec3 vNormal; out vec2 vUv; out vec2 vUv1; out vec3 vColor; out vec4 vShadowCoord; out vec3 vWorldPosition;\n"
-        "void main(){mat4 skin=mat4(1.0);if(uSkinningEnabled==1){skin=uJointMatrices[aJoints.x]*aWeights.x+uJointMatrices[aJoints.y]*aWeights.y+uJointMatrices[aJoints.z]*aWeights.z+uJointMatrices[aJoints.w]*aWeights.w;skin+=uJointMatrices[aJoints1.x]*aWeights1.x+uJointMatrices[aJoints1.y]*aWeights1.y+uJointMatrices[aJoints1.z]*aWeights1.z+uJointMatrices[aJoints1.w]*aWeights1.w;}vec4 local=skin*vec4(aPosition,1.0);vec4 world=uModel*local;vWorldPosition=world.xyz;vNormal=normalize(transpose(inverse(mat3(uModel*skin)))*aNormal);vUv=aUv;vUv1=aUv1;vColor=aColor;vShadowCoord=uLightSpace*world;gl_Position=uMvp*local;}\n";
+        "void main(){mat4 skin=mat4(1.0);if(uSkinningEnabled==1&&(dot(aWeights,vec4(1.0))+dot(aWeights1,vec4(1.0)))>0.00001){skin=uJointMatrices[aJoints.x]*aWeights.x+uJointMatrices[aJoints.y]*aWeights.y+uJointMatrices[aJoints.z]*aWeights.z+uJointMatrices[aJoints.w]*aWeights.w;skin+=uJointMatrices[aJoints1.x]*aWeights1.x+uJointMatrices[aJoints1.y]*aWeights1.y+uJointMatrices[aJoints1.z]*aWeights1.z+uJointMatrices[aJoints1.w]*aWeights1.w;}vec4 local=skin*vec4(aPosition,1.0);vec4 world=uModel*local;vWorldPosition=world.xyz;vNormal=normalize(transpose(inverse(mat3(uModel*skin)))*aNormal);vUv=aUv;vUv1=aUv1;vColor=aColor;vShadowCoord=uLightSpace*world;gl_Position=uMvp*local;}\n";
     static constexpr char fragmentShader[] =
         "#version 300 es\nprecision mediump float;\n"
         "in vec3 vNormal;in vec2 vUv;in vec2 vUv1;in vec3 vColor;in vec4 vShadowCoord;in vec3 vWorldPosition;\n"
@@ -253,7 +253,7 @@ bool AndroidEglRenderer::CreateShadowResources() {
         "layout(location=0) in vec3 aPosition; layout(location=4) in uvec4 aJoints; layout(location=5) in vec4 aWeights; "
         "layout(location=6) in uvec4 aJoints1; layout(location=7) in vec4 aWeights1; "
         "layout(std140) uniform SkinPalette { mat4 uJointMatrices[128]; }; uniform int uSkinningEnabled; uniform mat4 uLightMvp; "
-        "void main(){mat4 skin=mat4(1.0);if(uSkinningEnabled==1){skin=uJointMatrices[aJoints.x]*aWeights.x+uJointMatrices[aJoints.y]*aWeights.y+uJointMatrices[aJoints.z]*aWeights.z+uJointMatrices[aJoints.w]*aWeights.w;skin+=uJointMatrices[aJoints1.x]*aWeights1.x+uJointMatrices[aJoints1.y]*aWeights1.y+uJointMatrices[aJoints1.z]*aWeights1.z+uJointMatrices[aJoints1.w]*aWeights1.w;}gl_Position=uLightMvp*skin*vec4(aPosition,1.0);}";
+        "void main(){mat4 skin=mat4(1.0);if(uSkinningEnabled==1&&(dot(aWeights,vec4(1.0))+dot(aWeights1,vec4(1.0)))>0.00001){skin=uJointMatrices[aJoints.x]*aWeights.x+uJointMatrices[aJoints.y]*aWeights.y+uJointMatrices[aJoints.z]*aWeights.z+uJointMatrices[aJoints.w]*aWeights.w;skin+=uJointMatrices[aJoints1.x]*aWeights1.x+uJointMatrices[aJoints1.y]*aWeights1.y+uJointMatrices[aJoints1.z]*aWeights1.z+uJointMatrices[aJoints1.w]*aWeights1.w;}gl_Position=uLightMvp*skin*vec4(aPosition,1.0);}";
     static constexpr char fsSource[] =
         "#version 300 es\n"
         "precision highp float; void main() {}";
