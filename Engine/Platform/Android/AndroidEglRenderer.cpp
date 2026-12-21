@@ -55,6 +55,9 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "in vec3 vNormal;in vec2 vUv;in vec3 vColor;in vec4 vShadowCoord;in vec3 vWorldPosition;\n"
         "uniform vec3 uLightDirection;uniform vec3 uBaseColor;uniform vec3 uEnvironmentColor;uniform vec3 uEnvironmentGroundColor;uniform float uEnvironmentIntensity;uniform float uAmbient;uniform float uLightIntensity;\n"
         "uniform float uRoughness;uniform float uMetallic;uniform sampler2D uAlbedoTexture;uniform int uHasTexture;\n"
+        "uniform sampler2D uMetallicRoughnessTexture;uniform sampler2D uNormalTexture;uniform sampler2D uOcclusionTexture;uniform sampler2D uEmissiveTexture;\n"
+        "uniform int uHasMetallicRoughness;uniform int uHasNormal;uniform int uHasOcclusion;uniform int uHasEmissive;\n"
+        "uniform float uNormalScale;uniform float uOcclusionStrength;uniform vec3 uEmissiveFactor;\n"
         "uniform sampler2D uShadowMap;uniform int uShadowsEnabled;uniform vec3 uCameraPosition;out vec4 outColor;\n"
         "float DistributionGGX(vec3 N,vec3 H,float roughness){float a=roughness*roughness;float a2=a*a;float NdotH=max(dot(N,H),0.0);float NdotH2=NdotH*NdotH;float d=NdotH2*(a2-1.0)+1.0;return a2/max(3.14159265*d*d,0.000001);}"
         "float GeometrySchlickGGX(float NdotV,float roughness){float r=roughness+1.0;float k=(r*r)/8.0;return NdotV/max(NdotV*(1.0-k)+k,0.000001);}"
@@ -62,7 +65,10 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "vec3 FresnelSchlick(float cosTheta,vec3 F0){return F0+(1.0-F0)*pow(clamp(1.0-cosTheta,0.0,1.0),5.0);}"
         "void main(){vec3 n=normalize(vNormal);vec3 l=normalize(-uLightDirection);vec3 v=normalize(uCameraPosition-vWorldPosition);vec3 h=normalize(v+l);"
         "float NdotL=max(dot(n,l),0.0);float NdotV=max(dot(n,v),0.0);float roughness=clamp(uRoughness,0.045,1.0);float metallic=clamp(uMetallic,0.0,1.0);"
-        "vec3 base=uBaseColor*vColor;if(uHasTexture==1)base*=texture(uAlbedoTexture,vUv).rgb;vec3 F0=mix(vec3(0.04),base,metallic);"
+        "vec3 base=uBaseColor*vColor;if(uHasTexture==1)base*=texture(uAlbedoTexture,vUv).rgb;"
+        "if(uHasMetallicRoughness==1){vec4 mr=texture(uMetallicRoughnessTexture,vUv);roughness=clamp(roughness*mr.g,0.045,1.0);metallic=clamp(metallic*mr.b,0.0,1.0);}"
+        "if(uHasNormal==1){vec3 mapN=texture(uNormalTexture,vUv).xyz*2.0-1.0;mapN.xy*=uNormalScale;vec3 dp1=dFdx(vWorldPosition),dp2=dFdy(vWorldPosition);vec2 duv1=dFdx(vUv),duv2=dFdy(vUv);vec3 t=normalize(dp1*duv2.y-dp2*duv1.y);vec3 b=normalize(-dp1*duv2.x+dp2*duv1.x);n=normalize(mat3(t,b,n)*mapN);}"
+        "vec3 F0=mix(vec3(0.04),base,metallic);"
         "float D=DistributionGGX(n,h,roughness);float G=GeometrySmith(n,v,l,roughness);vec3 F=FresnelSchlick(max(dot(h,v),0.0),F0);"
         "vec3 numerator=D*G*F;float denominator=max(4.0*NdotV*NdotL,0.001);vec3 specular=numerator/denominator;"
         "vec3 kS=F;vec3 kD=(vec3(1.0)-kS)*(1.0-metallic);float visibility=1.0;"
@@ -70,7 +76,7 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "if(p.x>=0.0&&p.x<=1.0&&p.y>=0.0&&p.y<=1.0&&p.z>=0.0&&p.z<=1.0){float closest=texture(uShadowMap,p.xy).r;"
         "float bias=max(0.0018*(1.0-dot(n,l)),0.00045);visibility=(p.z-bias>closest)?0.42:1.0;}}"
         "vec3 direct=(kD*base/3.14159265+specular)*uLightIntensity*NdotL*visibility;"
-        "vec3 envDiffuse=mix(uEnvironmentGroundColor,uEnvironmentColor,clamp(n.y*0.5+0.5,0.0,1.0));vec3 reflected=reflect(-v,n);vec3 envReflection=mix((uEnvironmentColor+uEnvironmentGroundColor)*0.5,mix(uEnvironmentGroundColor,uEnvironmentColor,clamp(reflected.y*0.5+0.5,0.0,1.0)),1.0-roughness*0.85);vec3 ambient=base*envDiffuse*uAmbient*(1.0-metallic)+F*envReflection*uEnvironmentIntensity*(1.0-roughness*0.65);vec3 mapped=direct+ambient;mapped=mapped/(mapped+vec3(1.0));"
+        "vec3 envDiffuse=mix(uEnvironmentGroundColor,uEnvironmentColor,clamp(n.y*0.5+0.5,0.0,1.0));vec3 reflected=reflect(-v,n);vec3 envReflection=mix((uEnvironmentColor+uEnvironmentGroundColor)*0.5,mix(uEnvironmentGroundColor,uEnvironmentColor,clamp(reflected.y*0.5+0.5,0.0,1.0)),1.0-roughness*0.85);float ao=1.0;if(uHasOcclusion==1)ao=mix(1.0,texture(uOcclusionTexture,vUv).r,uOcclusionStrength);vec3 emissive=uHasEmissive==1?texture(uEmissiveTexture,vUv).rgb*uEmissiveFactor:vec3(0.0);vec3 ambient=(base*envDiffuse*uAmbient*(1.0-metallic)+F*envReflection*uEnvironmentIntensity*(1.0-roughness*0.65))*ao;vec3 mapped=direct+ambient+emissive;mapped=mapped/(mapped+vec3(1.0));"
         "mapped=pow(max(mapped,vec3(0.0)),vec3(1.0/2.2));outColor=vec4(mapped,1.0);}\n";
 
     const GLuint vs = CompileShader(GL_VERTEX_SHADER, vertexShader);
@@ -117,6 +123,17 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     metallicLocation_ = glGetUniformLocation(program_, "uMetallic");
     textureLocation_ = glGetUniformLocation(program_, "uAlbedoTexture");
     hasTextureLocation_ = glGetUniformLocation(program_, "uHasTexture");
+    metallicRoughnessTextureLocation_=glGetUniformLocation(program_,"uMetallicRoughnessTexture");
+    normalTextureLocation_=glGetUniformLocation(program_,"uNormalTexture");
+    occlusionTextureLocation_=glGetUniformLocation(program_,"uOcclusionTexture");
+    emissiveTextureLocation_=glGetUniformLocation(program_,"uEmissiveTexture");
+    hasMetallicRoughnessLocation_=glGetUniformLocation(program_,"uHasMetallicRoughness");
+    hasNormalLocation_=glGetUniformLocation(program_,"uHasNormal");
+    hasOcclusionLocation_=glGetUniformLocation(program_,"uHasOcclusion");
+    hasEmissiveLocation_=glGetUniformLocation(program_,"uHasEmissive");
+    normalScaleLocation_=glGetUniformLocation(program_,"uNormalScale");
+    occlusionStrengthLocation_=glGetUniformLocation(program_,"uOcclusionStrength");
+    emissiveFactorLocation_=glGetUniformLocation(program_,"uEmissiveFactor");
     lightSpaceLocation_=glGetUniformLocation(program_,"uLightSpace");
     shadowMapLocation_=glGetUniformLocation(program_,"uShadowMap");
     shadowsEnabledLocation_=glGetUniformLocation(program_,"uShadowsEnabled");
@@ -463,13 +480,39 @@ void AndroidEglRenderer::DrawScene() {
                     const float rough=material?material->roughness:item.roughness;
                     const float metal=material?material->metallic:item.metallic;
                     const auto* texture=material?material->albedoTexture.get():item.albedoTexture;
+                    const auto* mrTexture=material?material->metallicRoughnessTexture.get():nullptr;
+                    const auto* normalTexture=material?material->normalTexture.get():nullptr;
+                    const auto* aoTexture=material?material->occlusionTexture.get():nullptr;
+                    const auto* emissiveTexture=material?material->emissiveTexture.get():nullptr;
                     if(colorLocation_>=0)glUniform3f(colorLocation_,base.x,base.y,base.z);
                     if(roughnessLocation_>=0)glUniform1f(roughnessLocation_,rough);
                     if(metallicLocation_>=0)glUniform1f(metallicLocation_,metal);
                     const unsigned int tid=texture?UploadTexture(*texture):0;
                     if(hasTextureLocation_>=0)glUniform1i(hasTextureLocation_,tid?1:0);
                     if(textureLocation_>=0)glUniform1i(textureLocation_,0);
+                    const GLuint mrId=mrTexture?UploadTexture(*mrTexture):0;
+                    const GLuint normalId=normalTexture?UploadTexture(*normalTexture):0;
+                    const GLuint aoId=aoTexture?UploadTexture(*aoTexture):0;
+                    const GLuint emissiveId=emissiveTexture?UploadTexture(*emissiveTexture):0;
+                    if(metallicRoughnessTextureLocation_>=0)glUniform1i(metallicRoughnessTextureLocation_,2);
+                    if(normalTextureLocation_>=0)glUniform1i(normalTextureLocation_,3);
+                    if(occlusionTextureLocation_>=0)glUniform1i(occlusionTextureLocation_,4);
+                    if(emissiveTextureLocation_>=0)glUniform1i(emissiveTextureLocation_,5);
+                    if(hasMetallicRoughnessLocation_>=0)glUniform1i(hasMetallicRoughnessLocation_,mrId?1:0);
+                    if(hasNormalLocation_>=0)glUniform1i(hasNormalLocation_,normalId?1:0);
+                    if(hasOcclusionLocation_>=0)glUniform1i(hasOcclusionLocation_,aoId?1:0);
+                    if(hasEmissiveLocation_>=0)glUniform1i(hasEmissiveLocation_,emissiveId?1:0);
+                    if(normalScaleLocation_>=0)glUniform1f(normalScaleLocation_,material?material->normalScale:1.0f);
+                    if(occlusionStrengthLocation_>=0)glUniform1f(occlusionStrengthLocation_,material?material->occlusionStrength:1.0f);
+                    if(emissiveFactorLocation_>=0)glUniform3f(emissiveFactorLocation_,
+                        material?material->emissiveFactor.x:0.0f,material?material->emissiveFactor.y:0.0f,
+                        material?material->emissiveFactor.z:0.0f);
                     glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tid);
+                    glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,mrId);
+                    glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,normalId);
+                    glActiveTexture(GL_TEXTURE4);glBindTexture(GL_TEXTURE_2D,aoId);
+                    glActiveTexture(GL_TEXTURE5);glBindTexture(GL_TEXTURE_2D,emissiveId);
+                    glActiveTexture(GL_TEXTURE0);
                     glDrawElements(GL_TRIANGLES,static_cast<GLsizei>(count),GL_UNSIGNED_INT,
                         reinterpret_cast<const void*>(static_cast<std::uintptr_t>(first)*sizeof(std::uint32_t)));
                 };
