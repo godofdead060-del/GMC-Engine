@@ -325,8 +325,21 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
             importedMaterial.metallic = std::clamp(pbr.metallic_factor, 0.0f, 1.0f);
             auto loadView = [&](const cgltf_texture_view& view,
                                 std::shared_ptr<graphics::TextureData>& target,
-                                std::string& targetPath, const char* slot) {
+                                std::string& targetPath,
+                                graphics::TextureUvTransform& uvTransform,
+                                const char* slot) {
                 if (!view.texture) return true;
+                const cgltf_int texCoord=(view.has_transform&&view.transform.has_texcoord)
+                    ?view.transform.texcoord:view.texcoord;
+                if(texCoord!=0) {
+                    error=std::string("glTF material uses unsupported texture coordinate set: ")+slot;
+                    return false;
+                }
+                if(view.has_transform) {
+                    uvTransform.offset={view.transform.offset[0],view.transform.offset[1]};
+                    uvTransform.scale={view.transform.scale[0],view.transform.scale[1]};
+                    uvTransform.rotation=view.transform.rotation;
+                }
                 if (!view.texture->image) {
                     error = std::string("glTF material texture has no image source: ") + slot;
                     return false;
@@ -339,15 +352,20 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 return true;
             };
             if (!loadView(pbr.base_color_texture, importedMaterial.albedoTexture,
-                          importedMaterial.albedoTexturePath, "baseColorTexture") ||
+                          importedMaterial.albedoTexturePath, importedMaterial.albedoUvTransform,
+                          "baseColorTexture") ||
                 !loadView(pbr.metallic_roughness_texture, importedMaterial.metallicRoughnessTexture,
-                          importedMaterial.metallicRoughnessTexturePath, "metallicRoughnessTexture") ||
+                          importedMaterial.metallicRoughnessTexturePath, importedMaterial.metallicRoughnessUvTransform,
+                          "metallicRoughnessTexture") ||
                 !loadView(primitive.material->normal_texture, importedMaterial.normalTexture,
-                          importedMaterial.normalTexturePath, "normalTexture") ||
+                          importedMaterial.normalTexturePath, importedMaterial.normalUvTransform,
+                          "normalTexture") ||
                 !loadView(primitive.material->occlusion_texture, importedMaterial.occlusionTexture,
-                          importedMaterial.occlusionTexturePath, "occlusionTexture") ||
+                          importedMaterial.occlusionTexturePath, importedMaterial.occlusionUvTransform,
+                          "occlusionTexture") ||
                 !loadView(primitive.material->emissive_texture, importedMaterial.emissiveTexture,
-                          importedMaterial.emissiveTexturePath, "emissiveTexture")) return false;
+                          importedMaterial.emissiveTexturePath, importedMaterial.emissiveUvTransform,
+                          "emissiveTexture")) return false;
             importedMaterial.emissiveFactor = {
                 primitive.material->emissive_factor[0],
                 primitive.material->emissive_factor[1],
