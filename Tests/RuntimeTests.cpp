@@ -33,6 +33,38 @@ int main() {
     assert(!graph.Evaluate(7, value));
 
     scene::World world("Runtime test");
+    const auto moving = world.CreateEntity("Physics actor");
+    const auto animated = world.CreateEntity("Animated actor");
+    runtime::GameplayRuntime integrated({0.01, 0.1, 4});
+    physics::Body body;
+    body.useGravity = false;
+    body.velocity = {1.0f, 0.0f, 0.0f};
+    assert(integrated.AddPhysicsBody(world, moving, body));
+    animation::AnimationClip clip;
+    clip.name = "Move";
+    clip.duration = 1.0f;
+    animation::TransformTrack track;
+    track.target = animated;
+    track.keys = {
+        {0.0f, {0.0f, 0.0f, 0.0f}, {}, {1.0f, 1.0f, 1.0f}},
+        {1.0f, {1.0f, 0.0f, 0.0f}, {}, {1.0f, 1.0f, 1.0f}}
+    };
+    clip.tracks.push_back(track);
+    assert(integrated.AddAnimation(world, animated, clip));
+    bool sawInput = false;
+    integrated.SetCallbacks({}, [&](scene::World&, double) {
+        sawInput = integrated.Input().IsKeyDown(42);
+    });
+    integrated.QueueInput({input::EventType::KeyDown, 42, 0.0f, 0.0f});
+    assert(integrated.Start(world));
+    assert(integrated.Tick(0.01).fixedUpdates == 1);
+    assert(sawInput);
+    const auto* physicsTransform = world.Entities().Get<scene::TransformComponent>(moving);
+    const auto* animationTransform = world.Entities().Get<scene::TransformComponent>(animated);
+    assert(physicsTransform && physicsTransform->value.position.x > 0.0f);
+    assert(animationTransform && animationTransform->value.position.x > 0.0f);
+    assert(integrated.Stop());
+
     int starts = 0, updates = 0, stops = 0;
     double updateSum = 0.0;
     runtime::GameplayRuntime game({0.01, 0.1, 4});
