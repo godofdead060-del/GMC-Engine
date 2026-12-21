@@ -1,4 +1,6 @@
+#ifndef GMC_EXTERNAL_CGLTF
 #define CGLTF_IMPLEMENTATION
+#endif
 #include <cgltf.h>
 #include <stb_image.h>
 
