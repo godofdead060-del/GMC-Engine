@@ -119,6 +119,7 @@ struct MeshData {
                 if(vertex.weights[i]>0.0f && vertex.joints[i]>=skeleton.joints.size()) return false;
                 total+=vertex.weights[i];
             }
+            if(!skeleton.joints.empty()&&total<=math::epsilon)return false;
             if(total>math::epsilon && std::abs(total-1.0f)>0.02f) return false;
         }
         for(const auto& range:submeshes){
