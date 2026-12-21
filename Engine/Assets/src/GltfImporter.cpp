@@ -113,9 +113,58 @@ bool DecodeBase64(const std::string& encoded, std::vector<stbi_uc>& output) {
     return !output.empty();
 }
 
+std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
+    const cgltf_image* image, const std::filesystem::path& modelPath,
+    std::string& resolvedPath) {
+    if (!image) return {};
+    int width = 0, height = 0, channels = 0;
+    stbi_uc* pixels = nullptr;
+    std::vector<stbi_uc> decoded;
+    if (image->buffer_view) {
+        const auto* bytes = static_cast<const stbi_uc*>(
+            cgltf_buffer_view_data(image->buffer_view));
+        const auto byteCount = image->buffer_view->size;
+        if (bytes && byteCount > 0 && byteCount <= static_cast<std::size_t>(INT_MAX))
+            pixels = stbi_load_from_memory(bytes, static_cast<int>(byteCount),
+                                           &width, &height, &channels, STBI_rgb_alpha);
+    } else if (image->uri) {
+        const std::string uri = image->uri;
+        if (uri.starts_with("data:")) {
+            const auto comma = uri.find(',');
+            if (comma != std::string::npos &&
+                uri.substr(0, comma).find(";base64") != std::string::npos &&
+                DecodeBase64(uri.substr(comma + 1), decoded) &&
+                decoded.size() <= static_cast<std::size_t>(INT_MAX)) {
+                pixels = stbi_load_from_memory(decoded.data(), static_cast<int>(decoded.size()),
+                                               &width, &height, &channels, STBI_rgb_alpha);
+            }
+        } else if (!uri.empty()) {
+            resolvedPath = (modelPath.parent_path() / std::filesystem::path(uri))
+                               .lexically_normal().string();
+            pixels = stbi_load(resolvedPath.c_str(), &width, &height,
+                               &channels, STBI_rgb_alpha);
+        }
+    }
+    if (!pixels) return {};
+    std::shared_ptr<graphics::TextureData> texture;
+    if (width > 0 && height > 0) {
+        const std::uint64_t byteCount = static_cast<std::uint64_t>(width) *
+                                        static_cast<std::uint64_t>(height) * 4u;
+        if (byteCount > 0 && byteCount <= 64ull * 1024ull * 1024ull) {
+            auto candidate = std::make_shared<graphics::TextureData>();
+            candidate->width = static_cast<std::uint32_t>(width);
+            candidate->height = static_cast<std::uint32_t>(height);
+            candidate->rgba.assign(pixels, pixels + static_cast<std::size_t>(byteCount));
+            if (candidate->IsValid()) texture = std::move(candidate);
+        }
+    }
+    stbi_image_free(pixels);
+    return texture;
+}
+
 bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 MeshData& destination, std::size_t& triangleCount,
-                std::string& error) {
+                std::string& error, const std::filesystem::path& modelPath) {
     for (cgltf_size p = 0; p < source.primitives_count; ++p) {
         const auto& primitive = source.primitives[p];
         if (primitive.type != cgltf_primitive_type_triangles) {
@@ -171,6 +220,11 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                                           pbr.base_color_factor[2]};
             importedMaterial.roughness = std::clamp(pbr.roughness_factor, 0.045f, 1.0f);
             importedMaterial.metallic = std::clamp(pbr.metallic_factor, 0.0f, 1.0f);
+            if (pbr.base_color_texture.texture && pbr.base_color_texture.texture->image) {
+                importedMaterial.albedoTexture = LoadBaseColorTexture(
+                    pbr.base_color_texture.texture->image, modelPath,
+                    importedMaterial.albedoTexturePath);
+            }
         } else {
             importedMaterial.name = "Default";
         }
@@ -301,13 +355,13 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
         cgltf_float transform[16];
         cgltf_node_transform_world(node, transform);
         referenced.insert(node->mesh);
-        if (!AppendMesh(*node->mesh, transform, candidate, triangles, error))
+        if (!AppendMesh(*node->mesh, transform, candidate, triangles, error, path))
             return {false, error};
     }
     for (cgltf_size i = 0; i < data->meshes_count; ++i) {
         const auto* mesh = &data->meshes[i];
         if (referenced.contains(mesh)) continue;
-        if (!AppendMesh(*mesh, identity, candidate, triangles, error))
+        if (!AppendMesh(*mesh, identity, candidate, triangles, error, path))
             return {false, error};
     }
 
