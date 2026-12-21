@@ -9,6 +9,8 @@
 #include "gmc/assets/ObjImporter.hpp"
 #include "gmc/assets/StlImporter.hpp"
 #include "gmc/assets/PlyImporter.hpp"
+#include "gmc/assets/GltfImporter.hpp"
+#include "gmc/animation/AnimationSystem.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -76,6 +78,11 @@ void AddCube(World& world, const char* name, gmc::math::Vec3 position = {}) {
     world.Entities().Get<gmc::scene::TransformComponent>(entity)->value.position = position;
     world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
 }
+struct DesktopSkeletalPreview {
+    gmc::graphics::MeshData source;
+    gmc::animation::SkeletalAnimationPlayer player;
+};
+
 Model CreateModelFromMeshData(const gmc::graphics::MeshData& data) {
     if (!data.IsValid() || data.vertices.size() > std::numeric_limits<unsigned short>::max())
         return {};
@@ -109,16 +116,19 @@ Model CreateModelFromMeshData(const gmc::graphics::MeshData& data) {
     return LoadModelFromMesh(mesh);
 }
 
-void ReleaseImportedModels(std::unordered_map<std::uint32_t, Model>& models) {
+void ReleaseImportedModels(std::unordered_map<std::uint32_t, Model>& models,
+                          std::unordered_map<std::uint32_t, DesktopSkeletalPreview>& previews) {
     for (auto& [entityIndex, model] : models) {
         (void)entityIndex;
         UnloadModel(model);
     }
     models.clear();
+    previews.clear();
 }
 
 void RestoreImportedModels(World& world,
                            std::unordered_map<std::uint32_t, Model>& models,
+                           std::unordered_map<std::uint32_t, DesktopSkeletalPreview>& previews,
                            std::vector<std::string>& console) {
     for (const auto entity : world.Entities().Entities()) {
         const auto* renderer = world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
@@ -130,6 +140,7 @@ void RestoreImportedModels(World& world,
         bool loaded=false;
         if(extension==".stl")loaded=gmc::assets::StlImporter::Load(renderer->assetPath,data).success;
         else if(extension==".ply")loaded=gmc::assets::PlyImporter::Load(renderer->assetPath,data).success;
+        else if(extension==".gltf"||extension==".glb")loaded=gmc::assets::GltfImporter::Load(renderer->assetPath,data).success;
         else loaded=gmc::assets::ObjImporter::Load(renderer->assetPath,data).success;
         if (!loaded) {
             console.emplace_back("Could not restore model: " + renderer->assetPath);
@@ -141,6 +152,50 @@ void RestoreImportedModels(World& world,
             continue;
         }
         models.emplace(entity.index, model);
+        if(!data.skeleton.joints.empty()&&!data.animations.empty()){
+            DesktopSkeletalPreview preview;
+            preview.source=data;
+            if(preview.player.Play(preview.source,0,true))previews.emplace(entity.index,std::move(preview));
+        }
+    }
+}
+
+void UpdateDesktopSkeletalPreviews(
+    float deltaSeconds,
+    std::unordered_map<std::uint32_t,Model>& models,
+    std::unordered_map<std::uint32_t,DesktopSkeletalPreview>& previews) {
+    for(auto& [entityIndex,preview]:previews) {
+        const auto modelIt=models.find(entityIndex);
+        if(modelIt==models.end()||modelIt->second.meshCount<1||!preview.player.Update(deltaSeconds))continue;
+        Mesh& mesh=modelIt->second.meshes[0];
+        if(!mesh.vertices||!mesh.normals||mesh.vertexCount!=static_cast<int>(preview.source.vertices.size()))continue;
+        const auto& palette=preview.player.JointMatrices();
+        for(std::size_t i=0;i<preview.source.vertices.size();++i) {
+            const auto& source=preview.source.vertices[i];
+            gmc::math::Vec3 position{},normal{};
+            float total=0.0f;
+            for(std::size_t influence=0;influence<8;++influence) {
+                const float weight=source.weights[influence];
+                const auto joint=source.joints[influence];
+                if(weight<=0.0f||joint>=palette.size())continue;
+                const auto& m=palette[joint].data;
+                position.x+=(m[0]*source.position.x+m[4]*source.position.y+m[8]*source.position.z+m[12])*weight;
+                position.y+=(m[1]*source.position.x+m[5]*source.position.y+m[9]*source.position.z+m[13])*weight;
+                position.z+=(m[2]*source.position.x+m[6]*source.position.y+m[10]*source.position.z+m[14])*weight;
+                normal.x+=(m[0]*source.normal.x+m[4]*source.normal.y+m[8]*source.normal.z)*weight;
+                normal.y+=(m[1]*source.normal.x+m[5]*source.normal.y+m[9]*source.normal.z)*weight;
+                normal.z+=(m[2]*source.normal.x+m[6]*source.normal.y+m[10]*source.normal.z)*weight;
+                total+=weight;
+            }
+            if(total<=gmc::math::epsilon){position=source.position;normal=source.normal;}
+            const float length=std::sqrt(normal.x*normal.x+normal.y*normal.y+normal.z*normal.z);
+            if(length>gmc::math::epsilon){normal.x/=length;normal.y/=length;normal.z/=length;}
+            else normal=source.normal;
+            mesh.vertices[i*3]=position.x;mesh.vertices[i*3+1]=position.y;mesh.vertices[i*3+2]=position.z;
+            mesh.normals[i*3]=normal.x;mesh.normals[i*3+1]=normal.y;mesh.normals[i*3+2]=normal.z;
+        }
+        UpdateMeshBuffer(mesh,0,mesh.vertices,mesh.vertexCount*3*static_cast<int>(sizeof(float)),0);
+        UpdateMeshBuffer(mesh,2,mesh.normals,mesh.vertexCount*3*static_cast<int>(sizeof(float)),0);
     }
 }
 
