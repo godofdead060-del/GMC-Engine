@@ -48,6 +48,11 @@ private:
     int metallicLocation_{-1};
     int textureLocation_{-1};
     int hasTextureLocation_{-1};
+    int metallicRoughnessTextureLocation_{-1},normalTextureLocation_{-1};
+    int occlusionTextureLocation_{-1},emissiveTextureLocation_{-1};
+    int hasMetallicRoughnessLocation_{-1},hasNormalLocation_{-1};
+    int hasOcclusionLocation_{-1},hasEmissiveLocation_{-1};
+    int normalScaleLocation_{-1},occlusionStrengthLocation_{-1},emissiveFactorLocation_{-1};
     int lightSpaceLocation_{-1},shadowMapLocation_{-1},shadowsEnabledLocation_{-1},cameraPositionLocation_{-1};
     unsigned int shadowProgram_{0},shadowFramebuffer_{0},shadowTexture_{0};
     unsigned int spriteProgram_{0},spriteVao_{0},spriteVbo_{0};
