@@ -414,8 +414,7 @@ void AndroidEglRenderer::DrawScene() {
                         item.color.z*material->baseColor.z}:item.color;
                     const float rough=material?material->roughness:item.roughness;
                     const float metal=material?material->metallic:item.metallic;
-                    const auto* texture=material&&material->albedoTexture
-                        ?material->albedoTexture.get():item.albedoTexture;
+                    const auto* texture=material?material->albedoTexture.get():item.albedoTexture;
                     if(colorLocation_>=0)glUniform3f(colorLocation_,base.x,base.y,base.z);
                     if(roughnessLocation_>=0)glUniform1f(roughnessLocation_,rough);
                     if(metallicLocation_>=0)glUniform1f(metallicLocation_,metal);
