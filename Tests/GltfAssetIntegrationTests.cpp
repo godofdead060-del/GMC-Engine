@@ -70,6 +70,7 @@ int main(int argc,char** argv) {
         return std::pair<std::size_t,std::size_t>{offset,binary.size()-offset};
     };
     const std::array<float,9> positions={0,0,0, 1,0,0, 0,1,0};
+    const std::array<float,6> texcoords1={0.25f,0.5f, 0.75f,0.5f, 0.25f,0.75f};
     const std::array<std::uint16_t,12> joints0={0,1,2,3, 0,1,2,3, 0,1,2,3};
     const std::array<float,12> weights0={.125f,.125f,.125f,.125f, .125f,.125f,.125f,.125f, .125f,.125f,.125f,.125f};
     const std::array<std::uint16_t,12> joints1={4,5,6,7, 4,5,6,7, 4,5,6,7};
@@ -79,7 +80,7 @@ int main(int argc,char** argv) {
     for(std::size_t joint=0;joint<8;++joint)
         for(std::size_t axis=0;axis<4;++axis)inverseBind[joint*16+axis*5]=1.0f;
     const auto v0=appendView(positions),v1=appendView(joints0),v2=appendView(weights0);
-    const auto v3=appendView(joints1),v4=appendView(weights1),v5=appendView(indices),v6=appendView(inverseBind);
+    const auto v3=appendView(joints1),v4=appendView(weights1),v5=appendView(indices),v6=appendView(inverseBind),v7=appendView(texcoords1);
     const auto binaryPath=fixtureDir/"skin.bin";
     {
         std::ofstream stream(binaryPath,std::ios::binary);
@@ -108,7 +109,7 @@ int main(int argc,char** argv) {
         stream<<"{\"asset\":{\"version\":\"2.0\"},"
               <<"\"buffers\":[{\"uri\":\"skin.bin\",\"byteLength\":"<<binary.size()<<"}],"
               <<"\"bufferViews\":["<<viewJson(v0)<<","<<viewJson(v1)<<","<<viewJson(v2)<<","
-              <<viewJson(v3)<<","<<viewJson(v4)<<","<<viewJson(v5)<<","<<viewJson(v6)<<"],"
+              <<viewJson(v3)<<","<<viewJson(v4)<<","<<viewJson(v5)<<","<<viewJson(v6)<<","<<viewJson(v7)<<"],"
               <<"\"accessors\":["
               <<"{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
               <<"{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"VEC4\"},"
@@ -116,7 +117,8 @@ int main(int argc,char** argv) {
               <<"{\"bufferView\":3,\"componentType\":5123,\"count\":3,\"type\":\"VEC4\"},"
               <<"{\"bufferView\":4,\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"},"
               <<"{\"bufferView\":5,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"},"
-              <<"{\"bufferView\":6,\"componentType\":5126,\"count\":8,\"type\":\"MAT4\"}],"
+              <<"{\"bufferView\":6,\"componentType\":5126,\"count\":8,\"type\":\"MAT4\"},"
+              <<"{\"bufferView\":7,\"componentType\":5126,\"count\":3,\"type\":\"VEC2\"}],"
               <<"\"images\":[{\"uri\":\"tex%20test.ppm\"}],"
               <<"\"textures\":[{\"source\":0}],"
               <<"\"extensionsUsed\":[\"KHR_texture_transform\"],"
@@ -129,7 +131,7 @@ int main(int argc,char** argv) {
               <<"\"emissiveTexture\":{\"index\":0},"
               <<"\"emissiveFactor\":[0.1,0.2,0.3]}],"
               <<"\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,"
-              <<"\"JOINTS_0\":1,\"WEIGHTS_0\":2,\"JOINTS_1\":3,\"WEIGHTS_1\":4},"
+              <<"\"JOINTS_0\":1,\"WEIGHTS_0\":2,\"JOINTS_1\":3,\"WEIGHTS_1\":4,\"TEXCOORD_1\":7},"
               <<"\"indices\":5,\"material\":0}]}],"
               <<"\"nodes\":[{\"name\":\"J0\"},{\"name\":\"J1\"},"
               <<"{\"name\":\"J2\"},{\"name\":\"J3\"},"
@@ -180,6 +182,9 @@ int main(int argc,char** argv) {
        std::abs(importedMaterial.albedoUvTransform.scale.x-2.0f)>1.0e-5f||
        std::abs(importedMaterial.albedoUvTransform.scale.y-3.0f)>1.0e-5f||
        std::abs(importedMaterial.albedoUvTransform.rotation-0.5f)>1.0e-5f||
+       importedMaterial.albedoUvTransform.texCoord!=1||
+       std::abs(eightInfluenceImported.vertices[0].uv1.x-0.25f)>1.0e-5f||
+       std::abs(eightInfluenceImported.vertices[0].uv1.y-0.5f)>1.0e-5f||
        std::abs(importedMaterial.emissiveFactor.x-0.1f)>1.0e-5f) {
         std::cerr<<"One or more glTF material texture slots or factors were not imported\\n";
         return 1;
