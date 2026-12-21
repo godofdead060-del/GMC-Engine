@@ -78,6 +78,8 @@ struct MeshMaterial {
     std::shared_ptr<TextureData> emissiveTexture{};
     std::string emissiveTexturePath;
     math::Vec3 emissiveFactor{};
+    float normalScale{1.0f};
+    float occlusionStrength{1.0f};
 };
 struct SubmeshRange {
     std::uint32_t firstIndex{};
