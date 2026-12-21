@@ -175,6 +175,11 @@ int main(int argc,char** argv) {
     if(!importedMaterial.albedoTexture||!importedMaterial.metallicRoughnessTexture||
        !importedMaterial.normalTexture||!importedMaterial.occlusionTexture||
        !importedMaterial.emissiveTexture||importedMaterial.albedoTexture->width!=1||
+       importedMaterial.albedoTexture->colorSpace!=gmc::graphics::TextureColorSpace::Srgb||
+       importedMaterial.emissiveTexture->colorSpace!=gmc::graphics::TextureColorSpace::Srgb||
+       importedMaterial.metallicRoughnessTexture->colorSpace!=gmc::graphics::TextureColorSpace::Linear||
+       importedMaterial.normalTexture->colorSpace!=gmc::graphics::TextureColorSpace::Linear||
+       importedMaterial.occlusionTexture->colorSpace!=gmc::graphics::TextureColorSpace::Linear||
        importedMaterial.albedoTexturePath.find("tex test.ppm")==std::string::npos||
        importedMaterial.albedoTexture->wrapS!=gmc::graphics::TextureWrap::ClampToEdge||
        importedMaterial.albedoTexture->wrapT!=gmc::graphics::TextureWrap::MirroredRepeat||
