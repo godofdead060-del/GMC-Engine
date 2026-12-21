@@ -168,8 +168,44 @@ private:
     float speed_{1.0f};
     bool loop_{true},playing_{false};
     [[nodiscard]] bool IsValid() const noexcept {
-        return skeleton_.IsValid()&&std::isfinite(clip_.duration)&&clip_.duration>math::epsilon&&
-               !clip_.tracks.empty();
+        if(!skeleton_.IsValid()||!std::isfinite(clip_.duration)||
+           clip_.duration<=math::epsilon||clip_.tracks.empty())return false;
+        for(const auto& track:clip_.tracks) {
+            if(track.jointIndex>=skeleton_.joints.size()||
+               (track.translations.empty()&&track.scales.empty()&&track.rotations.empty()))return false;
+            auto validVec3=[&](const std::vector<graphics::Vec3AnimationKey>& keys) {
+                float previous=-1.0f;
+                for(const auto& key:keys) {
+                    if(!std::isfinite(key.time)||key.time<0.0f||key.time>clip_.duration||
+                       key.time<=previous||!Finite(key.value)||!Finite(key.inTangent)||
+                       !Finite(key.outTangent))return false;
+                    previous=key.time;
+                }
+                return true;
+            };
+            auto validRotation=[&](const std::vector<graphics::QuaternionAnimationKey>& keys) {
+                float previous=-1.0f;
+                for(const auto& key:keys) {
+                    const float length=key.value.x*key.value.x+key.value.y*key.value.y+
+                        key.value.z*key.value.z+key.value.w*key.value.w;
+                    if(!std::isfinite(key.time)||key.time<0.0f||key.time>clip_.duration||
+                       key.time<=previous||!Finite(key.value)||!Finite(key.inTangent)||
+                       !Finite(key.outTangent)||!std::isfinite(length)||length<=math::epsilon)return false;
+                    previous=key.time;
+                }
+                return true;
+            };
+            if(!validVec3(track.translations)||!validVec3(track.scales)||
+               !validRotation(track.rotations))return false;
+        }
+        return true;
+    }
+    static bool Finite(math::Vec3 value) noexcept {
+        return std::isfinite(value.x)&&std::isfinite(value.y)&&std::isfinite(value.z);
+    }
+    static bool Finite(math::Quaternion value) noexcept {
+        return std::isfinite(value.x)&&std::isfinite(value.y)&&
+               std::isfinite(value.z)&&std::isfinite(value.w);
     }
     template<class Key>
     static std::size_t Segment(const std::vector<Key>& keys,float time) noexcept {
