@@ -119,7 +119,12 @@ int main(int argc,char** argv) {
               <<"{\"bufferView\":6,\"componentType\":5126,\"count\":8,\"type\":\"MAT4\"}],"
               <<"\"images\":[{\"uri\":\"tex%20test.ppm\"}],"
               <<"\"textures\":[{\"source\":0}],"
-              <<"\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}],"
+              <<"\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0},"
+              <<"\"metallicRoughnessTexture\":{\"index\":0}},"
+              <<"\"normalTexture\":{\"index\":0,\"scale\":0.7},"
+              <<"\"occlusionTexture\":{\"index\":0,\"strength\":0.4},"
+              <<"\"emissiveTexture\":{\"index\":0},"
+              <<"\"emissiveFactor\":[0.1,0.2,0.3]}],"
               <<"\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,"
               <<"\"JOINTS_0\":1,\"WEIGHTS_0\":2,\"JOINTS_1\":3,\"WEIGHTS_1\":4},"
               <<"\"indices\":5,\"material\":0}]}],"
@@ -156,11 +161,19 @@ int main(int argc,char** argv) {
             return 1;
         }
     }
-    if(eightInfluenceImported.materials.empty()||
-       !eightInfluenceImported.materials[0].albedoTexture||
-       eightInfluenceImported.materials[0].albedoTexture->width!=1||
-       eightInfluenceImported.materials[0].albedoTexturePath.find("tex test.ppm")==std::string::npos) {
-        std::cerr<<"Percent-encoded external glTF texture was not imported\n";
+    if(eightInfluenceImported.materials.empty()) {
+        std::cerr<<"glTF material was not imported\\n";
+        return 1;
+    }
+    const auto& importedMaterial=eightInfluenceImported.materials[0];
+    if(!importedMaterial.albedoTexture||!importedMaterial.metallicRoughnessTexture||
+       !importedMaterial.normalTexture||!importedMaterial.occlusionTexture||
+       !importedMaterial.emissiveTexture||importedMaterial.albedoTexture->width!=1||
+       importedMaterial.albedoTexturePath.find("tex test.ppm")==std::string::npos||
+       std::abs(importedMaterial.normalScale-0.7f)>1.0e-5f||
+       std::abs(importedMaterial.occlusionStrength-0.4f)>1.0e-5f||
+       std::abs(importedMaterial.emissiveFactor.x-0.1f)>1.0e-5f) {
+        std::cerr<<"One or more glTF material texture slots or factors were not imported\\n";
         return 1;
     }
     std::ifstream jsonInput(gltfPath);
