@@ -1,7 +1,48 @@
-#ifndef GMC_EXTERNAL_CGLTF
+// Keep the bundled cgltf implementation private to this translation unit so
+// it can coexist with raylib's own glTF loader in desktop builds.
+#define cgltf_parse gmc_cgltf_parse
+#define cgltf_free gmc_cgltf_free
+#define cgltf_load_buffers gmc_cgltf_load_buffers
+#define cgltf_load_buffer_base64 gmc_cgltf_load_buffer_base64
+#define cgltf_parse_file gmc_cgltf_parse_file
+#define cgltf_validate gmc_cgltf_validate
+#define cgltf_decode_string gmc_cgltf_decode_string
+#define cgltf_decode_uri gmc_cgltf_decode_uri
+#define cgltf_node_transform_local gmc_cgltf_node_transform_local
+#define cgltf_node_transform_world gmc_cgltf_node_transform_world
+#define cgltf_buffer_view_data gmc_cgltf_buffer_view_data
+#define cgltf_find_accessor gmc_cgltf_find_accessor
+#define cgltf_accessor_read_float gmc_cgltf_accessor_read_float
+#define cgltf_accessor_read_uint gmc_cgltf_accessor_read_uint
+#define cgltf_accessor_read_index gmc_cgltf_accessor_read_index
+#define cgltf_num_components gmc_cgltf_num_components
+#define cgltf_component_size gmc_cgltf_component_size
+#define cgltf_calc_size gmc_cgltf_calc_size
+#define cgltf_accessor_unpack_floats gmc_cgltf_accessor_unpack_floats
+#define cgltf_accessor_unpack_indices gmc_cgltf_accessor_unpack_indices
+#define cgltf_copy_extras_json gmc_cgltf_copy_extras_json
+#define cgltf_mesh_index gmc_cgltf_mesh_index
+#define cgltf_material_index gmc_cgltf_material_index
+#define cgltf_accessor_index gmc_cgltf_accessor_index
+#define cgltf_buffer_view_index gmc_cgltf_buffer_view_index
+#define cgltf_buffer_index gmc_cgltf_buffer_index
+#define cgltf_image_index gmc_cgltf_image_index
+#define cgltf_texture_index gmc_cgltf_texture_index
+#define cgltf_sampler_index gmc_cgltf_sampler_index
+#define cgltf_skin_index gmc_cgltf_skin_index
+#define cgltf_camera_index gmc_cgltf_camera_index
+#define cgltf_light_index gmc_cgltf_light_index
+#define cgltf_node_index gmc_cgltf_node_index
+#define cgltf_scene_index gmc_cgltf_scene_index
+#define cgltf_animation_index gmc_cgltf_animation_index
+#define cgltf_animation_sampler_index gmc_cgltf_animation_sampler_index
+#define cgltf_animation_channel_index gmc_cgltf_animation_channel_index
 #define CGLTF_IMPLEMENTATION
-#endif
 #include <cgltf.h>
+
+// Keep stb symbols local as raylib also embeds stb_image in its desktop library.
+#define STB_IMAGE_STATIC
+#define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
 #include "gmc/assets/GltfImporter.hpp"
