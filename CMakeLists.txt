@@ -174,7 +174,7 @@ else()
             if(NOT gmc_cgltf_POPULATED)
                 FetchContent_Populate(gmc_cgltf)
             endif()
-            add_library(gmc_gltf_importer STATIC Engine/Assets/src/GltfImporter.cpp)
+            add_library(gmc_gltf_importer STATIC Engine/Assets/src/GltfImporter.cpp Tests/StbImageImplementation.cpp)
             target_include_directories(gmc_gltf_importer PUBLIC
                 Engine/Assets/include Engine/Graphics/include Engine/Math/include
                 ${gmc_stb_SOURCE_DIR} ${gmc_cgltf_SOURCE_DIR})
