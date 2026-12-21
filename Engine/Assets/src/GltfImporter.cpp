@@ -110,6 +110,11 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
             error = "glTF primitive has no position accessor";
             return false;
         }
+        if ((normals && normals->count != positions->count) ||
+            (texcoords && texcoords->count != positions->count)) {
+            error = "glTF normal and texture-coordinate counts must match the position count";
+            return false;
+        }
         if (positions->count > static_cast<cgltf_size>(std::numeric_limits<std::uint32_t>::max() -
                                                        destination.vertices.size())) {
             error = "glTF model exceeds the 32-bit vertex limit";
@@ -135,11 +140,26 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 return false;
             }
             Vertex vertex;
+            if (!std::isfinite(position[0]) || !std::isfinite(position[1]) ||
+                !std::isfinite(position[2])) {
+                error = "glTF position contains a non-finite value";
+                return false;
+            }
             vertex.position = TransformPosition(transform, {position[0], position[1], position[2]});
+            if (!std::isfinite(vertex.position.x) || !std::isfinite(vertex.position.y) ||
+                !std::isfinite(vertex.position.z)) {
+                error = "glTF node transform produced a non-finite position";
+                return false;
+            }
             if (normals && i < normals->count) {
                 cgltf_float normal[4]{};
                 if (!cgltf_accessor_read_float(normals, i, normal, 3)) {
                     error = "Could not read glTF normal data";
+                    return false;
+                }
+                if (!std::isfinite(normal[0]) || !std::isfinite(normal[1]) ||
+                    !std::isfinite(normal[2])) {
+                    error = "glTF normal contains a non-finite value";
                     return false;
                 }
                 vertex.normal = TransformNormal(transform, {normal[0], normal[1], normal[2]});
@@ -150,6 +170,10 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 cgltf_float uv[2]{};
                 if (!cgltf_accessor_read_float(texcoords, i, uv, 2)) {
                     error = "Could not read glTF texture coordinates";
+                    return false;
+                }
+                if (!std::isfinite(uv[0]) || !std::isfinite(uv[1])) {
+                    error = "glTF texture coordinates contain a non-finite value";
                     return false;
                 }
                 vertex.uv = {uv[0], uv[1]};
