@@ -32,6 +32,19 @@ int main() {
     assert(graph.SetConstant(1, 0.0f));
     assert(!graph.Evaluate(7, value));
 
+    graphics::MeshData materialMesh;
+    materialMesh.vertices = {
+        {{0,0,0},{0,0,1},{0,0}}, {{1,0,0},{0,0,1},{1,0}},
+        {{0,1,0},{0,0,1},{0,1}}, {{1,1,0},{0,0,1},{1,1}}
+    };
+    materialMesh.indices = {0,1,2,1,3,2};
+    materialMesh.materials.push_back({"Red", {1,0,0}, 0.3f, 0.0f, {}});
+    materialMesh.materials.push_back({"Metal", {0.7f,0.7f,0.7f}, 0.2f, 1.0f, {}});
+    materialMesh.submeshes = {{0,3,0},{3,3,1}};
+    assert(materialMesh.IsValid());
+    materialMesh.submeshes[1].materialIndex = 9;
+    assert(!materialMesh.IsValid());
+
     scene::World world("Runtime test");
     const auto moving = world.CreateEntity("Physics actor");
     const auto animated = world.CreateEntity("Animated actor");
