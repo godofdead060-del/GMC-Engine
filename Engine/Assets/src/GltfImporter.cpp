@@ -223,8 +223,8 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
         }
 
         if (skin) {
-            if (skin->joints_count == 0 || skin->joints_count > 256) {
-                error = "glTF skin joint count must be between 1 and 256";
+            if (skin->joints_count == 0 || skin->joints_count > 128) {
+                error = "glTF skin joint count must be between 1 and 128";
                 return false;
             }
             if (!destination.skeleton.joints.empty() &&
