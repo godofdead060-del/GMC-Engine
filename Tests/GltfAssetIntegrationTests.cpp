@@ -8,6 +8,7 @@
 #include <fstream>
 #include <vector>
 #include <utility>
+#include <iterator>
 #include <filesystem>
 #include <iostream>
 
@@ -92,6 +93,15 @@ int main(int argc,char** argv) {
         return "{\"buffer\":0,\"byteOffset\":"+std::to_string(view.first)+
             ",\"byteLength\":"+std::to_string(view.second)+"}";
     };
+    const auto texturePath=fixtureDir/"tex test.ppm";
+    {
+        std::ofstream texture(texturePath,std::ios::binary);
+        texture<<"P3\n1 1\n255\n255 0 0\n";
+        if(!texture) {
+            std::cerr<<"Could not write glTF texture fixture\n";
+            return 1;
+        }
+    }
     const auto gltfPath=fixtureDir/"skin.gltf";
     {
         std::ofstream stream(gltfPath);
@@ -107,9 +117,12 @@ int main(int argc,char** argv) {
               <<"{\"bufferView\":4,\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"},"
               <<"{\"bufferView\":5,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"},"
               <<"{\"bufferView\":6,\"componentType\":5126,\"count\":8,\"type\":\"MAT4\"}],"
+              <<"\"images\":[{\"uri\":\"tex%20test.ppm\"}],"
+              <<"\"textures\":[{\"source\":0}],"
+              <<"\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}],"
               <<"\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,"
               <<"\"JOINTS_0\":1,\"WEIGHTS_0\":2,\"JOINTS_1\":3,\"WEIGHTS_1\":4},"
-              <<"\"indices\":5}]}],"
+              <<"\"indices\":5,\"material\":0}]}],"
               <<"\"nodes\":[{\"name\":\"J0\"},{\"name\":\"J1\"},"
               <<"{\"name\":\"J2\"},{\"name\":\"J3\"},"
               <<"{\"name\":\"J4\"},{\"name\":\"J5\"},"
@@ -142,6 +155,33 @@ int main(int argc,char** argv) {
             std::cerr<<"glTF importer did not normalize eight skin weights\n";
             return 1;
         }
+    }
+    if(eightInfluenceImported.materials.empty()||
+       !eightInfluenceImported.materials[0].albedoTexture||
+       eightInfluenceImported.materials[0].albedoTexture->width!=1||
+       eightInfluenceImported.materials[0].albedoTexturePath.find("tex test.ppm")==std::string::npos) {
+        std::cerr<<"Percent-encoded external glTF texture was not imported\n";
+        return 1;
+    }
+    std::ifstream jsonInput(gltfPath);
+    std::string dataUriJson((std::istreambuf_iterator<char>(jsonInput)),std::istreambuf_iterator<char>());
+    const std::string externalUri="tex%20test.ppm";
+    const std::string embeddedUri="data:image/x-portable-pixmap,P3%0A1%201%0A255%0A255%200%200%0A";
+    const auto uriPosition=dataUriJson.find(externalUri);
+    if(uriPosition==std::string::npos) {
+        std::cerr<<"Could not prepare embedded glTF texture test\n";
+        return 1;
+    }
+    dataUriJson.replace(uriPosition,externalUri.size(),embeddedUri);
+    const auto dataUriPath=fixtureDir/"skin_data_uri.gltf";
+    { std::ofstream output(dataUriPath);output<<dataUriJson; }
+    gmc::graphics::MeshData dataUriImported;
+    const auto dataUriResult=gmc::assets::GltfImporter::Load(dataUriPath,dataUriImported);
+    if(!dataUriResult.success||dataUriImported.materials.empty()||
+       !dataUriImported.materials[0].albedoTexture) {
+        std::cerr<<"Percent-encoded non-base64 glTF data URI was not imported: "
+                 <<dataUriResult.error<<"\n";
+        return 1;
     }
     std::filesystem::remove_all(fixtureDir,fixtureError);
 
