@@ -544,6 +544,10 @@ void android_main(android_app* app) {
                 item.albedoTexture = mesh->albedoTexture.get();
                 item.roughness = mesh->roughness;
                 item.metallic = mesh->metallic;
+                item.jointMatrices = mesh->jointMatrices && !mesh->jointMatrices->empty()
+                    ? mesh->jointMatrices->data() : nullptr;
+                item.jointMatrixCount = mesh->jointMatrices
+                    ? static_cast<std::uint32_t>(mesh->jointMatrices->size()) : 0u;
                 state.renderer.Submit(item);
             }
             // Submit scene sprites after the 3D actors. Parent transforms are
