@@ -68,6 +68,11 @@ struct Skeleton {
     }
 };
 struct Bounds { math::Vec3 min{},max{}; };
+struct TextureUvTransform {
+    math::Vec2 offset{};
+    math::Vec2 scale{1.0f,1.0f};
+    float rotation{};
+};
 struct MeshMaterial {
     std::string name;
     math::Vec3 baseColor{1.0f,1.0f,1.0f};
@@ -83,6 +88,8 @@ struct MeshMaterial {
     std::string occlusionTexturePath;
     std::shared_ptr<TextureData> emissiveTexture{};
     std::string emissiveTexturePath;
+    TextureUvTransform albedoUvTransform{},metallicRoughnessUvTransform{},normalUvTransform{};
+    TextureUvTransform occlusionUvTransform{},emissiveUvTransform{};
     math::Vec3 emissiveFactor{};
     float normalScale{1.0f};
     float occlusionStrength{1.0f};
