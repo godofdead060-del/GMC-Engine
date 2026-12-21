@@ -397,7 +397,9 @@ unsigned int AndroidEglRenderer::UploadTexture(const graphics::TextureData& text
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,wrap(texture.wrapS));
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,wrap(texture.wrapT));
     glPixelStorei(GL_UNPACK_ALIGNMENT,1);
-    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,static_cast<GLsizei>(texture.width),static_cast<GLsizei>(texture.height),0,GL_RGBA,GL_UNSIGNED_BYTE,texture.rgba.data());
+    const GLint internalFormat=texture.colorSpace==graphics::TextureColorSpace::Srgb
+        ?GL_SRGB8_ALPHA8:GL_RGBA8;
+    glTexImage2D(GL_TEXTURE_2D,0,internalFormat,static_cast<GLsizei>(texture.width),static_cast<GLsizei>(texture.height),0,GL_RGBA,GL_UNSIGNED_BYTE,texture.rgba.data());
     glGenerateMipmap(GL_TEXTURE_2D);
     if(glGetError()!=GL_NO_ERROR){glDeleteTextures(1,&id);return 0;}
     textureCache_.emplace(&texture,id);return id;
