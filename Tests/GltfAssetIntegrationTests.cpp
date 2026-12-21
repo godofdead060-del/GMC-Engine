@@ -40,9 +40,28 @@ int main(int argc,char** argv) {
         return 1;
     }
     gmc::animation::SkeletalAnimationPlayer player;
-    if(!player.Play(character,0,true)||!player.Update(0.1f)||
-       player.JointMatrices().size()!=character.skeleton.joints.size()) {
+    if(!player.Play(character,0,true)) {
+        std::cerr<<"Character animation clip could not start\n";
+        return 1;
+    }
+    const auto bindPalette=player.JointMatrices();
+    if(!player.Update(0.1f)||player.JointMatrices().size()!=character.skeleton.joints.size()) {
         std::cerr<<"Character animation playback did not produce a joint palette\n";
+        return 1;
+    }
+    bool animatedPoseChanged=false;
+    for(std::size_t i=0;i<player.JointMatrices().size();++i) {
+        for(std::size_t k=0;k<16;++k) {
+            const float value=player.JointMatrices()[i].data[k];
+            if(!std::isfinite(value)) {
+                std::cerr<<"Character animation produced a non-finite joint matrix\n";
+                return 1;
+            }
+            if(std::abs(value-bindPalette[i].data[k])>1.0e-5f)animatedPoseChanged=true;
+        }
+    }
+    if(!animatedPoseChanged) {
+        std::cerr<<"Character animation did not change the sampled joint pose\n";
         return 1;
     }
 
@@ -57,9 +76,25 @@ int main(int argc,char** argv) {
         std::cerr<<"Vehicle did not produce valid multi-part mesh/material data\n";
         return 1;
     }
+    std::size_t importedTextureCount=0;
+    auto countTextures=[&](const gmc::graphics::MeshData& mesh) {
+        for(const auto& material:mesh.materials) {
+            importedTextureCount+=material.albedoTexture?1u:0u;
+            importedTextureCount+=material.metallicRoughnessTexture?1u:0u;
+            importedTextureCount+=material.normalTexture?1u:0u;
+            importedTextureCount+=material.occlusionTexture?1u:0u;
+            importedTextureCount+=material.emissiveTexture?1u:0u;
+        }
+    };
+    countTextures(character);countTextures(vehicle);
+    if(importedTextureCount==0) {
+        std::cerr<<"Neither real model produced a decoded material texture\n";
+        return 1;
+    }
     std::cout<<"PASS character: "<<character.vertices.size()<<" vertices, "
              <<character.skeleton.joints.size()<<" joints, "<<character.animations.size()
              <<" animation clips; vehicle: "<<vehicle.vertices.size()<<" vertices, "
-             <<vehicle.submeshes.size()<<" submeshes, "<<vehicle.materials.size()<<" materials\n";
+             <<vehicle.submeshes.size()<<" submeshes, "<<vehicle.materials.size()
+             <<" materials; decoded textures: "<<importedTextureCount<<"\n";
     return 0;
 }
