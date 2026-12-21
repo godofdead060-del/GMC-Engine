@@ -212,6 +212,12 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
     if (cgltf_load_buffers(&options, data, filename.c_str()) != cgltf_result_success)
         return {false, "Could not load glTF buffers; check external .bin files"};
 
+    // Validate resource relationships before reading untrusted model data.
+    // The caller's output remains untouched when validation fails.
+    const cgltf_result validation = cgltf_validate(data);
+    if (validation != cgltf_result_success)
+        return {false, "glTF validation failed; the file contains invalid or inconsistent data"};
+
     MeshData candidate;
     std::size_t triangles = 0;
     std::unordered_set<const cgltf_mesh*> referenced;
