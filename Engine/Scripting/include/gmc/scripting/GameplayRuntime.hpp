@@ -52,11 +52,13 @@ public:
 
     // Register a rigid body before Start. Its position is initialized from the
     // entity transform, then copied back to the scene after every physics step.
-    bool AddPhysicsBody(ecs::Entity entity, physics::Body body = {},
+    bool AddPhysicsBody(scene::World& world, ecs::Entity entity, physics::Body body = {},
                         physics::Collider collider = {}) {
-        if (state_ != State::Stopped || !world_ || !world_->Entities().Valid(entity)) return false;
+        if (state_ != State::Stopped || (configuredWorld_ && configuredWorld_ != &world) ||
+            !world.Entities().Valid(entity)) return false;
+        configuredWorld_ = &world;
         for (const auto& binding : physicsBindings_) if (binding.entity == entity) return false;
-        const auto* transform = world_->Entities().Get<scene::TransformComponent>(entity);
+        const auto* transform = world.Entities().Get<scene::TransformComponent>(entity);
         if (!transform) return false;
         physicsWorld_.AddBody({transform->value.position, body, collider});
         physicsBindings_.push_back({entity, physicsWorld_.BodyCount() - 1});
@@ -64,8 +66,11 @@ public:
     }
 
     // Bind an entity animation clip to the runtime's fixed-step update.
-    bool AddAnimation(ecs::Entity entity, const animation::AnimationClip& clip, bool loop = true) {
-        if (state_ != State::Stopped || !world_ || !world_->Entities().Valid(entity)) return false;
+    bool AddAnimation(scene::World& world, ecs::Entity entity,
+                      const animation::AnimationClip& clip, bool loop = true) {
+        if (state_ != State::Stopped || (configuredWorld_ && configuredWorld_ != &world) ||
+            !world.Entities().Valid(entity)) return false;
+        configuredWorld_ = &world;
         animation::AnimationPlayer player;
         if (!player.Play(clip, loop)) return false;
         animations_.push_back({entity, std::move(player)});
@@ -78,8 +83,10 @@ public:
     [[nodiscard]] const physics::PhysicsWorld& Physics() const noexcept { return physicsWorld_; }
 
     bool Start(scene::World& world) {
-        if (state_ != State::Stopped || !onUpdate_) return false;
+        if (state_ != State::Stopped || !onUpdate_ ||
+            (configuredWorld_ && configuredWorld_ != &world)) return false;
         world_ = &world;
+        configuredWorld_ = &world;
         accumulator_ = elapsedSeconds_ = 0.0;
         state_ = State::Running;
         if (onStart_) onStart_(world);
@@ -162,6 +169,7 @@ private:
     RuntimeConfig config_{};
     State state_{State::Stopped};
     scene::World* world_{};
+    scene::World* configuredWorld_{};
     StartCallback onStart_{};
     UpdateCallback onUpdate_{};
     StopCallback onStop_{};
