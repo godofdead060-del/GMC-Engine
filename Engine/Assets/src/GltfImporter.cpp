@@ -5,7 +5,8 @@
 #include "gmc/assets/GltfImporter.hpp"
 
 #include <cmath>
-#include <algorithm>\n#include <array>\n#include <string_view>
+#include <algorithm>
+#include <array>\n#include <string_view>
 #include <cstdint>
 #include <climits>
 #include <limits>
