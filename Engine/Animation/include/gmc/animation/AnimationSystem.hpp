@@ -134,17 +134,28 @@ public:
         skeleton_=mesh.skeleton;clip_=mesh.animations[clipIndex];
         if (!IsValid()) return false;
         palette_.assign(skeleton_.joints.size(),math::Mat4::identity());
-        time_=0.0f;loop_=loop;playing_=true;Evaluate();return true;
+        time_=0.0f;speed_=1.0f;loop_=loop;playing_=true;Evaluate();return true;
     }
     void Stop() noexcept { playing_=false;time_=0.0f;Evaluate(); }
     void Pause() noexcept { playing_=false; }
     void Resume() noexcept { if(IsValid())playing_=true; }
+    void SetLooping(bool loop) noexcept { loop_=loop; }
+    [[nodiscard]] bool SetSpeed(float speed) noexcept {
+        if(!std::isfinite(speed)||speed<=0.0f||speed>8.0f)return false;
+        speed_=speed;return true;
+    }
     [[nodiscard]] bool IsPlaying() const noexcept { return playing_; }
     [[nodiscard]] float Time() const noexcept { return time_; }
+    [[nodiscard]] float Duration() const noexcept { return clip_.duration; }
+    [[nodiscard]] float Speed() const noexcept { return speed_; }
     [[nodiscard]] const std::vector<math::Mat4>& JointMatrices() const noexcept { return palette_; }
+    bool Seek(float timeSeconds) noexcept {
+        if(!IsValid()||!std::isfinite(timeSeconds))return false;
+        time_=math::clamp(timeSeconds,0.0f,clip_.duration);Evaluate();return true;
+    }
     bool Update(float deltaSeconds) noexcept {
         if(!playing_||!std::isfinite(deltaSeconds)||deltaSeconds<0.0f)return false;
-        time_+=deltaSeconds;
+        time_+=deltaSeconds*speed_;
         if(loop_)time_=std::fmod(time_,clip_.duration);
         else if(time_>=clip_.duration){time_=clip_.duration;playing_=false;}
         Evaluate();return true;
@@ -154,6 +165,7 @@ private:
     graphics::SkeletalAnimationClip clip_{};
     std::vector<math::Mat4> palette_;
     float time_{};
+    float speed_{1.0f};
     bool loop_{true},playing_{false};
     [[nodiscard]] bool IsValid() const noexcept {
         return skeleton_.IsValid()&&std::isfinite(clip_.duration)&&clip_.duration>math::epsilon&&
