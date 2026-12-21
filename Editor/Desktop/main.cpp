@@ -457,7 +457,7 @@ int main() {
                 }
                 Model model = CreateModelFromMeshData(meshData);
                 if (model.meshCount == 0) {
-                    console.emplace_back("OBJ import failed: model is too large or GPU allocation failed.");
+                    console.emplace_back("Model import failed: model is too large or GPU allocation failed.");
                     continue;
                 }
                 std::error_code fsError;
@@ -467,7 +467,8 @@ int main() {
                     console.emplace_back("Could not create Assets/Models directory.");
                     continue;
                 }
-                std::filesystem::path storedPath = std::filesystem::path("Assets/Models") / assetPath.filename();
+                std::filesystem::path storedPath = (extension==".gltf"||extension==".glb") ? assetPath :
+                    (std::filesystem::path("Assets/Models") / assetPath.filename());
                 for (unsigned int suffix = 1;
                      std::filesystem::exists(storedPath, fsError) &&
                      storedPath.lexically_normal() != assetPath.lexically_normal(); ++suffix) {
