@@ -35,6 +35,8 @@ private:
     unsigned int vao_{0};
     unsigned int vbo_{0};
     unsigned int ebo_{0};
+    unsigned int skinUbo_{0};
+    int skinningEnabledLocation_{-1};
     int mvpLocation_{-1};
     int modelLocation_{-1};
     int lightLocation_{-1};
