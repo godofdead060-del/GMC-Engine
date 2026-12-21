@@ -17,6 +17,7 @@ struct MeshMaterial {
     float roughness{1.0f};
     float metallic{0.0f};
     std::shared_ptr<TextureData> albedoTexture{};
+    std::string albedoTexturePath;
 };
 struct SubmeshRange {
     std::uint32_t firstIndex{};
