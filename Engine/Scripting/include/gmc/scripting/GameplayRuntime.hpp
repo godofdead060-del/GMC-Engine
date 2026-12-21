@@ -77,6 +77,23 @@ public:
         return true;
     }
 
+    // Bind an imported glTF skeletal clip to a mesh entity. The resulting
+    // joint palette is published to the scene renderer on every fixed tick.
+    bool AddSkeletalAnimation(scene::World& world, ecs::Entity entity,
+                              std::size_t clipIndex, bool loop = true) {
+        if (state_ != State::Stopped || (configuredWorld_ && configuredWorld_ != &world) ||
+            !world.Entities().Valid(entity)) return false;
+        auto* component=world.Entities().Get<scene::MeshRendererComponent>(entity);
+        if (!component || !component->meshData ||
+            component->meshData->skeleton.joints.size()>128) return false;
+        animation::SkeletalAnimationPlayer player;
+        if (!player.Play(*component->meshData,clipIndex,loop)) return false;
+        component->jointMatrices=std::make_shared<std::vector<math::Mat4>>(player.JointMatrices());
+        configuredWorld_=&world;
+        skeletalAnimations_.push_back({entity,std::move(player),component->jointMatrices});
+        return true;
+    }
+
     void QueueInput(input::Event event) { inputQueue_.Push(std::move(event)); }
     [[nodiscard]] const input::InputState& Input() const noexcept { return inputState_; }
     [[nodiscard]] physics::PhysicsWorld& Physics() noexcept { return physicsWorld_; }
@@ -135,6 +152,11 @@ public:
             const float dt = static_cast<float>(config_.fixedStepSeconds);
             onUpdate_(*world_, config_.fixedStepSeconds);
             for (auto& binding : animations_) binding.player.Update(*world_, dt);
+            for (auto& binding : skeletalAnimations_) {
+                if (!world_->Entities().Valid(binding.entity)) continue;
+                binding.player.Update(dt);
+                if (binding.output) *binding.output=binding.player.JointMatrices();
+            }
             if (physicsWorld_.BodyCount() != 0) {
                 physicsWorld_.Step(dt);
                 const auto& bodies = physicsWorld_.Bodies();
@@ -165,6 +187,11 @@ public:
 private:
     struct PhysicsBinding { ecs::Entity entity{}; std::size_t bodyIndex{}; };
     struct AnimationBinding { ecs::Entity entity{}; animation::AnimationPlayer player{}; };
+    struct SkeletalAnimationBinding {
+        ecs::Entity entity{};
+        animation::SkeletalAnimationPlayer player{};
+        std::shared_ptr<std::vector<math::Mat4>> output{};
+    };
 
     RuntimeConfig config_{};
     State state_{State::Stopped};
@@ -178,6 +205,7 @@ private:
     physics::PhysicsWorld physicsWorld_{};
     std::vector<PhysicsBinding> physicsBindings_{};
     std::vector<AnimationBinding> animations_{};
+    std::vector<SkeletalAnimationBinding> skeletalAnimations_{};
     input::EventQueue inputQueue_{};
     input::InputState inputState_{};
 };
