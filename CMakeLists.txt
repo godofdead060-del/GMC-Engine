@@ -50,6 +50,7 @@ target_include_directories(gmc_assets INTERFACE Engine/Assets/include)
 
 add_library(gmc_input INTERFACE)
 target_include_directories(gmc_input INTERFACE Engine/Input/include)
+target_include_directories(gmc_input INTERFACE Engine/Input/include)
 
 if(ANDROID)
     include(FetchContent)
