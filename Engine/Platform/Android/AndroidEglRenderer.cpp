@@ -46,10 +46,11 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "#version 300 es\n"
         "layout(location=0) in vec3 aPosition; layout(location=1) in vec3 aNormal; layout(location=2) in vec2 aUv; layout(location=3) in vec3 aColor;\n"
         "layout(location=4) in uvec4 aJoints; layout(location=5) in vec4 aWeights;\n"
+        "layout(location=6) in uvec4 aJoints1; layout(location=7) in vec4 aWeights1;\n"
         "layout(std140) uniform SkinPalette { mat4 uJointMatrices[128]; }; uniform int uSkinningEnabled;\n"
         "uniform mat4 uMvp; uniform mat4 uModel; uniform mat4 uLightSpace; uniform vec3 uCameraPosition;\n"
         "out vec3 vNormal; out vec2 vUv; out vec3 vColor; out vec4 vShadowCoord; out vec3 vWorldPosition;\n"
-        "void main(){mat4 skin=mat4(1.0);if(uSkinningEnabled==1){skin=uJointMatrices[aJoints.x]*aWeights.x+uJointMatrices[aJoints.y]*aWeights.y+uJointMatrices[aJoints.z]*aWeights.z+uJointMatrices[aJoints.w]*aWeights.w;}vec4 local=skin*vec4(aPosition,1.0);vec4 world=uModel*local;vWorldPosition=world.xyz;vNormal=normalize(transpose(inverse(mat3(uModel*skin)))*aNormal);vUv=aUv;vColor=aColor;vShadowCoord=uLightSpace*world;gl_Position=uMvp*local;}\n";
+        "void main(){mat4 skin=mat4(1.0);if(uSkinningEnabled==1){skin=uJointMatrices[aJoints.x]*aWeights.x+uJointMatrices[aJoints.y]*aWeights.y+uJointMatrices[aJoints.z]*aWeights.z+uJointMatrices[aJoints.w]*aWeights.w;skin+=uJointMatrices[aJoints1.x]*aWeights1.x+uJointMatrices[aJoints1.y]*aWeights1.y+uJointMatrices[aJoints1.z]*aWeights1.z+uJointMatrices[aJoints1.w]*aWeights1.w;}vec4 local=skin*vec4(aPosition,1.0);vec4 world=uModel*local;vWorldPosition=world.xyz;vNormal=normalize(transpose(inverse(mat3(uModel*skin)))*aNormal);vUv=aUv;vColor=aColor;vShadowCoord=uLightSpace*world;gl_Position=uMvp*local;}\n";
     static constexpr char fragmentShader[] =
         "#version 300 es\nprecision mediump float;\n"
         "in vec3 vNormal;in vec2 vUv;in vec3 vColor;in vec4 vShadowCoord;in vec3 vWorldPosition;\n"
@@ -394,6 +395,10 @@ AndroidEglRenderer::GpuMesh* AndroidEglRenderer::UploadMesh(const graphics::Mesh
     glVertexAttribIPointer(4,4,GL_UNSIGNED_SHORT,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,joints)));
     glEnableVertexAttribArray(5);
     glVertexAttribPointer(5,4,GL_FLOAT,GL_FALSE,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,weights)));
+    glEnableVertexAttribArray(6);
+    glVertexAttribIPointer(6,4,GL_UNSIGNED_SHORT,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,joints)+4*sizeof(std::uint16_t)));
+    glEnableVertexAttribArray(7);
+    glVertexAttribPointer(7,4,GL_FLOAT,GL_FALSE,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,weights)+4*sizeof(float)));
     gpu.indexCount=static_cast<int>(mesh.indices.size());
     glBindVertexArray(0);
     if(glGetError()!=GL_NO_ERROR){glDeleteBuffers(1,&gpu.ebo);glDeleteBuffers(1,&gpu.vbo);glDeleteVertexArrays(1,&gpu.vao);return nullptr;}
