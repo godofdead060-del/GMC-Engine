@@ -37,6 +37,8 @@ jobs:
         run: cmake -S . -B build -DGMC_BUILD_TESTS=ON -DGMC_BUILD_DESKTOP_EDITOR=ON -DGMC_ENABLE_VULKAN=OFF
       - name: Build
         run: cmake --build build --config Release --parallel 2
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
       - name: Check PC artifact size budget
         run: python tools/check_package_budget.py pc build/Release/gmc_editor.exe
       - name: Upload Windows editor
