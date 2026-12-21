@@ -57,6 +57,7 @@ private:
     std::array<int,5> textureUvOffsetLocations_{{-1,-1,-1,-1,-1}};
     std::array<int,5> textureUvScaleLocations_{{-1,-1,-1,-1,-1}};
     std::array<int,5> textureUvRotationLocations_{{-1,-1,-1,-1,-1}};
+    std::array<int,5> textureUvSetLocations_{{-1,-1,-1,-1,-1}};
     int lightSpaceLocation_{-1},shadowMapLocation_{-1},shadowsEnabledLocation_{-1},cameraPositionLocation_{-1};
     unsigned int shadowProgram_{0},shadowFramebuffer_{0},shadowTexture_{0};
     unsigned int spriteProgram_{0},spriteVao_{0},spriteVbo_{0};
