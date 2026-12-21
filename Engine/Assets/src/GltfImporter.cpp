@@ -436,6 +436,7 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
         return {false, "glTF validation failed; the file contains invalid or inconsistent data"};
 
     MeshData candidate;
+    const cgltf_skin* importedSkin=nullptr;
     std::size_t triangles = 0;
     std::unordered_set<const cgltf_mesh*> referenced;
     std::string error;
@@ -446,6 +447,11 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
     for (cgltf_size i = 0; i < data->nodes_count; ++i) {
         const auto* node = &data->nodes[i];
         if (!node->mesh) continue;
+        if (node->skin) {
+            if (importedSkin && importedSkin!=node->skin)
+                return {false, "Combining multiple distinct skins into one mesh is not supported yet"};
+            importedSkin=node->skin;
+        }
         cgltf_float transform[16];
         cgltf_node_transform_world(node, transform);
         referenced.insert(node->mesh);
@@ -477,17 +483,10 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
                 if (!channel.target_node || !channel.sampler || !channel.sampler->input ||
                     !channel.sampler->output) continue;
                 std::size_t jointIndex=candidate.skeleton.joints.size();
-                for (cgltf_size j=0;j<candidate.skeleton.joints.size();++j) {
-                    if (data->nodes_count && skinNodeMatches) {}
-                    (void)j;
-                }
-                // Match the channel node to the joint by stable node name. The importer
-                // preserves the glTF node order in the skin's joint list below.
-                for (cgltf_size j=0;j<data->skins_count && jointIndex==candidate.skeleton.joints.size();++j) {
-                    const auto& skin=data->skins[j];
-                    if (skin.joints_count!=candidate.skeleton.joints.size()) continue;
-                    for (cgltf_size k=0;k<skin.joints_count;++k)
-                        if (skin.joints[k]==channel.target_node) { jointIndex=k; break; }
+                // Resolve animation channels against the exact skin attached to this mesh.
+                if (importedSkin) {
+                    for (cgltf_size k=0;k<importedSkin->joints_count;++k)
+                        if (importedSkin->joints[k]==channel.target_node) { jointIndex=k; break; }
                 }
                 if (jointIndex>=candidate.skeleton.joints.size()) continue;
                 auto trackIt=std::find_if(clip.tracks.begin(),clip.tracks.end(),
