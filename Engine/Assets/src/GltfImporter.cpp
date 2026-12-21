@@ -209,6 +209,7 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
         const cgltf_accessor* positions = nullptr;
         const cgltf_accessor* normals = nullptr;
         const cgltf_accessor* texcoords = nullptr;
+        const cgltf_accessor* texcoords1 = nullptr;
         const cgltf_accessor* joints = nullptr;
         const cgltf_accessor* weights = nullptr;
         const cgltf_accessor* joints1 = nullptr;
@@ -221,6 +222,8 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 normals = attribute.data;
             else if (attribute.type == cgltf_attribute_type_texcoord && attribute.index == 0)
                 texcoords = attribute.data;
+            else if (attribute.type == cgltf_attribute_type_texcoord && attribute.index == 1)
+                texcoords1 = attribute.data;
             else if (attribute.type == cgltf_attribute_type_joints && attribute.index == 0)
                 joints = attribute.data;
             else if (attribute.type == cgltf_attribute_type_weights && attribute.index == 0)
@@ -248,7 +251,8 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
             return false;
         }
         if ((normals && normals->count != positions->count) ||
-            (texcoords && texcoords->count != positions->count)) {
+            (texcoords && texcoords->count != positions->count) ||
+            (texcoords1 && texcoords1->count != positions->count)) {
             error = "glTF normal and texture-coordinate counts must match the position count";
             return false;
         }
@@ -331,10 +335,11 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 if (!view.texture) return true;
                 const cgltf_int texCoord=(view.has_transform&&view.transform.has_texcoord)
                     ?view.transform.texcoord:view.texcoord;
-                if(texCoord!=0) {
+                if(texCoord<0||texCoord>1) {
                     error=std::string("glTF material uses unsupported texture coordinate set: ")+slot;
                     return false;
                 }
+                uvTransform.texCoord=static_cast<std::uint8_t>(texCoord);
                 if(view.has_transform) {
                     uvTransform.offset={view.transform.offset[0],view.transform.offset[1]};
                     uvTransform.scale={view.transform.scale[0],view.transform.scale[1]};
@@ -463,6 +468,18 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                     return false;
                 }
                 vertex.uv = {uv[0], uv[1]};
+            }
+            if (texcoords1 && i < texcoords1->count) {
+                cgltf_float uv[2]{};
+                if (!cgltf_accessor_read_float(texcoords1, i, uv, 2)) {
+                    error = "Could not read glTF secondary texture coordinates";
+                    return false;
+                }
+                if (!std::isfinite(uv[0]) || !std::isfinite(uv[1])) {
+                    error = "glTF secondary texture coordinates contain a non-finite value";
+                    return false;
+                }
+                vertex.uv1 = {uv[0], uv[1]};
             }
             destination.vertices.push_back(vertex);
         }
