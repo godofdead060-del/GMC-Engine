@@ -11,6 +11,10 @@ int main(int argc,char** argv) {
         std::cerr<<"Usage: gmc_gltf_asset_tests <character.glb> <vehicle.glb>\n";
         return 2;
     }
+    if(!std::filesystem::exists(argv[1])||!std::filesystem::exists(argv[2])) {
+        std::cout<<"SKIP: external glTF fixtures are not present\n";
+        return 77;
+    }
     gmc::graphics::MeshData character;
     const auto characterResult=gmc::assets::GltfImporter::Load(argv[1],character);
     if(!characterResult.success) {
