@@ -18,6 +18,15 @@ struct MeshMaterial {
     float metallic{0.0f};
     std::shared_ptr<TextureData> albedoTexture{};
     std::string albedoTexturePath;
+    std::shared_ptr<TextureData> metallicRoughnessTexture{};
+    std::string metallicRoughnessTexturePath;
+    std::shared_ptr<TextureData> normalTexture{};
+    std::string normalTexturePath;
+    std::shared_ptr<TextureData> occlusionTexture{};
+    std::string occlusionTexturePath;
+    std::shared_ptr<TextureData> emissiveTexture{};
+    std::string emissiveTexturePath;
+    math::Vec3 emissiveFactor{};
 };
 struct SubmeshRange {
     std::uint32_t firstIndex{};
