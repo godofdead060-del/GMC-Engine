@@ -6,7 +6,8 @@
 
 #include <cmath>
 #include <algorithm>
-#include <array>\n#include <string_view>
+#include <array>
+#include <string_view>
 #include <cstdint>
 #include <climits>
 #include <limits>
@@ -75,7 +76,7 @@ bool DecodeBase64(const std::string& encoded, std::vector<stbi_uc>& output) {
     std::string compact;
     compact.reserve(encoded.size());
     for (unsigned char ch : encoded) {
-        if (ch==' ' || ch=='\\r' || ch=='\\n' || ch=='\\t') continue;
+        if (ch==' ' || ch=='\r' || ch=='\n' || ch=='\t') continue;
         compact.push_back(static_cast<char>(ch));
     }
     output.clear();
@@ -299,7 +300,7 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 primitive.material->emissive_factor[1],
                 primitive.material->emissive_factor[2]};
             importedMaterial.normalScale=primitive.material->normal_texture.scale;
-            importedMaterial.occlusionStrength=primitive.material->occlusion_texture.strength;
+            importedMaterial.occlusionStrength=1.0f;
         } else {
             importedMaterial.name = "Default";
         }
