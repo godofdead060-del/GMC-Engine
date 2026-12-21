@@ -46,7 +46,7 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "#version 300 es\n"
         "layout(location=0) in vec3 aPosition; layout(location=1) in vec3 aNormal; layout(location=2) in vec2 aUv; layout(location=3) in vec3 aColor;\n"
         "layout(location=4) in uvec4 aJoints; layout(location=5) in vec4 aWeights;\n"
-        "layout(std140) uniform SkinPalette { mat4 uJointMatrices[64]; }; uniform int uSkinningEnabled;\n"
+        "layout(std140) uniform SkinPalette { mat4 uJointMatrices[128]; }; uniform int uSkinningEnabled;\n"
         "uniform mat4 uMvp; uniform mat4 uModel; uniform mat4 uLightSpace; uniform vec3 uCameraPosition;\n"
         "out vec3 vNormal; out vec2 vUv; out vec3 vColor; out vec4 vShadowCoord; out vec3 vWorldPosition;\n"
         "void main(){mat4 skin=mat4(1.0);if(uSkinningEnabled==1){skin=uJointMatrices[aJoints.x]*aWeights.x+uJointMatrices[aJoints.y]*aWeights.y+uJointMatrices[aJoints.z]*aWeights.z+uJointMatrices[aJoints.w]*aWeights.w;}vec4 local=skin*vec4(aPosition,1.0);vec4 world=uModel*local;vWorldPosition=world.xyz;vNormal=normalize(transpose(inverse(mat3(uModel*skin)))*aNormal);vUv=aUv;vColor=aColor;vShadowCoord=uLightSpace*world;gl_Position=uMvp*local;}\n";
@@ -125,7 +125,7 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     const GLuint skinBlock=glGetUniformBlockIndex(program_,"SkinPalette");
     if(skinBlock!=GL_INVALID_INDEX)glUniformBlockBinding(program_,skinBlock,0);
     glGenBuffers(1,&skinUbo_);glBindBuffer(GL_UNIFORM_BUFFER,skinUbo_);
-    glBufferData(GL_UNIFORM_BUFFER,64u*16u*sizeof(float),nullptr,GL_DYNAMIC_DRAW);
+    glBufferData(GL_UNIFORM_BUFFER,128u*16u*sizeof(float),nullptr,GL_DYNAMIC_DRAW);
     glBindBufferBase(GL_UNIFORM_BUFFER,0,skinUbo_);glBindBuffer(GL_UNIFORM_BUFFER,0);
 
     // Initial backend uses a unit cube mesh; scene entities supply their own transforms and colors.
@@ -421,10 +421,10 @@ void AndroidEglRenderer::DrawScene() {
                 glBindVertexArray(gpu->vao);
                 const auto& mesh=*item.mesh;
                 const bool useSkin=item.jointMatrices && item.jointMatrixCount>0 &&
-                    item.jointMatrixCount<=64 && !mesh.skeleton.joints.empty();
+                    item.jointMatrixCount<=128 && !mesh.skeleton.joints.empty();
                 if(skinningEnabledLocation_>=0)glUniform1i(skinningEnabledLocation_,useSkin?1:0);
                 if(useSkin){
-                    std::array<math::Mat4,64> palette{};
+                    std::array<math::Mat4,128> palette{};
                     for(auto& matrix:palette)matrix=math::Mat4::identity();
                     for(std::size_t j=0;j<item.jointMatrixCount;++j)palette[j]=item.jointMatrices[j];
                     glBindBuffer(GL_UNIFORM_BUFFER,skinUbo_);
