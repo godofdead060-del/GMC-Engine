@@ -220,11 +220,26 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                                           pbr.base_color_factor[2]};
             importedMaterial.roughness = std::clamp(pbr.roughness_factor, 0.045f, 1.0f);
             importedMaterial.metallic = std::clamp(pbr.metallic_factor, 0.0f, 1.0f);
-            if (pbr.base_color_texture.texture && pbr.base_color_texture.texture->image) {
-                importedMaterial.albedoTexture = LoadBaseColorTexture(
-                    pbr.base_color_texture.texture->image, modelPath,
-                    importedMaterial.albedoTexturePath);
-            }
+            auto loadView = [&](const cgltf_texture_view& view,
+                                std::shared_ptr<graphics::TextureData>& target,
+                                std::string& targetPath) {
+                if (view.texture && view.texture->image)
+                    target = LoadBaseColorTexture(view.texture->image, modelPath, targetPath);
+            };
+            loadView(pbr.base_color_texture, importedMaterial.albedoTexture,
+                     importedMaterial.albedoTexturePath);
+            loadView(pbr.metallic_roughness_texture, importedMaterial.metallicRoughnessTexture,
+                     importedMaterial.metallicRoughnessTexturePath);
+            loadView(primitive.material->normal_texture, importedMaterial.normalTexture,
+                     importedMaterial.normalTexturePath);
+            loadView(primitive.material->occlusion_texture, importedMaterial.occlusionTexture,
+                     importedMaterial.occlusionTexturePath);
+            loadView(primitive.material->emissive_texture, importedMaterial.emissiveTexture,
+                     importedMaterial.emissiveTexturePath);
+            importedMaterial.emissiveFactor = {
+                primitive.material->emissive_factor[0],
+                primitive.material->emissive_factor[1],
+                primitive.material->emissive_factor[2]};
         } else {
             importedMaterial.name = "Default";
         }
@@ -372,71 +387,15 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
     result.meshes = data->meshes_count;
     result.vertices = candidate.vertices.size();
     result.triangles = triangles;
-    for (cgltf_size i = 0; i < data->meshes_count && !result.hasMaterial; ++i) {
-        const auto& mesh = data->meshes[i];
-        for (cgltf_size p = 0; p < mesh.primitives_count; ++p) {
-            const auto* material = mesh.primitives[p].material;
-            if (!material) continue;
-            const auto& pbr = material->pbr_metallic_roughness;
-            result.baseColor = {pbr.base_color_factor[0],
-                                pbr.base_color_factor[1],
-                                pbr.base_color_factor[2]};
-            result.roughness = std::clamp(pbr.roughness_factor, 0.045f, 1.0f);
-            result.metallic = std::clamp(pbr.metallic_factor, 0.0f, 1.0f);
-            result.hasMaterial = true;
-            if (pbr.base_color_texture.texture &&
-                pbr.base_color_texture.texture->image) {
-                const auto* image = pbr.base_color_texture.texture->image;
-                int width = 0, height = 0, channels = 0;
-                stbi_uc* pixels = nullptr;
-                if (image->buffer_view) {
-                    const auto* bytes = static_cast<const stbi_uc*>(
-                        cgltf_buffer_view_data(image->buffer_view));
-                    const auto byteCount = image->buffer_view->size;
-                    if (bytes && byteCount > 0 && byteCount <= static_cast<std::size_t>(INT_MAX))
-                        pixels = stbi_load_from_memory(bytes, static_cast<int>(byteCount),
-                                                       &width, &height, &channels, STBI_rgb_alpha);
-                } else if (image->uri) {
-                    const std::string uri = image->uri;
-                    if (uri.starts_with("data:")) {
-                        const auto comma=uri.find(',');
-                        if (comma!=std::string::npos &&
-                            uri.substr(0,comma).find(";base64")!=std::string::npos) {
-                            std::vector<stbi_uc> decoded;
-                            if (DecodeBase64(uri.substr(comma+1),decoded) &&
-                                decoded.size()<=static_cast<std::size_t>(INT_MAX)) {
-                                pixels=stbi_load_from_memory(decoded.data(),
-                                    static_cast<int>(decoded.size()),&width,&height,
-                                    &channels,STBI_rgb_alpha);
-                            }
-                        }
-                    } else if (!uri.empty()) {
-                        result.albedoTexturePath =
-                            (path.parent_path() / std::filesystem::path(uri)).lexically_normal().string();
-                        pixels = stbi_load(result.albedoTexturePath.c_str(), &width, &height,
-                                           &channels, STBI_rgb_alpha);
-                    }
-                }
-                if (pixels && width > 0 && height > 0) {
-                    const std::uint64_t byteCount =
-                        static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) * 4u;
-                    if (byteCount > 0 && byteCount <= 64ull * 1024ull * 1024ull) {
-                        auto texture = std::make_shared<graphics::TextureData>();
-                        texture->width = static_cast<std::uint32_t>(width);
-                        texture->height = static_cast<std::uint32_t>(height);
-                        texture->rgba.assign(pixels, pixels + static_cast<std::size_t>(byteCount));
-                        if (texture->IsValid()) result.albedoTexture = std::move(texture);
-                    }
-                }
-                if (pixels) stbi_image_free(pixels);
-            }
-            break;
-        }
+    if (!candidate.materials.empty()) {
+        const auto& first = candidate.materials.front();
+        result.hasMaterial = true;
+        result.baseColor = first.baseColor;
+        result.roughness = first.roughness;
+        result.metallic = first.metallic;
+        result.albedoTexturePath = first.albedoTexturePath;
+        result.albedoTexture = first.albedoTexture;
     }
-    // Preserve the decoded first-material texture on the first imported
-    // primitive material while keeping the other material slots independent.
-    if (!candidate.materials.empty() && result.albedoTexture)
-        candidate.materials.front().albedoTexture = result.albedoTexture;
     output = std::move(candidate);
     return result;
 }
