@@ -1,18 +1,42 @@
 #pragma once
 #include "gmc/math/Math.hpp"
+#include "gmc/graphics/Texture.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
 #include <vector>
+#include <memory>
+#include <string>
 namespace gmc::graphics {
 struct Vertex { math::Vec3 position{};math::Vec3 normal{0,1,0};math::Vec2 uv{};math::Vec3 color{1,1,1}; };
 struct Bounds { math::Vec3 min{},max{}; };
+struct MeshMaterial {
+    std::string name;
+    math::Vec3 baseColor{1.0f,1.0f,1.0f};
+    float roughness{1.0f};
+    float metallic{0.0f};
+    std::shared_ptr<TextureData> albedoTexture{};
+};
+struct SubmeshRange {
+    std::uint32_t firstIndex{};
+    std::uint32_t indexCount{};
+    std::uint32_t materialIndex{};
+};
 struct MeshData {
-    std::vector<Vertex> vertices;std::vector<std::uint32_t> indices;
+    std::vector<Vertex> vertices;
+    std::vector<std::uint32_t> indices;
+    std::vector<MeshMaterial> materials;
+    std::vector<SubmeshRange> submeshes;
     [[nodiscard]] bool IsValid()const noexcept{
         if(vertices.empty()||indices.empty()||indices.size()%3!=0)return false;
-        for(auto i:indices)if(i>=vertices.size())return false;return true;
+        for(auto i:indices)if(i>=vertices.size())return false;
+        for(const auto& range:submeshes){
+            if(range.indexCount==0||range.firstIndex>indices.size()||
+               range.indexCount>indices.size()-range.firstIndex||
+               (!materials.empty()&&range.materialIndex>=materials.size()))return false;
+        }
+        return true;
     }
     [[nodiscard]] Bounds CalculateBounds()const noexcept{
         if(vertices.empty())return {};
