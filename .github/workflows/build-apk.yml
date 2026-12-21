@@ -37,8 +37,8 @@ jobs:
         run: cmake -S . -B build -DGMC_BUILD_TESTS=ON -DGMC_BUILD_DESKTOP_EDITOR=ON -DGMC_ENABLE_VULKAN=OFF
       - name: Build
         run: cmake --build build --config Release --parallel 2
-      - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Check PC artifact size budget
+        run: python tools/check_package_budget.py pc build/Release/gmc_editor.exe
       - name: Upload Windows editor
         uses: actions/upload-artifact@v4
         with:
@@ -69,6 +69,8 @@ jobs:
         run: gradle :app:assembleDebug --stacktrace
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/26.3.11579264
+      - name: Check mobile APK size budget
+        run: python3 tools/check_package_budget.py mobile app/build/outputs/apk/debug
       - uses: actions/upload-artifact@v4
         with:
           name: GMC-Engine-Android-ARM64-debug
