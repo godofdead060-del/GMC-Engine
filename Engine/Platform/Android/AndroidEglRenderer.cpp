@@ -401,13 +401,40 @@ void AndroidEglRenderer::DrawScene() {
         if(mvpLocation_>=0)glUniformMatrix4fv(mvpLocation_,1,GL_FALSE,mvp.data.data());
         if(modelLocation_>=0)glUniformMatrix4fv(modelLocation_,1,GL_FALSE,item.model.data.data());
         if(colorLocation_>=0)glUniform3f(colorLocation_,item.color.x,item.color.y,item.color.z);
-        if(roughnessLocation_>=0)glUniform1f(roughnessLocation_,item.roughness);
-        if(metallicLocation_>=0)glUniform1f(metallicLocation_,item.metallic);
-        unsigned int tid=item.albedoTexture?UploadTexture(*item.albedoTexture):0;
-        if(hasTextureLocation_>=0)glUniform1i(hasTextureLocation_,tid?1:0);
-        if(textureLocation_>=0)glUniform1i(textureLocation_,0);
-        glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tid);
-        if(item.mesh&&item.mesh->IsValid()){auto* gpu=UploadMesh(*item.mesh);if(gpu){glBindVertexArray(gpu->vao);glDrawElements(GL_TRIANGLES,gpu->indexCount,GL_UNSIGNED_INT,nullptr);glBindVertexArray(vao_);}}
+        if(item.mesh&&item.mesh->IsValid()){
+            auto* gpu=UploadMesh(*item.mesh);
+            if(gpu){
+                glBindVertexArray(gpu->vao);
+                const auto& mesh=*item.mesh;
+                auto drawRange=[&](std::uint32_t first,std::uint32_t count,
+                                   const graphics::MeshMaterial* material){
+                    const math::Vec3 base=material?math::Vec3{
+                        item.color.x*material->baseColor.x,
+                        item.color.y*material->baseColor.y,
+                        item.color.z*material->baseColor.z}:item.color;
+                    const float rough=material?material->roughness:item.roughness;
+                    const float metal=material?material->metallic:item.metallic;
+                    const auto* texture=material&&material->albedoTexture
+                        ?material->albedoTexture.get():item.albedoTexture;
+                    if(colorLocation_>=0)glUniform3f(colorLocation_,base.x,base.y,base.z);
+                    if(roughnessLocation_>=0)glUniform1f(roughnessLocation_,rough);
+                    if(metallicLocation_>=0)glUniform1f(metallicLocation_,metal);
+                    const unsigned int tid=texture?UploadTexture(*texture):0;
+                    if(hasTextureLocation_>=0)glUniform1i(hasTextureLocation_,tid?1:0);
+                    if(textureLocation_>=0)glUniform1i(textureLocation_,0);
+                    glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tid);
+                    glDrawElements(GL_TRIANGLES,static_cast<GLsizei>(count),GL_UNSIGNED_INT,
+                        reinterpret_cast<const void*>(static_cast<std::uintptr_t>(first)*sizeof(std::uint32_t)));
+                };
+                if(mesh.submeshes.empty())drawRange(0,static_cast<std::uint32_t>(gpu->indexCount),nullptr);
+                else for(const auto& range:mesh.submeshes){
+                    const auto* material=range.materialIndex<mesh.materials.size()
+                        ?&mesh.materials[range.materialIndex]:nullptr;
+                    drawRange(range.firstIndex,range.indexCount,material);
+                }
+                glBindVertexArray(vao_);
+            }
+        }
 
     }
     const GLenum error=glGetError();if(error!=GL_NO_ERROR){char msg[128]{};std::snprintf(msg,sizeof(msg),"ECS scene draw OpenGL error: 0x%04X",static_cast<unsigned int>(error));Log::Write(LogLevel::Error,msg);}
