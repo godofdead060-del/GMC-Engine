@@ -376,6 +376,7 @@ int main() {
     AddCube(world, "Second Cube", {-2.0f, 0.0f, 0.0f});
     Entity selected = FindEntity(world, 0);
     std::unordered_map<std::uint32_t, Model> importedModels;
+    std::unordered_map<std::uint32_t, DesktopSkeletalPreview> skeletalPreviews;
     std::unordered_map<std::string, Texture2D> spriteTextures;
     EditorCamera editorCamera;
     std::vector<std::string> console{"GMC Engine editor initialized.", "Ready.",
@@ -400,6 +401,7 @@ int main() {
         const Rectangle bottom{leftWidth, height - bottomHeight,
                                width - leftWidth - rightWidth, bottomHeight};
         editorCamera.Update(viewport);
+        UpdateDesktopSkeletalPreviews(GetFrameTime(),importedModels,skeletalPreviews);
         if (!playing) {
             const Entity viewportHit = PickEntity(world, viewport, editorCamera.camera);
             if (world.Entities().Valid(viewportHit)) selected = viewportHit;
@@ -430,7 +432,7 @@ int main() {
                     console.emplace_back("Imported sprite texture: "+assetPath.filename().string());
                     continue;
                 }
-                if (extension != ".obj" && extension != ".stl" && extension != ".ply") {
+                if (extension != ".obj" && extension != ".stl" && extension != ".ply" && extension != ".gltf" && extension != ".glb") {
                     console.emplace_back("Unsupported file: " + assetPath.filename().string());
                     continue;
                 }
@@ -441,6 +443,9 @@ int main() {
                     imported=result.success;importError=result.error;
                 }else if(extension==".ply"){
                     const auto result=gmc::assets::PlyImporter::Load(assetPath,meshData);
+                    imported=result.success;importError=result.error;
+                }else if(extension==".gltf"||extension==".glb"){
+                    const auto result=gmc::assets::GltfImporter::Load(assetPath,meshData);
                     imported=result.success;importError=result.error;
                 }else{
                     const auto result=gmc::assets::ObjImporter::Load(assetPath,meshData);
@@ -484,9 +489,18 @@ int main() {
                 auto& renderer = world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
                 renderer.assetPath = storedPath.generic_string();
                 importedModels.emplace(entity.index, model);
+                if(!meshData.skeleton.joints.empty()&&!meshData.animations.empty()){
+                    DesktopSkeletalPreview preview;
+                    preview.source=meshData;
+                    if(preview.player.Play(preview.source,0,true)){
+                        skeletalPreviews.emplace(entity.index,std::move(preview));
+                        console.emplace_back("Imported animated glTF: "+assetPath.filename().string());
+                    }
+                }
                 (void)assets.Register(storedPath.generic_string(), "model");
                 selected = entity;
-                console.emplace_back("Imported OBJ: " + assetPath.filename().string());
+                if(skeletalPreviews.find(entity.index)==skeletalPreviews.end())
+                    console.emplace_back("Imported model: " + assetPath.filename().string());
             }
             UnloadDroppedFiles(dropped);
         }
@@ -496,6 +510,7 @@ int main() {
                 UnloadModel(imported->second);
                 importedModels.erase(imported);
             }
+            skeletalPreviews.erase(selected.index);
             world.DestroyEntity(selected);
             selected = {};
             console.emplace_back("Deleted selected entity.");
@@ -538,8 +553,8 @@ int main() {
         if (Button("Load", {216, 53, 58, 28})) {
             const bool loaded = gmc::scene::SceneSerializer::Load(world, scenePath);
             if (loaded) {
-                ReleaseImportedModels(importedModels);
-                RestoreImportedModels(world, importedModels, console);
+                ReleaseImportedModels(importedModels,skeletalPreviews);
+                RestoreImportedModels(world, importedModels, skeletalPreviews, console);
             }
             console.emplace_back(loaded ? "Scene loaded." : "ERROR: could not load scene.");
             selected = FindEntity(world, 0);
@@ -702,7 +717,7 @@ int main() {
         EndDrawing();
     }
 
-    ReleaseImportedModels(importedModels);
+    ReleaseImportedModels(importedModels,skeletalPreviews);
     for(auto& [path,texture]:spriteTextures){(void)path;if(texture.id!=0)UnloadTexture(texture);}
     audioDevice.Stop();
     CloseWindow();
