@@ -238,6 +238,14 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                     auto& out=destination.skeleton.joints[j];
                     out.name=joint && joint->name ? joint->name : ("Joint_"+std::to_string(j));
                     out.parent=-1;
+                    if (joint) {
+                        if (joint->has_translation)
+                            out.bindLocal.position={joint->translation[0],joint->translation[1],joint->translation[2]};
+                        if (joint->has_rotation)
+                            out.bindLocal.rotation={joint->rotation[0],joint->rotation[1],joint->rotation[2],joint->rotation[3]};
+                        if (joint->has_scale)
+                            out.bindLocal.scale={joint->scale[0],joint->scale[1],joint->scale[2]};
+                    }
                     if (joint && joint->parent) {
                         for (cgltf_size p=0;p<skin->joints_count;++p)
                             if (skin->joints[p]==joint->parent) { out.parent=static_cast<std::int32_t>(p); break; }
@@ -458,6 +466,104 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
     result.meshes = data->meshes_count;
     result.vertices = candidate.vertices.size();
     result.triangles = triangles;
+    if (!candidate.skeleton.joints.empty()) {
+        for (cgltf_size animationIndex=0; animationIndex<data->animations_count; ++animationIndex) {
+            const auto& sourceAnimation=data->animations[animationIndex];
+            graphics::SkeletalAnimationClip clip;
+            clip.name=sourceAnimation.name?sourceAnimation.name:
+                ("Animation_"+std::to_string(animationIndex));
+            for (cgltf_size channelIndex=0;channelIndex<sourceAnimation.channels_count;++channelIndex) {
+                const auto& channel=sourceAnimation.channels[channelIndex];
+                if (!channel.target_node || !channel.sampler || !channel.sampler->input ||
+                    !channel.sampler->output) continue;
+                std::size_t jointIndex=candidate.skeleton.joints.size();
+                for (cgltf_size j=0;j<candidate.skeleton.joints.size();++j) {
+                    if (data->nodes_count && skinNodeMatches) {}
+                    (void)j;
+                }
+                // Match the channel node to the joint by stable node name. The importer
+                // preserves the glTF node order in the skin's joint list below.
+                for (cgltf_size j=0;j<data->skins_count && jointIndex==candidate.skeleton.joints.size();++j) {
+                    const auto& skin=data->skins[j];
+                    if (skin.joints_count!=candidate.skeleton.joints.size()) continue;
+                    for (cgltf_size k=0;k<skin.joints_count;++k)
+                        if (skin.joints[k]==channel.target_node) { jointIndex=k; break; }
+                }
+                if (jointIndex>=candidate.skeleton.joints.size()) continue;
+                auto trackIt=std::find_if(clip.tracks.begin(),clip.tracks.end(),
+                    [&](const auto& track){return track.jointIndex==jointIndex;});
+                if (trackIt==clip.tracks.end()) {
+                    clip.tracks.push_back({});
+                    clip.tracks.back().jointIndex=static_cast<std::uint16_t>(jointIndex);
+                    trackIt=std::prev(clip.tracks.end());
+                }
+                auto& track=*trackIt;
+                const auto interpolation=channel.sampler->interpolation==cgltf_interpolation_type_step
+                    ?graphics::AnimationInterpolation::Step:
+                    channel.sampler->interpolation==cgltf_interpolation_type_cubic_spline
+                    ?graphics::AnimationInterpolation::CubicSpline:
+                    graphics::AnimationInterpolation::Linear;
+                const bool cubic=interpolation==graphics::AnimationInterpolation::CubicSpline;
+                const auto* times=channel.sampler->input;
+                const auto* values=channel.sampler->output;
+                if (times->type!=cgltf_type_scalar || times->count==0 ||
+                    values->count!=(cubic?times->count*3:times->count)) {
+                    error="glTF animation sampler has incompatible input/output counts";
+                    return {false,error};
+                }
+                for(cgltf_size key=0;key<times->count;++key) {
+                    cgltf_float timeValue[1]{};
+                    if(!cgltf_accessor_read_float(times,key,timeValue,1)||
+                       !std::isfinite(timeValue[0])||timeValue[0]<0.0f) {
+                        error="glTF animation contains an invalid key time";
+                        return {false,error};
+                    }
+                    clip.duration=std::max(clip.duration,timeValue[0]);
+                    const cgltf_size valueIndex=cubic?key*3+1:key;
+                    if(channel.target_path==cgltf_animation_path_type_translation ||
+                       channel.target_path==cgltf_animation_path_type_scale) {
+                        cgltf_float value[3]{},inTangent[3]{},outTangent[3]{};
+                        if(!cgltf_accessor_read_float(values,valueIndex,value,3)) {
+                            error="Could not read glTF animation vector key";
+                            return {false,error};
+                        }
+                        if(cubic && (!cgltf_accessor_read_float(values,key*3,inTangent,3)||
+                                     !cgltf_accessor_read_float(values,key*3+2,outTangent,3))) {
+                            error="Could not read glTF cubic spline tangents";
+                            return {false,error};
+                        }
+                        graphics::Vec3AnimationKey out;
+                        out.time=timeValue[0];out.value={value[0],value[1],value[2]};
+                        out.inTangent={inTangent[0],inTangent[1],inTangent[2]};
+                        out.outTangent={outTangent[0],outTangent[1],outTangent[2]};
+                        auto& keys=channel.target_path==cgltf_animation_path_type_translation
+                            ?track.translations:track.scales;
+                        auto& mode=channel.target_path==cgltf_animation_path_type_translation
+                            ?track.translationInterpolation:track.scaleInterpolation;
+                        mode=interpolation;keys.push_back(out);
+                    } else if(channel.target_path==cgltf_animation_path_type_rotation) {
+                        cgltf_float value[4]{},inTangent[4]{},outTangent[4]{};
+                        if(!cgltf_accessor_read_float(values,valueIndex,value,4)) {
+                            error="Could not read glTF animation rotation key";
+                            return {false,error};
+                        }
+                        if(cubic && (!cgltf_accessor_read_float(values,key*3,inTangent,4)||
+                                     !cgltf_accessor_read_float(values,key*3+2,outTangent,4))) {
+                            error="Could not read glTF rotation spline tangents";
+                            return {false,error};
+                        }
+                        graphics::QuaternionAnimationKey out;
+                        out.time=timeValue[0];out.value={value[0],value[1],value[2],value[3]};
+                        out.inTangent={inTangent[0],inTangent[1],inTangent[2],inTangent[3]};
+                        out.outTangent={outTangent[0],outTangent[1],outTangent[2],outTangent[3]};
+                        track.rotationInterpolation=interpolation;track.rotations.push_back(out);
+                    }
+                }
+            }
+            if (clip.duration>gmc::math::epsilon && !clip.tracks.empty())
+                candidate.animations.push_back(std::move(clip));
+        }
+    }
     if (!candidate.materials.empty()) {
         const auto& first = candidate.materials.front();
         result.hasMaterial = true;
