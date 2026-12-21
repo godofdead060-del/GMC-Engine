@@ -58,6 +58,26 @@ Vec3 TransformNormal(const cgltf_float* m, Vec3 n) {
                 (c20*n.x+c21*n.y+c22*n.z)*invDet}.normalized();
 }
 
+bool DecodeUriComponent(std::string_view encoded, std::string& output) {
+    output.clear();
+    output.reserve(encoded.size());
+    auto hex=[](char c)->int {
+        if(c>='0'&&c<='9')return c-'0';
+        if(c>='a'&&c<='f')return c-'a'+10;
+        if(c>='A'&&c<='F')return c-'A'+10;
+        return -1;
+    };
+    for(std::size_t i=0;i<encoded.size();++i) {
+        if(encoded[i]!='%') { output.push_back(encoded[i]); continue; }
+        if(i+2>=encoded.size()) return false;
+        const int high=hex(encoded[i+1]),low=hex(encoded[i+2]);
+        if(high<0||low<0)return false;
+        output.push_back(static_cast<char>((high<<4)|low));
+        i+=2;
+    }
+    return true;
+}
+
 bool DecodeBase64(const std::string& encoded, std::vector<stbi_uc>& output) {
     static constexpr signed char invalid=-1;
     static const auto table=[] {
@@ -133,18 +153,30 @@ std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
         const std::string uri = image->uri;
         if (uri.starts_with("data:")) {
             const auto comma = uri.find(',');
-            if (comma != std::string::npos &&
-                uri.substr(0, comma).find(";base64") != std::string::npos &&
-                DecodeBase64(uri.substr(comma + 1), decoded) &&
-                decoded.size() <= static_cast<std::size_t>(INT_MAX)) {
-                pixels = stbi_load_from_memory(decoded.data(), static_cast<int>(decoded.size()),
-                                               &width, &height, &channels, STBI_rgb_alpha);
+            if (comma != std::string::npos) {
+                const auto metadata=uri.substr(0,comma);
+                bool decodedUri=false;
+                if(metadata.find(";base64")!=std::string::npos) {
+                    decodedUri=DecodeBase64(uri.substr(comma+1),decoded);
+                } else {
+                    std::string raw;
+                    if(DecodeUriComponent(std::string_view(uri).substr(comma+1),raw)) {
+                        decoded.assign(raw.begin(),raw.end());
+                        decodedUri=!decoded.empty();
+                    }
+                }
+                if(decodedUri&&decoded.size()<=static_cast<std::size_t>(INT_MAX))
+                    pixels=stbi_load_from_memory(decoded.data(),static_cast<int>(decoded.size()),
+                                                 &width,&height,&channels,STBI_rgb_alpha);
             }
         } else if (!uri.empty()) {
-            resolvedPath = (modelPath.parent_path() / std::filesystem::path(uri))
-                               .lexically_normal().string();
-            pixels = stbi_load(resolvedPath.c_str(), &width, &height,
-                               &channels, STBI_rgb_alpha);
+            std::string decodedPath;
+            if(DecodeUriComponent(uri,decodedPath)) {
+                resolvedPath = (modelPath.parent_path() / std::filesystem::path(decodedPath))
+                                   .lexically_normal().string();
+                pixels = stbi_load(resolvedPath.c_str(), &width, &height,
+                                   &channels, STBI_rgb_alpha);
+            }
         }
     }
     if (!pixels) return {};
