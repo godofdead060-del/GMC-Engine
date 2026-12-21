@@ -218,8 +218,9 @@ bool AndroidEglRenderer::CreateSpritePipeline() {
 bool AndroidEglRenderer::CreateShadowResources() {
     static constexpr char vsSource[] =
         "#version 300 es\n"
-        "layout(location=0) in vec3 aPosition; uniform mat4 uLightMvp; "
-        "void main(){ gl_Position = uLightMvp * vec4(aPosition, 1.0); }";
+        "layout(location=0) in vec3 aPosition; layout(location=4) in uvec4 aJoints; layout(location=5) in vec4 aWeights; "
+        "layout(std140) uniform SkinPalette { mat4 uJointMatrices[128]; }; uniform int uSkinningEnabled; uniform mat4 uLightMvp; "
+        "void main(){mat4 skin=mat4(1.0);if(uSkinningEnabled==1){skin=uJointMatrices[aJoints.x]*aWeights.x+uJointMatrices[aJoints.y]*aWeights.y+uJointMatrices[aJoints.z]*aWeights.z+uJointMatrices[aJoints.w]*aWeights.w;}gl_Position=uLightMvp*skin*vec4(aPosition,1.0);}";
     static constexpr char fsSource[] =
         "#version 300 es\n"
         "precision highp float; void main() {}";
@@ -228,6 +229,9 @@ bool AndroidEglRenderer::CreateShadowResources() {
     shadowProgram_=glCreateProgram();glAttachShader(shadowProgram_,vs);glAttachShader(shadowProgram_,fs);glLinkProgram(shadowProgram_);glDeleteShader(vs);glDeleteShader(fs);
     GLint linked=GL_FALSE;glGetProgramiv(shadowProgram_,GL_LINK_STATUS,&linked);if(linked!=GL_TRUE){glDeleteProgram(shadowProgram_);shadowProgram_=0;return false;}
     shadowLightMvpLocation_=glGetUniformLocation(shadowProgram_,"uLightMvp");
+    shadowSkinningEnabledLocation_=glGetUniformLocation(shadowProgram_,"uSkinningEnabled");
+    const GLuint skinBlock=glGetUniformBlockIndex(shadowProgram_,"SkinPalette");
+    if(skinBlock!=GL_INVALID_INDEX)glUniformBlockBinding(shadowProgram_,skinBlock,0);
     glGenTextures(1,&shadowTexture_);glBindTexture(GL_TEXTURE_2D,shadowTexture_);
     glTexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT24,shadowMapSize_,shadowMapSize_,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
@@ -254,7 +258,7 @@ void AndroidEglRenderer::DestroyScenePipeline() noexcept {
     skinningEnabledLocation_=-1;
     ambientLocation_ = intensityLocation_ = roughnessLocation_ = metallicLocation_ = textureLocation_ = hasTextureLocation_ = -1;
     environmentColorLocation_=environmentGroundColorLocation_=environmentIntensityLocation_=-1;
-    lightSpaceLocation_=shadowMapLocation_=shadowsEnabledLocation_=cameraPositionLocation_=shadowLightMvpLocation_=-1;
+    lightSpaceLocation_=shadowMapLocation_=shadowsEnabledLocation_=cameraPositionLocation_=shadowLightMvpLocation_=-1;shadowSkinningEnabledLocation_=-1;
 }
 
 bool AndroidEglRenderer::Initialize(void* nativeWindow) {
@@ -393,7 +397,25 @@ void AndroidEglRenderer::DrawScene() {
         glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(2.0f,4.0f);glUseProgram(shadowProgram_);
         for(const auto& item:submitted_){
             const Mat4 lm=lightSpace*item.model;if(shadowLightMvpLocation_>=0)glUniformMatrix4fv(shadowLightMvpLocation_,1,GL_FALSE,lm.data.data());
-            if(item.mesh&&item.mesh->IsValid()){auto* gpu=UploadMesh(*item.mesh);if(gpu){glBindVertexArray(gpu->vao);glDrawElements(GL_TRIANGLES,gpu->indexCount,GL_UNSIGNED_INT,nullptr);}}
+            if(item.mesh&&item.mesh->IsValid()){
+                auto* gpu=UploadMesh(*item.mesh);
+                if(gpu){
+                    glBindVertexArray(gpu->vao);
+                    const bool useSkin=item.jointMatrices&&item.jointMatrixCount>0&&
+                        item.jointMatrixCount<=128&&!item.mesh->skeleton.joints.empty();
+                    if(shadowSkinningEnabledLocation_>=0)glUniform1i(shadowSkinningEnabledLocation_,useSkin?1:0);
+                    if(useSkin){
+                        std::array<math::Mat4,128> palette{};
+                        for(auto& matrix:palette)matrix=math::Mat4::identity();
+                        for(std::size_t j=0;j<item.jointMatrixCount;++j)palette[j]=item.jointMatrices[j];
+                        glBindBuffer(GL_UNIFORM_BUFFER,skinUbo_);
+                        glBufferSubData(GL_UNIFORM_BUFFER,0,sizeof(palette),palette.data());
+                        glBindBufferBase(GL_UNIFORM_BUFFER,0,skinUbo_);
+                        glBindBuffer(GL_UNIFORM_BUFFER,0);
+                    }
+                    glDrawElements(GL_TRIANGLES,gpu->indexCount,GL_UNSIGNED_INT,nullptr);
+                }
+            }
 
         }
         glBindVertexArray(0);glUseProgram(0);glDisable(GL_POLYGON_OFFSET_FILL);glBindFramebuffer(GL_FRAMEBUFFER,0);
