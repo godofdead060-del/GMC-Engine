@@ -161,6 +161,21 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
 
         const auto base = static_cast<std::uint32_t>(destination.vertices.size());
         const auto oldSize = destination.vertices.size();
+        const auto firstIndex = static_cast<std::uint32_t>(destination.indices.size());
+        graphics::MeshMaterial importedMaterial;
+        if (primitive.material) {
+            importedMaterial.name = primitive.material->name ? primitive.material->name : "Material";
+            const auto& pbr = primitive.material->pbr_metallic_roughness;
+            importedMaterial.baseColor = {pbr.base_color_factor[0],
+                                          pbr.base_color_factor[1],
+                                          pbr.base_color_factor[2]};
+            importedMaterial.roughness = std::clamp(pbr.roughness_factor, 0.045f, 1.0f);
+            importedMaterial.metallic = std::clamp(pbr.metallic_factor, 0.0f, 1.0f);
+        } else {
+            importedMaterial.name = "Default";
+        }
+        const auto materialIndex = static_cast<std::uint32_t>(destination.materials.size());
+        destination.materials.push_back(std::move(importedMaterial));
         destination.vertices.reserve(oldSize + static_cast<std::size_t>(positions->count));
         for (cgltf_size i = 0; i < positions->count; ++i) {
             cgltf_float position[4]{};
@@ -242,6 +257,7 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                     n.lengthSquared() > gmc::math::epsilon ? n : Vec3{0, 1, 0};
             }
         }
+        destination.submeshes.push_back({firstIndex, static_cast<std::uint32_t>(indexCount), materialIndex});
         triangleCount += static_cast<std::size_t>(indexCount / 3);
     }
     return true;
