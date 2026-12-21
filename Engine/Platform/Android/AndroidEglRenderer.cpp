@@ -137,6 +137,14 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     normalScaleLocation_=glGetUniformLocation(program_,"uNormalScale");
     occlusionStrengthLocation_=glGetUniformLocation(program_,"uOcclusionStrength");
     emissiveFactorLocation_=glGetUniformLocation(program_,"uEmissiveFactor");
+    const char* uvOffsetNames[5]={"uAlbedoUvOffset","uMrUvOffset","uNormalUvOffset","uAoUvOffset","uEmissiveUvOffset"};
+    const char* uvScaleNames[5]={"uAlbedoUvScale","uMrUvScale","uNormalUvScale","uAoUvScale","uEmissiveUvScale"};
+    const char* uvRotationNames[5]={"uAlbedoUvRotation","uMrUvRotation","uNormalUvRotation","uAoUvRotation","uEmissiveUvRotation"};
+    for(std::size_t i=0;i<5;++i){
+        textureUvOffsetLocations_[i]=glGetUniformLocation(program_,uvOffsetNames[i]);
+        textureUvScaleLocations_[i]=glGetUniformLocation(program_,uvScaleNames[i]);
+        textureUvRotationLocations_[i]=glGetUniformLocation(program_,uvRotationNames[i]);
+    }
     lightSpaceLocation_=glGetUniformLocation(program_,"uLightSpace");
     shadowMapLocation_=glGetUniformLocation(program_,"uShadowMap");
     shadowsEnabledLocation_=glGetUniformLocation(program_,"uShadowsEnabled");
@@ -492,6 +500,19 @@ void AndroidEglRenderer::DrawScene() {
                     const auto* normalTexture=material?material->normalTexture.get():nullptr;
                     const auto* aoTexture=material?material->occlusionTexture.get():nullptr;
                     const auto* emissiveTexture=material?material->emissiveTexture.get():nullptr;
+                    const graphics::TextureUvTransform identityUv{};
+                    const std::array<const graphics::TextureUvTransform*,5> uvTransforms={{
+                        material?&material->albedoUvTransform:&identityUv,
+                        material?&material->metallicRoughnessUvTransform:&identityUv,
+                        material?&material->normalUvTransform:&identityUv,
+                        material?&material->occlusionUvTransform:&identityUv,
+                        material?&material->emissiveUvTransform:&identityUv}};
+                    for(std::size_t uvIndex=0;uvIndex<uvTransforms.size();++uvIndex){
+                        const auto& uv=*uvTransforms[uvIndex];
+                        if(textureUvOffsetLocations_[uvIndex]>=0)glUniform2f(textureUvOffsetLocations_[uvIndex],uv.offset.x,uv.offset.y);
+                        if(textureUvScaleLocations_[uvIndex]>=0)glUniform2f(textureUvScaleLocations_[uvIndex],uv.scale.x,uv.scale.y);
+                        if(textureUvRotationLocations_[uvIndex]>=0)glUniform1f(textureUvRotationLocations_[uvIndex],uv.rotation);
+                    }
                     if(colorLocation_>=0)glUniform3f(colorLocation_,base.x,base.y,base.z);
                     if(roughnessLocation_>=0)glUniform1f(roughnessLocation_,rough);
                     if(metallicLocation_>=0)glUniform1f(metallicLocation_,metal);
