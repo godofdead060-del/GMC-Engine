@@ -25,6 +25,11 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGMC_BUILD_TESTS=ON -DGMC_BUILD_DESKTOP_EDITOR=ON -DGMC_ENABLE_VULKAN=OFF
       - name: Build
         run: cmake --build build --parallel 2
+      - name: Download licensed character and vehicle glTF test assets
+        run: |
+          mkdir -p build/test-assets
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb --output build/test-assets/CesiumMan.glb
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMilkTruck/glTF-Binary/CesiumMilkTruck.glb --output build/test-assets/CesiumMilkTruck.glb
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
