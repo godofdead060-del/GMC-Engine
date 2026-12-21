@@ -19,6 +19,7 @@ struct MeshRendererComponent {
     bool visible{true};
     std::string assetPath;
     std::shared_ptr<graphics::MeshData> meshData{};
+    std::shared_ptr<std::vector<math::Mat4>> jointMatrices{};
     std::shared_ptr<graphics::TextureData> albedoTexture{};
     std::string texturePath;
     float roughness{0.55f};
