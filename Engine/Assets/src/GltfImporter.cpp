@@ -239,8 +239,8 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
         }
         const bool hasSet0 = joints != nullptr || weights != nullptr;
         const bool hasSet1 = joints1 != nullptr || weights1 != nullptr;
-        if ((hasSet0 && (!joints || !weights)) || (hasSet1 && (!joints1 || !weights1)) ||
-            (!hasSet0 && hasSet1) ||
+        if ((skin && !hasSet0) || (hasSet0 && (!joints || !weights)) ||
+            (hasSet1 && (!joints1 || !weights1)) || (!hasSet0 && hasSet1) ||
             (hasSet0 && (!skin || joints->count != positions->count ||
                          weights->count != positions->count ||
                          joints->type != cgltf_type_vec4 || weights->type != cgltf_type_vec4)) ||
@@ -454,8 +454,11 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                         total+=wi;
                     }
                 }
-                if (total>gmc::math::epsilon)
-                    for (float& weight:vertex.weights) weight/=total;
+                if (total<=gmc::math::epsilon) {
+                    error = "Skinned glTF vertex has no positive joint weights";
+                    return false;
+                }
+                for (float& weight:vertex.weights) weight/=total;
             }
             if (texcoords && i < texcoords->count) {
                 cgltf_float uv[2]{};
