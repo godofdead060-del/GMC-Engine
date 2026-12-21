@@ -135,9 +135,29 @@ bool DecodeBase64(const std::string& encoded, std::vector<stbi_uc>& output) {
     return !output.empty();
 }
 
+graphics::TextureWrap ConvertWrap(cgltf_wrap_mode mode) {
+    switch(mode) {
+        case cgltf_wrap_mode_clamp_to_edge:return graphics::TextureWrap::ClampToEdge;
+        case cgltf_wrap_mode_mirrored_repeat:return graphics::TextureWrap::MirroredRepeat;
+        case cgltf_wrap_mode_repeat:
+        default:return graphics::TextureWrap::Repeat;
+    }
+}
+graphics::TextureFilter ConvertFilter(cgltf_filter_type mode) {
+    switch(mode) {
+        case cgltf_filter_type_nearest:return graphics::TextureFilter::Nearest;
+        case cgltf_filter_type_nearest_mipmap_nearest:return graphics::TextureFilter::NearestMipmapNearest;
+        case cgltf_filter_type_linear_mipmap_nearest:return graphics::TextureFilter::LinearMipmapNearest;
+        case cgltf_filter_type_nearest_mipmap_linear:return graphics::TextureFilter::NearestMipmapLinear;
+        case cgltf_filter_type_linear_mipmap_linear:return graphics::TextureFilter::LinearMipmapLinear;
+        case cgltf_filter_type_linear:
+        case cgltf_filter_type_undefined:
+        default:return graphics::TextureFilter::Linear;
+    }
+}
 std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
-    const cgltf_image* image, const std::filesystem::path& modelPath,
-    std::string& resolvedPath) {
+    const cgltf_image* image, const cgltf_sampler* sampler,
+    const std::filesystem::path& modelPath, std::string& resolvedPath) {
     if (!image) return {};
     int width = 0, height = 0, channels = 0;
     stbi_uc* pixels = nullptr;
@@ -188,6 +208,12 @@ std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
             auto candidate = std::make_shared<graphics::TextureData>();
             candidate->width = static_cast<std::uint32_t>(width);
             candidate->height = static_cast<std::uint32_t>(height);
+            if(sampler) {
+                candidate->wrapS=ConvertWrap(sampler->wrap_s);
+                candidate->wrapT=ConvertWrap(sampler->wrap_t);
+                candidate->minFilter=ConvertFilter(sampler->min_filter);
+                candidate->magFilter=ConvertFilter(sampler->mag_filter);
+            }
             candidate->rgba.assign(pixels, pixels + static_cast<std::size_t>(byteCount));
             if (candidate->IsValid()) texture = std::move(candidate);
         }
@@ -349,7 +375,7 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                     error = std::string("glTF material texture has no image source: ") + slot;
                     return false;
                 }
-                target = LoadBaseColorTexture(view.texture->image, modelPath, targetPath);
+                target = LoadBaseColorTexture(view.texture->image, view.texture->sampler, modelPath, targetPath);
                 if (!target) {
                     error = std::string("Could not decode referenced glTF material texture: ") + slot;
                     return false;
