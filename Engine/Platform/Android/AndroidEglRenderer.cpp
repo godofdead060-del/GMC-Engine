@@ -8,6 +8,7 @@
 #include <android/native_window.h>
 #include <cstdio>
 #include <cstddef>
+#include <array>
 #include <limits>
 
 namespace gmc::platform::android {
@@ -44,9 +45,11 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     static constexpr char vertexShader[] =
         "#version 300 es\n"
         "layout(location=0) in vec3 aPosition; layout(location=1) in vec3 aNormal; layout(location=2) in vec2 aUv; layout(location=3) in vec3 aColor;\n"
+        "layout(location=4) in uvec4 aJoints; layout(location=5) in vec4 aWeights;\n"
+        "layout(std140) uniform SkinPalette { mat4 uJointMatrices[64]; }; uniform int uSkinningEnabled;\n"
         "uniform mat4 uMvp; uniform mat4 uModel; uniform mat4 uLightSpace; uniform vec3 uCameraPosition;\n"
         "out vec3 vNormal; out vec2 vUv; out vec3 vColor; out vec4 vShadowCoord; out vec3 vWorldPosition;\n"
-        "void main(){vec4 world=uModel*vec4(aPosition,1.0);vWorldPosition=world.xyz;vNormal=normalize(transpose(inverse(mat3(uModel)))*aNormal);vUv=aUv;vColor=aColor;vShadowCoord=uLightSpace*world;gl_Position=uMvp*vec4(aPosition,1.0);}\n";
+        "void main(){mat4 skin=mat4(1.0);if(uSkinningEnabled==1){skin=uJointMatrices[aJoints.x]*aWeights.x+uJointMatrices[aJoints.y]*aWeights.y+uJointMatrices[aJoints.z]*aWeights.z+uJointMatrices[aJoints.w]*aWeights.w;}vec4 local=skin*vec4(aPosition,1.0);vec4 world=uModel*local;vWorldPosition=world.xyz;vNormal=normalize(transpose(inverse(mat3(uModel*skin)))*aNormal);vUv=aUv;vColor=aColor;vShadowCoord=uLightSpace*world;gl_Position=uMvp*local;}\n";
     static constexpr char fragmentShader[] =
         "#version 300 es\nprecision mediump float;\n"
         "in vec3 vNormal;in vec2 vUv;in vec3 vColor;in vec4 vShadowCoord;in vec3 vWorldPosition;\n"
@@ -118,6 +121,12 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     shadowMapLocation_=glGetUniformLocation(program_,"uShadowMap");
     shadowsEnabledLocation_=glGetUniformLocation(program_,"uShadowsEnabled");
     cameraPositionLocation_=glGetUniformLocation(program_,"uCameraPosition");
+    skinningEnabledLocation_=glGetUniformLocation(program_,"uSkinningEnabled");
+    const GLuint skinBlock=glGetUniformBlockIndex(program_,"SkinPalette");
+    if(skinBlock!=GL_INVALID_INDEX)glUniformBlockBinding(program_,skinBlock,0);
+    glGenBuffers(1,&skinUbo_);glBindBuffer(GL_UNIFORM_BUFFER,skinUbo_);
+    glBufferData(GL_UNIFORM_BUFFER,64u*16u*sizeof(float),nullptr,GL_DYNAMIC_DRAW);
+    glBindBufferBase(GL_UNIFORM_BUFFER,0,skinUbo_);glBindBuffer(GL_UNIFORM_BUFFER,0);
 
     // Initial backend uses a unit cube mesh; scene entities supply their own transforms and colors.
     static constexpr float vertices[] = {
@@ -242,6 +251,7 @@ void AndroidEglRenderer::DestroyScenePipeline() noexcept {
     ebo_ = vbo_ = vao_ = program_ = 0;
     shadowFramebuffer_=shadowTexture_=shadowProgram_=0;
     mvpLocation_ = modelLocation_ = lightLocation_ = colorLocation_ = -1;
+    skinningEnabledLocation_=-1;
     ambientLocation_ = intensityLocation_ = roughnessLocation_ = metallicLocation_ = textureLocation_ = hasTextureLocation_ = -1;
     environmentColorLocation_=environmentGroundColorLocation_=environmentIntensityLocation_=-1;
     lightSpaceLocation_=shadowMapLocation_=shadowsEnabledLocation_=cameraPositionLocation_=shadowLightMvpLocation_=-1;
@@ -359,6 +369,10 @@ AndroidEglRenderer::GpuMesh* AndroidEglRenderer::UploadMesh(const graphics::Mesh
     glVertexAttribPointer(2,2,GL_FLOAT,GL_FALSE,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,uv)));
     glEnableVertexAttribArray(3);
     glVertexAttribPointer(3,3,GL_FLOAT,GL_FALSE,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,color)));
+    glEnableVertexAttribArray(4);
+    glVertexAttribIPointer(4,4,GL_UNSIGNED_SHORT,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,joints)));
+    glEnableVertexAttribArray(5);
+    glVertexAttribPointer(5,4,GL_FLOAT,GL_FALSE,sizeof(graphics::Vertex),reinterpret_cast<void*>(offsetof(graphics::Vertex,weights)));
     gpu.indexCount=static_cast<int>(mesh.indices.size());
     glBindVertexArray(0);
     if(glGetError()!=GL_NO_ERROR){glDeleteBuffers(1,&gpu.ebo);glDeleteBuffers(1,&gpu.vbo);glDeleteVertexArrays(1,&gpu.vao);return nullptr;}
@@ -406,6 +420,18 @@ void AndroidEglRenderer::DrawScene() {
             if(gpu){
                 glBindVertexArray(gpu->vao);
                 const auto& mesh=*item.mesh;
+                const bool useSkin=item.jointMatrices && item.jointMatrixCount>0 &&
+                    item.jointMatrixCount<=64 && !mesh.skeleton.joints.empty();
+                if(skinningEnabledLocation_>=0)glUniform1i(skinningEnabledLocation_,useSkin?1:0);
+                if(useSkin){
+                    std::array<math::Mat4,64> palette{};
+                    for(auto& matrix:palette)matrix=math::Mat4::identity();
+                    for(std::size_t j=0;j<item.jointMatrixCount;++j)palette[j]=item.jointMatrices[j];
+                    glBindBuffer(GL_UNIFORM_BUFFER,skinUbo_);
+                    glBufferSubData(GL_UNIFORM_BUFFER,0,sizeof(palette),palette.data());
+                    glBindBufferBase(GL_UNIFORM_BUFFER,0,skinUbo_);
+                    glBindBuffer(GL_UNIFORM_BUFFER,0);
+                }
                 auto drawRange=[&](std::uint32_t first,std::uint32_t count,
                                    const graphics::MeshMaterial* material){
                     const math::Vec3 base=material?math::Vec3{
@@ -529,7 +555,7 @@ void AndroidEglRenderer::Shutdown() noexcept {
         for(auto& [key,id]:textureCache_){(void)key;if(id)glDeleteTextures(1,&id);}
         textureCache_.clear();
         DestroyScenePipeline();
-        if(spriteVbo_)glDeleteBuffers(1,&spriteVbo_);if(spriteVao_)glDeleteVertexArrays(1,&spriteVao_);if(spriteProgram_)glDeleteProgram(spriteProgram_);
+        if(skinUbo_)glDeleteBuffers(1,&skinUbo_);if(spriteVbo_)glDeleteBuffers(1,&spriteVbo_);if(spriteVao_)glDeleteVertexArrays(1,&spriteVao_);if(spriteProgram_)glDeleteProgram(spriteProgram_);
     }
     if (display_ != EGL_NO_DISPLAY) eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     if (display_ != EGL_NO_DISPLAY && surface_ != EGL_NO_SURFACE) eglDestroySurface(display_, surface_);
@@ -538,7 +564,7 @@ void AndroidEglRenderer::Shutdown() noexcept {
     display_ = EGL_NO_DISPLAY;
     surface_ = EGL_NO_SURFACE;
     context_ = EGL_NO_CONTEXT;
-    program_ = vao_ = vbo_ = ebo_ = 0;
+    program_ = vao_ = vbo_ = ebo_ = skinUbo_ = 0;
     spriteProgram_=spriteVao_=spriteVbo_=0;
     meshCache_.clear();textureCache_.clear();shadowFramebuffer_=shadowTexture_=shadowProgram_=0;
     lightSpaceLocation_=shadowMapLocation_=shadowsEnabledLocation_=cameraPositionLocation_=shadowLightMvpLocation_=-1;
