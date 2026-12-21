@@ -164,7 +164,7 @@ std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
 
 bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 MeshData& destination, std::size_t& triangleCount,
-                std::string& error, const std::filesystem::path& modelPath) {
+                std::string& error, const std::filesystem::path& modelPath, const cgltf_skin* skin) {
     for (cgltf_size p = 0; p < source.primitives_count; ++p) {
         const auto& primitive = source.primitives[p];
         if (primitive.type != cgltf_primitive_type_triangles) {
@@ -175,6 +175,8 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
         const cgltf_accessor* positions = nullptr;
         const cgltf_accessor* normals = nullptr;
         const cgltf_accessor* texcoords = nullptr;
+        const cgltf_accessor* joints = nullptr;
+        const cgltf_accessor* weights = nullptr;
         for (cgltf_size a = 0; a < primitive.attributes_count; ++a) {
             const auto& attribute = primitive.attributes[a];
             if (attribute.type == cgltf_attribute_type_position && attribute.index == 0)
@@ -183,9 +185,20 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 normals = attribute.data;
             else if (attribute.type == cgltf_attribute_type_texcoord && attribute.index == 0)
                 texcoords = attribute.data;
+            else if (attribute.type == cgltf_attribute_type_joints && attribute.index == 0)
+                joints = attribute.data;
+            else if (attribute.type == cgltf_attribute_type_weights && attribute.index == 0)
+                weights = attribute.data;
         }
         if (!positions || positions->count == 0) {
             error = "glTF primitive has no position accessor";
+            return false;
+        }
+        if ((joints == nullptr) != (weights == nullptr) ||
+            (joints && (!skin || joints->count != positions->count ||
+                        weights->count != positions->count ||
+                        joints->type != cgltf_type_vec4 || weights->type != cgltf_type_vec4))) {
+            error = "Skinned glTF primitives require matching VEC4 JOINTS_0 and WEIGHTS_0 attributes and a node skin";
             return false;
         }
         if ((normals && normals->count != positions->count) ||
@@ -208,6 +221,42 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
             return false;
         }
 
+        if (skin) {
+            if (skin->joints_count == 0 || skin->joints_count > 256) {
+                error = "glTF skin joint count must be between 1 and 256";
+                return false;
+            }
+            if (!destination.skeleton.joints.empty() &&
+                destination.skeleton.joints.size() != skin->joints_count) {
+                error = "A merged mesh cannot currently combine different glTF skeletons";
+                return false;
+            }
+            if (destination.skeleton.joints.empty()) {
+                destination.skeleton.joints.resize(skin->joints_count);
+                for (cgltf_size j=0;j<skin->joints_count;++j) {
+                    const auto* joint=skin->joints[j];
+                    auto& out=destination.skeleton.joints[j];
+                    out.name=joint && joint->name ? joint->name : ("Joint_"+std::to_string(j));
+                    out.parent=-1;
+                    if (joint && joint->parent) {
+                        for (cgltf_size p=0;p<skin->joints_count;++p)
+                            if (skin->joints[p]==joint->parent) { out.parent=static_cast<std::int32_t>(p); break; }
+                    }
+                    if (skin->inverse_bind_matrices) {
+                        cgltf_float matrix[16]{};
+                        if (!cgltf_accessor_read_float(skin->inverse_bind_matrices,j,matrix,16)) {
+                            error = "Could not read glTF inverse bind matrix";
+                            return false;
+                        }
+                        for (std::size_t k=0;k<16;++k) out.inverseBindMatrix.data[k]=matrix[k];
+                    }
+                }
+                if (!destination.skeleton.IsValid()) {
+                    error = "glTF skin contains invalid inverse bind or joint hierarchy data";
+                    return false;
+                }
+            }
+        }
         const auto base = static_cast<std::uint32_t>(destination.vertices.size());
         const auto oldSize = destination.vertices.size();
         const auto firstIndex = static_cast<std::uint32_t>(destination.indices.size());
@@ -278,6 +327,28 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 vertex.normal = TransformNormal(transform, {normal[0], normal[1], normal[2]});
             } else {
                 vertex.normal = {};
+            }
+            if (joints && weights) {
+                cgltf_float jointValues[4]{}, weightValues[4]{};
+                if (!cgltf_accessor_read_float(joints,i,jointValues,4) ||
+                    !cgltf_accessor_read_float(weights,i,weightValues,4)) {
+                    error = "Could not read glTF joint indices or weights";
+                    return false;
+                }
+                float total=0.0f;
+                for (std::size_t influence=0;influence<4;++influence) {
+                    const float ji=jointValues[influence], wi=weightValues[influence];
+                    if (!std::isfinite(ji)||ji<0.0f||ji>=static_cast<float>(skin->joints_count)||
+                        !std::isfinite(wi)||wi<0.0f) {
+                        error = "glTF skin contains an invalid joint index or weight";
+                        return false;
+                    }
+                    vertex.joints[influence]=static_cast<std::uint16_t>(ji);
+                    vertex.weights[influence]=wi;
+                    total+=wi;
+                }
+                if (total>gmc::math::epsilon)
+                    for (float& weight:vertex.weights) weight/=total;
             }
             if (texcoords && i < texcoords->count) {
                 cgltf_float uv[2]{};
@@ -370,13 +441,13 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
         cgltf_float transform[16];
         cgltf_node_transform_world(node, transform);
         referenced.insert(node->mesh);
-        if (!AppendMesh(*node->mesh, transform, candidate, triangles, error, path))
+        if (!AppendMesh(*node->mesh, transform, candidate, triangles, error, path, node->skin))
             return {false, error};
     }
     for (cgltf_size i = 0; i < data->meshes_count; ++i) {
         const auto* mesh = &data->meshes[i];
         if (referenced.contains(mesh)) continue;
-        if (!AppendMesh(*mesh, identity, candidate, triangles, error, path))
+        if (!AppendMesh(*mesh, identity, candidate, triangles, error, path, nullptr))
             return {false, error};
     }
 
