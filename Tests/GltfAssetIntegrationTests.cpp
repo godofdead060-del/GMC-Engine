@@ -86,6 +86,27 @@ int main(int argc,char** argv) {
         return 1;
     }
 
+    if(!player.SetSpeed(2.0f)||std::abs(player.Speed()-2.0f)>1.0e-6f) {
+        std::cerr<<"Skeletal animation speed control failed\n";
+        return 1;
+    }
+    player.Pause();
+    if(player.IsPlaying()||player.Update(0.1f)) {
+        std::cerr<<"Skeletal animation pause control failed\n";
+        return 1;
+    }
+    player.Resume();
+    if(!player.IsPlaying()||!player.Seek(player.Duration()*0.5f)||
+       std::abs(player.Time()-player.Duration()*0.5f)>1.0e-4f) {
+        std::cerr<<"Skeletal animation resume or seek control failed\n";
+        return 1;
+    }
+    player.SetLooping(false);
+    if(!player.Update(player.Duration())) {
+        std::cerr<<"Skeletal animation non-looping playback update failed\n";
+        return 1;
+    }
+
     gmc::graphics::MeshData vehicle;
     const auto vehicleResult=gmc::assets::GltfImporter::Load(argv[2],vehicle);
     if(!vehicleResult.success) {
