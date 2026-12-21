@@ -57,6 +57,12 @@ struct Skeleton {
                 joints[i].parent == static_cast<std::int32_t>(i)) return false;
             for (float value : joints[i].inverseBindMatrix.data)
                 if (!std::isfinite(value)) return false;
+            // Reject indirect parent cycles before recursive pose evaluation.
+            std::int32_t parent=joints[i].parent;
+            for(std::size_t depth=0;parent>=0;++depth) {
+                if(depth>=joints.size())return false;
+                parent=joints[static_cast<std::size_t>(parent)].parent;
+            }
         }
         return true;
     }
