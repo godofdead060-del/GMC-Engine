@@ -2,6 +2,7 @@
 #include "gmc/math/Math.hpp"
 #include "gmc/graphics/Texture.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
@@ -9,7 +10,32 @@
 #include <memory>
 #include <string>
 namespace gmc::graphics {
-struct Vertex { math::Vec3 position{};math::Vec3 normal{0,1,0};math::Vec2 uv{};math::Vec3 color{1,1,1}; };
+struct Vertex {
+    math::Vec3 position{};
+    math::Vec3 normal{0,1,0};
+    math::Vec2 uv{};
+    math::Vec3 color{1,1,1};
+    std::array<std::uint16_t,4> joints{};
+    std::array<float,4> weights{};
+};
+struct SkeletonJoint {
+    std::string name;
+    std::int32_t parent{-1};
+    math::Mat4 inverseBindMatrix{math::Mat4::identity()};
+};
+struct Skeleton {
+    std::vector<SkeletonJoint> joints;
+    [[nodiscard]] bool IsValid() const noexcept {
+        if (joints.empty() || joints.size() > 256) return false;
+        for (std::size_t i=0;i<joints.size();++i) {
+            if (joints[i].parent < -1 || joints[i].parent >= static_cast<std::int32_t>(joints.size()) ||
+                joints[i].parent == static_cast<std::int32_t>(i)) return false;
+            for (float value : joints[i].inverseBindMatrix.data)
+                if (!std::isfinite(value)) return false;
+        }
+        return true;
+    }
+};
 struct Bounds { math::Vec3 min{},max{}; };
 struct MeshMaterial {
     std::string name;
@@ -38,9 +64,20 @@ struct MeshData {
     std::vector<std::uint32_t> indices;
     std::vector<MeshMaterial> materials;
     std::vector<SubmeshRange> submeshes;
+    Skeleton skeleton{};
     [[nodiscard]] bool IsValid()const noexcept{
         if(vertices.empty()||indices.empty()||indices.size()%3!=0)return false;
         for(auto i:indices)if(i>=vertices.size())return false;
+        if (!skeleton.joints.empty() && !skeleton.IsValid()) return false;
+        for(const auto& vertex:vertices){
+            float total=0.0f;
+            for(std::size_t i=0;i<4;++i){
+                if(!std::isfinite(vertex.weights[i])||vertex.weights[i]<0.0f) return false;
+                if(vertex.weights[i]>0.0f && vertex.joints[i]>=skeleton.joints.size()) return false;
+                total+=vertex.weights[i];
+            }
+            if(total>math::epsilon && std::abs(total-1.0f)>0.02f) return false;
+        }
         for(const auto& range:submeshes){
             if(range.indexCount==0||range.firstIndex>indices.size()||
                range.indexCount>indices.size()-range.firstIndex||
