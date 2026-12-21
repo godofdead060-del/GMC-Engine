@@ -65,21 +65,50 @@ bool DecodeBase64(const std::string& encoded, std::vector<stbi_uc>& output) {
         for (int i=0;i<64;++i) values[static_cast<unsigned char>(alphabet[i])]=static_cast<signed char>(i);
         return values;
     }();
+
+    // Reject oversized input before reserving memory. The decoded texture is
+    // independently capped when it is copied into TextureData below.
+    constexpr std::size_t maxEncodedBytes = ((64u * 1024u * 1024u + 2u) / 3u) * 4u + 4u;
+    if (encoded.size() > maxEncodedBytes) return false;
+
+    std::string compact;
+    compact.reserve(encoded.size());
+    for (unsigned char ch : encoded) {
+        if (ch==' ' || ch=='\\r' || ch=='\\n' || ch=='\\t') continue;
+        compact.push_back(static_cast<char>(ch));
+    }
     output.clear();
-    output.reserve((encoded.size()*3)/4);
-    unsigned int accumulator=0;
-    int bits=0;
-    for (unsigned char ch:encoded) {
-        if (ch=='=') break;
-        if (ch==' '||ch=='\\r'||ch=='\\n'||ch=='\\t') continue;
-        const signed char value=table[ch];
-        if (value<0) return false;
-        accumulator=(accumulator<<6)|static_cast<unsigned int>(value);
-        bits+=6;
-        if (bits>=8) {
-            bits-=8;
-            output.push_back(static_cast<stbi_uc>((accumulator>>bits)&0xffu));
-        }
+    if (compact.empty() || compact.size() % 4u != 0u) return false;
+
+    std::size_t padding = 0;
+    if (compact.back() == '=') {
+        padding = 1;
+        if (compact.size() >= 2 && compact[compact.size()-2] == '=') padding = 2;
+    }
+    const std::size_t dataEnd = compact.size() - padding;
+    for (std::size_t i=0; i<dataEnd; ++i) {
+        if (table[static_cast<unsigned char>(compact[i])] < 0) return false;
+    }
+    for (std::size_t i=dataEnd; i<compact.size(); ++i) {
+        if (compact[i] != '=') return false;
+    }
+    if (padding == 1 && (table[static_cast<unsigned char>(compact[dataEnd-1])] & 0x03) != 0)
+        return false;
+    if (padding == 2 && (table[static_cast<unsigned char>(compact[dataEnd-1])] & 0x0f) != 0)
+        return false;
+
+    output.reserve((compact.size()/4u)*3u-padding);
+    for (std::size_t i=0; i<compact.size(); i+=4u) {
+        const unsigned int a=static_cast<unsigned int>(table[static_cast<unsigned char>(compact[i])]);
+        const unsigned int b=static_cast<unsigned int>(table[static_cast<unsigned char>(compact[i+1])]);
+        const unsigned int c=compact[i+2]=='=' ? 0u :
+            static_cast<unsigned int>(table[static_cast<unsigned char>(compact[i+2])]);
+        const unsigned int d=compact[i+3]=='=' ? 0u :
+            static_cast<unsigned int>(table[static_cast<unsigned char>(compact[i+3])]);
+        const unsigned int value=(a<<18u)|(b<<12u)|(c<<6u)|d;
+        output.push_back(static_cast<stbi_uc>((value>>16u)&0xffu));
+        if (compact[i+2]!='=') output.push_back(static_cast<stbi_uc>((value>>8u)&0xffu));
+        if (compact[i+3]!='=') output.push_back(static_cast<stbi_uc>(value&0xffu));
     }
     return !output.empty();
 }
