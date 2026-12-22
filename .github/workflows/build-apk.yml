@@ -44,13 +44,20 @@ jobs:
         run: cmake --build build --config Release --parallel 2
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
-      - name: Check PC artifact size budget
+      - name: Check PC editor size budget
         run: python tools/check_package_budget.py pc build/Release/gmc_editor.exe
-      - name: Upload Windows editor
+      - name: Stage Windows editor package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package/stage | Out-Null
+          cmake --install build --config Release --prefix package/stage
+          Compress-Archive -Path package/stage/* -DestinationPath package/GMC-Engine-Windows-x64.zip -Force
+          python tools/check_package_budget.py pc package/GMC-Engine-Windows-x64.zip
+      - name: Upload Windows editor package
         uses: actions/upload-artifact@v4
         with:
           name: GMC-Engine-Windows-x64
-          path: build/Release/gmc_editor.exe
+          path: package/GMC-Engine-Windows-x64.zip
           if-no-files-found: error
           retention-days: 14
 
