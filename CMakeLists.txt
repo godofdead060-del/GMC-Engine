@@ -295,7 +295,7 @@ endif()
 # Produce a relocatable desktop editor bundle. Android distribution remains
 # the Gradle APK produced by :app:assembleDebug / :app:assembleRelease.
 if(GMC_BUILD_DESKTOP_EDITOR AND NOT ANDROID)
-    install(TARGETS gmc_editor
+    install(TARGETS gmc_editor gmc_mcp_server
         RUNTIME DESTINATION bin
         BUNDLE DESTINATION .)
     if(EXISTS "${CMAKE_SOURCE_DIR}/Assets")
