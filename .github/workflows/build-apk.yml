@@ -79,6 +79,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Fetch bundled Corvette Stingray starter asset
+        run: |
+          mkdir -p app/src/main/assets/StarterContent/Models/Vehicles
+          curl --fail --location --retry 3 "https://cdn.visualsandbox.com/uploads/565ae7e84733416e883161f4a3295b0f/63645d17ab3b4d048241cf1a02598a9a.bin" --output app/src/main/assets/StarterContent/Models/Vehicles/corvette_stingray.glb
+          echo "f6a1b32eb0ed61e704065ee2dc33419a6100fa2cfcdb08d3b2281ed68a6dfd60  app/src/main/assets/StarterContent/Models/Vehicles/corvette_stingray.glb" | sha256sum --check
+          python3 -c "from pathlib import Path; p=Path('app/src/main/assets/StarterContent/Models/Vehicles/corvette_stingray.glb'); assert p.read_bytes()[:4] == b'glTF' and p.stat().st_size == 21385476; print('Verified Corvette GLB:', p.stat().st_size, 'bytes')"
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace
         env:
