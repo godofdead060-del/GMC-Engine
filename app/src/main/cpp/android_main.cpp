@@ -230,6 +230,96 @@ void ReloadSceneAssets(State& state) {
     }
 }
 
+
+void ProcessPendingImports(State& state) {
+    std::string modelPath, texturePath;
+    {
+        std::lock_guard<std::mutex> lock(state.importMutex);
+        modelPath.swap(state.pendingModelPath);
+        texturePath.swap(state.pendingTexturePath);
+    }
+    const auto projectRoot=std::filesystem::path(state.scenePath).parent_path();
+    if(!modelPath.empty()) {
+        if(projectRoot.empty()) {
+            state.editor.status="Import failed: open or create a project first.";
+        } else {
+            const auto source=std::filesystem::path(modelPath);
+            std::string ext=source.extension().string();
+            std::transform(ext.begin(),ext.end(),ext.begin(),
+                [](unsigned char c){return static_cast<char>(std::tolower(c));});
+            const bool supported=ext==".obj"||ext==".stl"||ext==".ply"||ext==".gltf"||ext==".glb";
+            if(!supported) {
+                state.editor.status="Unsupported model. Use OBJ, STL, PLY, glTF or GLB.";
+            } else {
+                const auto directory=projectRoot/"Assets"/"Models";
+                const auto destination=directory/source.filename();
+                std::error_code ec;
+                std::filesystem::create_directories(directory,ec);
+                if(!ec) std::filesystem::copy_file(source,destination,
+                    std::filesystem::copy_options::overwrite_existing,ec);
+                if(ec) {
+                    state.editor.status="Import failed while copying model: "+ec.message();
+                } else {
+                    auto mesh=std::make_shared<gmc::graphics::MeshData>();
+                    bool imported=false;
+                    gmc::scene::MeshRendererComponent component;
+                    if(ext==".obj") imported=gmc::assets::ObjImporter::Load(destination.string(),*mesh).success;
+                    else if(ext==".stl") imported=gmc::assets::StlImporter::Load(destination.string(),*mesh).success;
+                    else if(ext==".ply") imported=gmc::assets::PlyImporter::Load(destination.string(),*mesh).success;
+                    else {
+                        const auto result=gmc::assets::GltfImporter::Load(destination.string(),*mesh);
+                        imported=result.success;
+                        if(imported&&result.hasMaterial) {
+                            component.color=result.baseColor;
+                            component.roughness=result.roughness;
+                            component.metallic=result.metallic;
+                            component.albedoTexture=result.albedoTexture;
+                            component.texturePath=result.albedoTexturePath;
+                        }
+                    }
+                    if(imported&&mesh->IsValid()) {
+                        component.meshData=std::move(mesh);
+                        component.assetPath=destination.string();
+                        const auto entity=state.world.CreateEntity(destination.stem().string());
+                        state.world.Entities().Add<gmc::scene::MeshRendererComponent>(entity,std::move(component));
+                        state.editor.selected=entity;
+                        state.editor.selection={entity};
+                        state.editor.resetRenderResources=true;
+                        state.editor.status="Imported model: "+destination.filename().string();
+                    } else {
+                        state.editor.status="Model copied, but importer could not read this file.";
+                    }
+                }
+            }
+        }
+    }
+    if(!texturePath.empty()) {
+        const auto* selected=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(state.editor.selected);
+        if(!selected) {
+            state.editor.status="Texture imported to storage. Select a mesh before assigning it.";
+        } else {
+            const auto source=std::filesystem::path(texturePath);
+            const auto directory=projectRoot/"Assets"/"Textures";
+            const auto destination=directory/source.filename();
+            std::error_code ec;
+            std::filesystem::create_directories(directory,ec);
+            if(!ec) std::filesystem::copy_file(source,destination,
+                std::filesystem::copy_options::overwrite_existing,ec);
+            if(ec) state.editor.status="Texture copy failed: "+ec.message();
+            else {
+                auto* mesh=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(state.editor.selected);
+                auto texture=LoadRgbaTextureFile(destination.string());
+                if(texture) {
+                    mesh->albedoTexture=std::move(texture);
+                    mesh->texturePath=destination.string();
+                    state.editor.status="Texture assigned: "+destination.filename().string();
+                    state.editor.resetRenderResources=true;
+                } else state.editor.status="Texture file copied, but decoding failed.";
+            }
+        }
+    }
+}
+
 void ShutdownEditorUI(State& state) {
     if (!state.uiReady) return;
     ImGui_ImplOpenGL3_Shutdown();
@@ -903,6 +993,7 @@ void android_main(android_app* app) {
                     EnsureBundledCorvette(state);
                     gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath, state.projectPath);
                 }
+                ProcessPendingImports(state);
                 if(state.editor.requestModelImport){state.editor.requestModelImport=false;LaunchModelPicker(app);}
                 if(state.editor.requestTextureImport){state.editor.requestTextureImport=false;LaunchTexturePicker(app);}
                 if(state.editor.resetRenderResources){state.renderer.ResetAssetCache();state.editor.resetRenderResources=false;}
