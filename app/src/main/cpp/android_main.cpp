@@ -514,6 +514,7 @@ void android_main(android_app* app) {
                     ReloadSceneAssets(state);
                 }else state.editor.status="Could not open project: check its project and startup scene files";
             }
+            try {
             if(!importedTexturePath.empty()){
                 auto texture=LoadRgbaTextureFile(importedTexturePath);
                 if(texture){
@@ -649,6 +650,10 @@ void android_main(android_app* app) {
                 }
             }
             ReloadSceneAssets(state);
+            } catch (...) {
+                state.editor.status="Import stopped safely: the selected asset is too large, unsupported, or could not be processed.";
+                gmc::Log::Write(gmc::LogLevel::Error,"Asset import/reload failed; editor loop recovered without terminating.");
+            }
             const auto frameTime=state.engine->Tick();
             for(auto it=state.skeletalPreviews.begin();it!=state.skeletalPreviews.end();){
                 if(!state.world.Entities().Valid(it->entity) ||
