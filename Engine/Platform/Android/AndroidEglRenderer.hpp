@@ -60,6 +60,8 @@ private:
     std::array<int,5> textureUvSetLocations_{{-1,-1,-1,-1,-1}};
     int lightSpaceLocation_{-1},shadowMapLocation_{-1},shadowsEnabledLocation_{-1},cameraPositionLocation_{-1};
     unsigned int shadowProgram_{0},shadowFramebuffer_{0},shadowTexture_{0};
+    unsigned int skyProgram_{0},skyVao_{0};
+    int skySunDirectionLocation_{-1};
     unsigned int spriteProgram_{0},spriteVao_{0},spriteVbo_{0};
     int spriteViewportLocation_{-1},spriteCameraLocation_{-1},spriteZoomLocation_{-1};
     int spriteCameraRotationLocation_{-1},spritePositionLocation_{-1},spriteSizeLocation_{-1};
@@ -93,6 +95,8 @@ private:
     GpuMesh* UploadMesh(const graphics::MeshData& mesh);
     unsigned int UploadTexture(const graphics::TextureData& texture);
 
+    bool CreateSkyPipeline();
+    void DrawSky();
     bool CreateScenePipeline();
     bool CreateSpritePipeline();
     bool CreateShadowResources();
