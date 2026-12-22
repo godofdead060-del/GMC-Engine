@@ -62,7 +62,7 @@ void SetEditorStyle() {
     s.ScaleAllSizes(1.32f);
     // Android landscape panels have high pixel density; increase glyph size
     // independently so labels remain legible without making every control huge.
-    ImGui::GetIO().FontGlobalScale = 1.95f;
+    ImGui::GetIO().FontGlobalScale = 1.38f;
 
     // Unreal-inspired dark slate editor palette with restrained blue selection.
     ImVec4* c = s.Colors;
@@ -868,7 +868,7 @@ void DrawWorkspaceSplitters(EditorState& state,const AndroidEditorLayout& layout
         {w,18.0f},true,state.bottomPanelHeightRatio,h,0.20f,0.48f);
 }
 void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
-    static bool styled=false;if(!styled){SetEditorStyle();styled=true;}
+    if(ImGui::GetFrameCount()==1){ImGui::StyleColorsDark();SetEditorStyle();}
     const auto d=ImGui::GetIO().DisplaySize;
     const AndroidEditorLayout layout(d.x,d.y,state.hierarchyWidthRatio,state.inspectorWidthRatio,state.bottomPanelHeightRatio);
     DrawMainMenu(world,state,scenePath,projectPath);
