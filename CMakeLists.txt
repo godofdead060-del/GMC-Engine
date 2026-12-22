@@ -267,7 +267,8 @@ else()
                 ${CMAKE_BINARY_DIR}/test-assets/CesiumMilkTruck.glb)
             set_tests_properties(gmc_gltf_asset_tests PROPERTIES SKIP_RETURN_CODE 77)
         endif()
-    endif()endif()
+    endif()
+endif()
 
 # Produce a relocatable desktop editor bundle. Android distribution remains
 # the Gradle APK produced by :app:assembleDebug / :app:assembleRelease.
