@@ -41,6 +41,45 @@ GLuint CompileShader(GLenum type, const char* source) {
 }
 }
 
+bool AndroidEglRenderer::CreateSkyPipeline() {
+    static constexpr char vertex[] =
+        "#version 300 es"
+        "out vec2 vUv;"
+        "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);vUv=p;gl_Position=vec4(p*2.0-1.0,1.0,1.0);}";
+    static constexpr char fragment[] =
+        "#version 300 es"
+        "precision mediump float;"
+        "in vec2 vUv;uniform vec3 uSunDirection;out vec4 outColor;"
+        "void main(){float h=clamp(vUv.y,0.0,1.0);"
+        "vec3 horizon=vec3(0.78,0.84,0.91);vec3 zenith=vec3(0.12,0.32,0.62);"
+        "vec3 sky=mix(horizon,zenith,smoothstep(0.02,0.96,h));"
+        "vec2 sunUv=normalize(uSunDirection.xz)*0.22+vec2(0.72,0.70);"
+        "float d=distance(vUv,sunUv);float glow=exp(-d*18.0)*0.24;"
+        "float disc=1.0-smoothstep(0.018,0.024,d);"
+        "sky+=vec3(1.0,0.72,0.36)*glow+vec3(1.0,0.94,0.78)*disc*0.8;"
+        "outColor=vec4(sky,1.0);}";
+    const GLuint vs=CompileShader(GL_VERTEX_SHADER,vertex);
+    const GLuint fs=CompileShader(GL_FRAGMENT_SHADER,fragment);
+    if(!vs||!fs){if(vs)glDeleteShader(vs);if(fs)glDeleteShader(fs);return false;}
+    skyProgram_=glCreateProgram();
+    if(!skyProgram_){glDeleteShader(vs);glDeleteShader(fs);return false;}
+    glAttachShader(skyProgram_,vs);glAttachShader(skyProgram_,fs);glLinkProgram(skyProgram_);
+    glDeleteShader(vs);glDeleteShader(fs);
+    GLint linked=GL_FALSE;glGetProgramiv(skyProgram_,GL_LINK_STATUS,&linked);
+    if(linked!=GL_TRUE){char message[1024]{};glGetProgramInfoLog(skyProgram_,sizeof(message),nullptr,message);Log::Write(LogLevel::Error,message);glDeleteProgram(skyProgram_);skyProgram_=0;return false;}
+    skySunDirectionLocation_=glGetUniformLocation(skyProgram_,"uSunDirection");
+    glGenVertexArrays(1,&skyVao_);
+    return skyVao_!=0;
+}
+
+void AndroidEglRenderer::DrawSky() {
+    if(!skyProgram_||!skyVao_)return;
+    glViewport(viewportX_,viewportY_,viewportWidth_,viewportHeight_);
+    glDisable(GL_DEPTH_TEST);glDisable(GL_CULL_FACE);glUseProgram(skyProgram_);
+    if(skySunDirectionLocation_>=0)glUniform3f(skySunDirectionLocation_,-lightDirection_.x,-lightDirection_.y,-lightDirection_.z);
+    glBindVertexArray(skyVao_);glDrawArrays(GL_TRIANGLES,0,3);
+    glBindVertexArray(0);glUseProgram(0);glEnable(GL_CULL_FACE);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);
+}
 bool AndroidEglRenderer::CreateScenePipeline() {
     static constexpr char vertexShader[] =
         "#version 300 es\n"
@@ -79,7 +118,7 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "vec3 kS=F;vec3 kD=(vec3(1.0)-kS)*(1.0-metallic);float visibility=1.0;"
         "if(uShadowsEnabled==1){vec3 p=vShadowCoord.xyz/vShadowCoord.w;p=p*0.5+0.5;"
         "if(p.x>=0.0&&p.x<=1.0&&p.y>=0.0&&p.y<=1.0&&p.z>=0.0&&p.z<=1.0){float closest=texture(uShadowMap,p.xy).r;"
-        "float bias=max(0.0018*(1.0-dot(n,l)),0.00045);visibility=(p.z-bias>closest)?0.42:1.0;}}"
+        "float bias=max(0.0018*(1.0-dot(n,l)),0.00035);vec2 texel=1.0/vec2(textureSize(uShadowMap,0));float shadow=0.0;for(int y=-1;y<=1;++y)for(int x=-1;x<=1;++x){float closest=texture(uShadowMap,p.xy+vec2(x,y)*texel).r;shadow+=(p.z-bias>closest)?1.0:0.0;}visibility=1.0-(shadow/9.0)*0.58;}}"
         "vec3 direct=(kD*base/3.14159265+specular)*uLightIntensity*NdotL*visibility;"
         "vec3 envDiffuse=mix(uEnvironmentGroundColor,uEnvironmentColor,clamp(n.y*0.5+0.5,0.0,1.0));vec3 reflected=reflect(-v,n);vec3 envReflection=mix((uEnvironmentColor+uEnvironmentGroundColor)*0.5,mix(uEnvironmentGroundColor,uEnvironmentColor,clamp(reflected.y*0.5+0.5,0.0,1.0)),1.0-roughness*0.85);float ao=1.0;if(uHasOcclusion==1)ao=mix(1.0,texture(uOcclusionTexture,ApplyUv(uAoUvSet,uAoUvOffset,uAoUvScale,uAoUvRotation)).r,uOcclusionStrength);vec3 emissive=uHasEmissive==1?texture(uEmissiveTexture,ApplyUv(uEmissiveUvSet,uEmissiveUvOffset,uEmissiveUvScale,uEmissiveUvRotation)).rgb*uEmissiveFactor:vec3(0.0);vec3 ambient=(base*envDiffuse*uAmbient*(1.0-metallic)+F*envReflection*uEnvironmentIntensity*(1.0-roughness*0.65))*ao;vec3 mapped=direct+ambient+emissive;mapped=mapped/(mapped+vec3(1.0));"
         "mapped=pow(max(mapped,vec3(0.0)),vec3(1.0/2.2));outColor=vec4(mapped,1.0);}\n";
@@ -282,11 +321,14 @@ void AndroidEglRenderer::DestroyScenePipeline() noexcept {
     if (vbo_) glDeleteBuffers(1, &vbo_);
     if (vao_) glDeleteVertexArrays(1, &vao_);
     if (program_) glDeleteProgram(program_);
+    if (skyProgram_) glDeleteProgram(skyProgram_);
+    if (skyVao_) glDeleteVertexArrays(1,&skyVao_);
     if(shadowFramebuffer_)glDeleteFramebuffers(1,&shadowFramebuffer_);
     if(shadowTexture_)glDeleteTextures(1,&shadowTexture_);
     if(shadowProgram_)glDeleteProgram(shadowProgram_);
     ebo_ = vbo_ = vao_ = program_ = 0;
     shadowFramebuffer_=shadowTexture_=shadowProgram_=0;
+    skyProgram_=skyVao_=0;skySunDirectionLocation_=-1;
     mvpLocation_ = modelLocation_ = lightLocation_ = colorLocation_ = -1;
     skinningEnabledLocation_=-1;
     ambientLocation_ = intensityLocation_ = roughnessLocation_ = metallicLocation_ = textureLocation_ = hasTextureLocation_ = -1;
@@ -337,6 +379,7 @@ bool AndroidEglRenderer::Initialize(void* nativeWindow) {
 
     const GLubyte* version = glGetString(GL_VERSION);
     if (version) Log::Write(LogLevel::Info, reinterpret_cast<const char*>(version));
+    if (!CreateSkyPipeline()) { Log::Write(LogLevel::Error, "Procedural sky pipeline creation failed."); Shutdown(); return false; }
     if (!CreateScenePipeline()) { Log::Write(LogLevel::Error, "3D renderer pipeline creation failed."); Shutdown(); return false; }
     if (!CreateSpritePipeline()) { Log::Write(LogLevel::Error, "2D sprite renderer pipeline creation failed."); Shutdown(); return false; }
     Log::Write(LogLevel::Info, "GMC ECS scene renderer initialized.");
@@ -445,7 +488,9 @@ AndroidEglRenderer::GpuMesh* AndroidEglRenderer::UploadMesh(const graphics::Mesh
 
 void AndroidEglRenderer::DrawScene() {
     gmc::core::Profiler::Scope profile("Android.RenderScene");
-    if(!program_||!vao_||submitted_.empty())return;
+    if(!program_||!vao_)return;
+    DrawSky();
+    if(submitted_.empty())return;
     using namespace gmc::math;
     const Mat4 view=Mat4::lookAt(cameraPosition_,cameraTarget_,{0,1,0});
     const Mat4 projection=Mat4::perspective(radians(55.0f),static_cast<float>(viewportWidth_)/static_cast<float>(viewportHeight_),0.1f,100.0f);
