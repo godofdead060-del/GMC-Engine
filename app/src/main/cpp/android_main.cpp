@@ -26,6 +26,7 @@
 #include <backends/imgui_impl_android.h>
 #include <backends/imgui_impl_opengl3.h>
 #include <android_native_app_glue.h>
+#include <android/asset_manager.h>
 #include <memory>
 #include <vector>
 #include <string>
@@ -55,6 +56,7 @@ struct State {
     std::string scenePath;
     std::string projectPath;
     std::string imguiLayoutPath;
+    AAssetManager* assetManager{nullptr};
     bool ready{false};
     bool uiReady{false};
     std::mutex importMutex;
@@ -151,6 +153,37 @@ std::shared_ptr<gmc::graphics::TextureData> LoadRgbaTextureFile(const std::strin
     stbi_image_free(pixels);
     if(!texture->IsValid())return {};
     return texture;
+}
+
+bool EnsureBundledCorvette(State& state) {
+    if(!state.assetManager || state.projectPath.empty()) return false;
+    const auto destination=std::filesystem::path(state.projectPath).parent_path() /
+        "Assets" / "Models" / "Vehicles" / "corvette_stingray.glb";
+    std::error_code ec;
+    if(std::filesystem::exists(destination,ec) && !ec) return true;
+    AAsset* asset=AAssetManager_open(state.assetManager,
+        "StarterContent/Models/Vehicles/corvette_stingray.glb",AASSET_MODE_STREAMING);
+    if(!asset) return false;
+    std::filesystem::create_directories(destination.parent_path(),ec);
+    if(ec){AAsset_close(asset);return false;}
+    std::ofstream output(destination,std::ios::binary|std::ios::trunc);
+    if(!output){AAsset_close(asset);return false;}
+    char buffer[64*1024];
+    bool ok=true;
+    for(;;){
+        const int count=AAsset_read(asset,buffer,sizeof(buffer));
+        if(count<0){ok=false;break;}
+        if(count==0)break;
+        output.write(buffer,count);
+        if(!output){ok=false;break;}
+    }
+    AAsset_close(asset);
+    output.close();
+    if(!ok || !output){
+        std::filesystem::remove(destination,ec);
+        return false;
+    }
+    return true;
 }
 
 void ReloadSceneAssets(State& state) {
@@ -407,6 +440,7 @@ void android_main(android_app* app) {
     state.scenePath = std::string(app->activity->internalDataPath) + "/GMC_MainScene.gmc";
     state.projectPath = std::string(app->activity->internalDataPath) + "/GMC_Project.gmcproj";
     state.projectScanRoot = std::string(app->activity->internalDataPath) + "/Projects";
+    state.assetManager = app->activity->assetManager;
 
     gmc::scene::ProjectData project;
     const bool loadedProject=gmc::scene::ProjectSerializer::Load(project,state.projectPath)&&
@@ -865,7 +899,10 @@ void android_main(android_app* app) {
                     ImGui::PopStyleColor(6);
                     ImGui::PopStyleVar(4);
                     if(state.requestProjectOpen){state.requestProjectOpen=false;LaunchProjectPicker(app);}
-                }else gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath, state.projectPath);
+                }else {
+                    EnsureBundledCorvette(state);
+                    gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath, state.projectPath);
+                }
                 if(state.editor.requestModelImport){state.editor.requestModelImport=false;LaunchModelPicker(app);}
                 if(state.editor.requestTextureImport){state.editor.requestTextureImport=false;LaunchTexturePicker(app);}
                 if(state.editor.resetRenderResources){state.renderer.ResetAssetCache();state.editor.resetRenderResources=false;}
