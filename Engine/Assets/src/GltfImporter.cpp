@@ -254,11 +254,6 @@ std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
     int width = 0;
     int height = 0;
     std::vector<std::uint8_t> rgba;
-    const auto hasPrefix = [&](std::initializer_list<std::uint8_t> bytes) {
-        return encoded.size() >= bytes.size() &&
-               std::equal(bytes.begin(), bytes.end(), encoded.begin());
-    };
-
     // WebP images are decoded through libwebp, including images embedded in
     // GLB bufferViews and data URIs.
     const bool isWebP = encoded.size() >= 12 &&
@@ -280,7 +275,8 @@ std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
         static constexpr std::array<std::uint8_t, 12> kKtx2Identifier = {
             0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A
         };
-        const bool isKtx2 = hasPrefix(kKtx2Identifier);
+        const bool isKtx2 = encoded.size() >= kKtx2Identifier.size() &&
+            std::equal(kKtx2Identifier.begin(), kKtx2Identifier.end(), encoded.begin());
         if (isKtx2) {
             ktxTexture2* ktx = nullptr;
             const auto createResult = ktxTexture2_CreateFromMemory(
