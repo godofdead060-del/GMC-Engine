@@ -141,6 +141,25 @@ void LaunchTextEntry(android_app* app,int field,const char* initialValue) {
 }
 
 std::shared_ptr<gmc::graphics::TextureData> LoadRgbaTextureFile(const std::string& path) {
+    // Android's document picker stores decoded images as big-endian width/height
+    // followed by RGBA8 pixels. Read that format explicitly before using stb.
+    if(std::filesystem::path(path).extension()==".rgba") {
+        std::ifstream input(path,std::ios::binary);
+        std::uint8_t header[8]{};
+        if(!input.read(reinterpret_cast<char*>(header),8))return {};
+        const auto read32=[](const std::uint8_t* p)->std::uint32_t {
+            return (std::uint32_t(p[0])<<24)|(std::uint32_t(p[1])<<16)|
+                   (std::uint32_t(p[2])<<8)|std::uint32_t(p[3]);
+        };
+        auto texture=std::make_shared<gmc::graphics::TextureData>();
+        texture->width=read32(header);texture->height=read32(header+4);
+        const std::uint64_t bytes=std::uint64_t(texture->width)*texture->height*4u;
+        if(bytes==0||bytes>64ull*1024ull*1024ull)return {};
+        texture->rgba.resize(static_cast<std::size_t>(bytes));
+        if(!input.read(reinterpret_cast<char*>(texture->rgba.data()),static_cast<std::streamsize>(bytes))||
+           input.peek()!=std::char_traits<char>::eof()||!texture->IsValid())return {};
+        return texture;
+    }
     int width=0,height=0,channels=0;
     stbi_uc* pixels=stbi_load(path.c_str(),&width,&height,&channels,STBI_rgb_alpha);
     if(!pixels||width<=0||height<=0){if(pixels)stbi_image_free(pixels);return {};}
@@ -238,7 +257,7 @@ void ProcessPendingImports(State& state) {
         modelPath.swap(state.pendingModelPath);
         texturePath.swap(state.pendingTexturePath);
     }
-    const auto projectRoot=std::filesystem::path(state.scenePath).parent_path();
+    const auto projectRoot=std::filesystem::path(state.projectPath).parent_path();
     if(!modelPath.empty()) {
         if(projectRoot.empty()) {
             state.editor.status="Import failed: open or create a project first.";
