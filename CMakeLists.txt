@@ -164,7 +164,7 @@ if(ANDROID)
     find_library(EGL_LIB EGL REQUIRED)
     find_library(GLES_LIB GLESv3 REQUIRED)
     find_library(OPENSL_ES_LIB OpenSLES REQUIRED)
-    target_link_libraries(gmc_android PRIVATE gmc_core gmc_graphics gmc_audio gmc_imgui
+    target_link_libraries(gmc_android PRIVATE gmc_core gmc_graphics gmc_audio gmc_imgui ktx webp
         ${ANDROID_LIB} ${LOG_LIB} ${EGL_LIB} ${GLES_LIB} ${OPENSL_ES_LIB})
     if(GMC_ENABLE_VULKAN)
         find_library(VULKAN_LIB vulkan)
