@@ -59,10 +59,10 @@ void SetEditorStyle() {
     s.ScrollbarSize = 22.0f;
     s.GrabMinSize = 18.0f;
     // Touch-first sizing: keep controls readable without swallowing the viewport.
-    s.ScaleAllSizes(1.32f);
+    s.ScaleAllSizes(1.48f);
     // Android landscape panels have high pixel density; increase glyph size
     // independently so labels remain legible without making every control huge.
-    ImGui::GetIO().FontGlobalScale = 1.58f;
+    ImGui::GetIO().FontGlobalScale = 2.05f;
 
     // Unreal-inspired dark slate editor palette with restrained blue selection.
     ImVec4* c = s.Colors;
@@ -888,10 +888,10 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImDrawList* draw=ImGui::GetForegroundDrawList();
         draw->AddRectFilled({x,y},{right,y+30.0f},IM_COL32(24,30,39,250));
         draw->AddLine({x,y+29.0f},{right,y+29.0f},IM_COL32(67,81,99,255),1.0f);
-        draw->AddText({x+14.0f,y+8.0f},IM_COL32(239,243,249,255),"SCENE VIEWPORT");
-        draw->AddText({x+190.0f,y+8.0f},IM_COL32(151,166,184,255),"PERSPECTIVE");
-        draw->AddText({x+310.0f,y+8.0f},IM_COL32(151,166,184,255),"LIT");
-        draw->AddText({std::max(x+420.0f,right-170.0f),y+8.0f},IM_COL32(151,166,184,255),"GMC  |  3D");
+        draw->AddText(ImGui::GetFont(),20.0f,{x+14.0f,y+5.0f},IM_COL32(239,243,249,255),"SCENE VIEWPORT");
+        draw->AddText(ImGui::GetFont(),17.0f,{x+210.0f,y+7.0f},IM_COL32(151,166,184,255),"PERSPECTIVE");
+        draw->AddText(ImGui::GetFont(),17.0f,{x+370.0f,y+7.0f},IM_COL32(151,166,184,255),"LIT");
+        draw->AddText(ImGui::GetFont(),17.0f,{std::max(x+470.0f,right-170.0f),y+7.0f},IM_COL32(151,166,184,255),"GMC  |  3D");
     }
 
     // Unreal-style Android workspace: World Outliner | Scene | Details,
