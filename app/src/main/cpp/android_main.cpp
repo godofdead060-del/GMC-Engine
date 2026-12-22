@@ -477,13 +477,47 @@ void android_main(android_app* app) {
                 }else state.editor.status="Texture import failed: unsupported, corrupt, or larger than 64 MiB";
             }
             if(!importedPath.empty()){
+                // Keep imported models inside the active GMC project so scene
+                // references survive when the original Downloads/temporary file
+                // is moved or deleted. GLB embeds its textures, so a single-file
+                // copy preserves this Corvette asset without sidecar handling.
+                std::string modelPath=importedPath;
+                if(state.existingProjectLoaded&&!state.projectPath.empty()){
+                    std::error_code copyError;
+                    const auto assetDirectory=std::filesystem::path(state.projectPath).parent_path()/"Assets"/"Models"/"Vehicles";
+                    std::filesystem::create_directories(assetDirectory,copyError);
+                    if(!copyError){
+                        const auto source=std::filesystem::path(importedPath);
+                        auto destination=assetDirectory/source.filename();
+                        if(std::filesystem::equivalent(source,destination,copyError))copyError.clear();
+                        else{
+                            copyError.clear();
+                            if(std::filesystem::exists(destination,copyError)){
+                                copyError.clear();
+                                const auto stem=source.stem().string();
+                                const auto ext=source.extension().string();
+                                std::uint32_t suffix=1;
+                                do{
+                                    destination=assetDirectory/(stem+"_"+std::to_string(suffix++)+ext);
+                                    copyError.clear();
+                                }while(std::filesystem::exists(destination,copyError)&&!copyError);
+                            }
+                            if(!copyError){
+                                std::filesystem::copy_file(source,destination,
+                                    std::filesystem::copy_options::skip_existing,copyError);
+                                if(!copyError)modelPath=destination.string();
+                            }
+                        }
+                    }
+                    if(copyError)state.editor.status="Could not copy model into project Assets/Models: "+copyError.message();
+                }
                 std::error_code modelSizeError;
-                const auto modelBytes=std::filesystem::file_size(importedPath,modelSizeError);
+                const auto modelBytes=std::filesystem::file_size(modelPath,modelSizeError);
                 if(modelSizeError||modelBytes==0){
                     state.editor.status=modelSizeError?"Cannot read selected model file size":"Selected model file is empty";
                 }else{
                 auto mesh=std::make_shared<gmc::graphics::MeshData>();
-                std::string extension=std::filesystem::path(importedPath).extension().string();
+                std::string extension=std::filesystem::path(modelPath).extension().string();
                 std::transform(extension.begin(),extension.end(),extension.begin(),
                     [](unsigned char c){return static_cast<char>(std::tolower(c));});
                 bool imported=false;
@@ -500,7 +534,7 @@ void android_main(android_app* app) {
                     const auto result=gmc::assets::PlyImporter::Load(importedPath,*mesh);
                     imported=result.success;importError=result.error;triangleCount=result.triangles;
                 }else if(extension==".gltf"||extension==".glb"){
-                    gltfResult=gmc::assets::GltfImporter::Load(importedPath,*mesh);
+                    gltfResult=gmc::assets::GltfImporter::Load(modelPath,*mesh);
                     imported=gltfResult.success;importError=gltfResult.error;triangleCount=gltfResult.triangles;
                 }else importError="Unsupported model format (supported: OBJ, STL, PLY, glTF, GLB)";
                 if(imported){
@@ -510,7 +544,7 @@ void android_main(android_app* app) {
                         state.world.Entities().Add<gmc::scene::MeshRendererComponent>(entity);
                     }
                     auto* component=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
-                    component->meshData=std::move(mesh);component->assetPath=importedPath;
+                    component->meshData=std::move(mesh);component->assetPath=modelPath;
                     if((extension==".gltf"||extension==".glb")&&gltfResult.hasMaterial){
                         component->color=gltfResult.baseColor;
                         component->roughness=gltfResult.roughness;
