@@ -2,6 +2,7 @@
 #include "raymath.h"
 #include "gmc/core/Log.hpp"
 #include "gmc/audio/AudioDevice.hpp"
+#include "gmc/audio/WaveDecoder.hpp"
 #include "gmc/scene/World.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
 #include "gmc/assets/AssetCatalog.hpp"
@@ -16,6 +17,7 @@
 #include <cctype>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -423,6 +425,31 @@ int main() {
                 std::string extension = assetPath.extension().string();
                 std::transform(extension.begin(), extension.end(), extension.begin(),
                     [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (extension == ".wav") {
+                    std::error_code audioError;
+                    const auto byteCount = std::filesystem::file_size(assetPath, audioError);
+                    if (audioError || byteCount == 0 || byteCount > 64u * 1024u * 1024u) {
+                        console.emplace_back("WAV import failed: file is missing, empty or larger than 64 MiB.");
+                        continue;
+                    }
+                    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(byteCount));
+                    std::ifstream stream(assetPath, std::ios::binary);
+                    if (!stream.read(reinterpret_cast<char*>(bytes.data()),
+                                     static_cast<std::streamsize>(bytes.size()))) {
+                        console.emplace_back("WAV import failed: could not read file.");
+                        continue;
+                    }
+                    const auto decoded = gmc::audio::WaveDecoder::Decode(bytes);
+                    if (!decoded) {
+                        console.emplace_back("WAV import failed: " + std::string(decoded.error));
+                        continue;
+                    }
+                    const auto voice = audioDevice.Play(decoded.clip, 1.0f, 0.0f, false);
+                    console.emplace_back(audioDevice.IsRunning() && audioDevice.IsPlaying(voice)
+                        ? "Playing WAV: " + assetPath.filename().string()
+                        : "WAV decoded, but audio output is unavailable.");
+                    continue;
+                }
                 if(extension==".png"||extension==".jpg"||extension==".jpeg"||extension==".bmp"||extension==".tga"){
                     Entity target=world.Entities().Valid(selected)?selected:world.CreateEntity("Sprite");
                     auto* sprite=world.Entities().Get<gmc::scene::SpriteRendererComponent>(target);
