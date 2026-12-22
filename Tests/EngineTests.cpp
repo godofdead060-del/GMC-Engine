@@ -69,6 +69,8 @@ int main(){
     spriteComponent.sprite.sortingLayer=3;
     spriteComponent.texturePath="Assets/textures/ui.rgba";
     world.Entities().Add<gmc::scene::SpriteRendererComponent>(entity,std::move(spriteComponent));
+    gmc::scene::SpotLightComponent spotLight;spotLight.intensity=24.0f;spotLight.range=28.0f;spotLight.innerAngleDegrees=16.0f;spotLight.outerAngleDegrees=27.0f;
+    world.Entities().Add<gmc::scene::SpotLightComponent>(entity,spotLight);
     gmc::graphics::RenderItem renderItem;renderItem.model=world.WorldMatrix(entity);renderItem.color={0.2f,0.4f,0.8f};
     assert(near(renderItem.color.y,0.4f));
     gmc::physics::Aabb a{{0,0,0},{2,2,2}},b{{1,1,1},{3,3,3}},c{{3,3,3},{4,4,4}};
@@ -103,6 +105,9 @@ int main(){
     assert(near(loadedSprite->sprite.size.x,64.0f)&&near(loadedSprite->sprite.size.y,32.0f));
     assert(loadedSprite->sprite.tint.r==120&&loadedSprite->sprite.tint.a==128);
     assert(loadedSprite->sprite.sortingLayer==3&&near(loadedSprite->sprite.source.width,32.0f));
+    const auto* loadedSpot=loaded.Entities().Get<gmc::scene::SpotLightComponent>(gmc::ecs::Entity{entity.index,loaded.Entities().GenerationAt(entity.index)});
+    assert(loadedSpot&&loadedSpot->enabled&&near(loadedSpot->intensity,24.0f)&&near(loadedSpot->range,28.0f));
+    assert(near(loadedSpot->innerAngleDegrees,16.0f)&&near(loadedSpot->outerAngleDegrees,27.0f));
     const auto loadedParent=gmc::ecs::Entity{parent.index,loaded.Entities().GenerationAt(parent.index)};
     const auto loadedChild=gmc::ecs::Entity{child.index,loaded.Entities().GenerationAt(child.index)};
     assert(loaded.Entities().Has<gmc::scene::Parent>(loadedChild));
