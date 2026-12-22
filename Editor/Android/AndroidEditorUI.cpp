@@ -4,6 +4,7 @@
 #include "gmc/scene/MaterialSerializer.hpp"
 #include "gmc/scene/ProjectSerializer.hpp"
 #include "gmc/graphics/Mesh.hpp"
+#include "gmc/graphics/StarterAssets.hpp"
 #include "gmc/graphics/TerrainTools.hpp"
 #include "gmc/assets/ObjImporter.hpp"
 #include "gmc/assets/StlImporter.hpp"
@@ -58,10 +59,10 @@ void SetEditorStyle() {
     s.ScrollbarSize = 22.0f;
     s.GrabMinSize = 18.0f;
     // Touch-first sizing: keep controls readable without swallowing the viewport.
-    s.ScaleAllSizes(1.22f);
+    s.ScaleAllSizes(1.32f);
     // Android landscape panels have high pixel density; increase glyph size
     // independently so labels remain legible without making every control huge.
-    ImGui::GetIO().FontGlobalScale = 1.72f;
+    ImGui::GetIO().FontGlobalScale = 1.95f;
 
     // Unreal-inspired dark slate editor palette with restrained blue selection.
     ImVec4* c = s.Colors;
@@ -324,6 +325,12 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
         if(ImGui::MenuItem("Sphere")){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Sphere created";}
         if(ImGui::MenuItem("Plane")){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Plane created";}
         if(ImGui::MenuItem("Terrain")){auto e=world.CreateEntity("Terrain");scene::MeshRendererComponent m;m.color={0.24f,0.42f,0.20f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Terrain());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Terrain created";}
+        if(ImGui::MenuItem("Oak Tree")){auto e=world.CreateEntity("Oak Tree");scene::MeshRendererComponent m;m.color={0.20f,0.42f,0.16f};m.meshData=std::make_shared<graphics::MeshData>(graphics::StarterAssets::Tree());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Oak tree added";}
+        if(ImGui::MenuItem("Pine Tree")){auto e=world.CreateEntity("Pine Tree");scene::MeshRendererComponent m;m.color={0.12f,0.34f,0.20f};m.meshData=std::make_shared<graphics::MeshData>(graphics::StarterAssets::Pine());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Pine tree added";}
+        if(ImGui::MenuItem("Small House")){auto e=world.CreateEntity("Small House");scene::MeshRendererComponent m;m.color={0.72f,0.57f,0.39f};m.meshData=std::make_shared<graphics::MeshData>(graphics::StarterAssets::House());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="House added";}
+        if(ImGui::MenuItem("Rock")){auto e=world.CreateEntity("Rock");scene::MeshRendererComponent m;m.color={0.38f,0.39f,0.37f};m.meshData=std::make_shared<graphics::MeshData>(graphics::StarterAssets::Rock());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Rock added";}
+        if(ImGui::MenuItem("Street Lamp")){auto e=world.CreateEntity("Street Lamp");scene::MeshRendererComponent m;m.color={0.20f,0.22f,0.25f};m.meshData=std::make_shared<graphics::MeshData>(graphics::StarterAssets::StreetLamp());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Street lamp added";}
+        if(ImGui::MenuItem("Wooden Bench")){auto e=world.CreateEntity("Wooden Bench");scene::MeshRendererComponent m;m.color={0.42f,0.23f,0.10f};m.meshData=std::make_shared<graphics::MeshData>(graphics::StarterAssets::Bench());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Bench added";}
         if(ImGui::MenuItem("Character (Blockout)")){auto e=world.CreateEntity("Character");scene::MeshRendererComponent m;m.color={0.18f,0.48f,0.82f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Character());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Stylized character blockout created";}
         if(ImGui::MenuItem("Car (Blockout)")){auto e=world.CreateEntity("Car");scene::MeshRendererComponent m;m.color={0.82f,0.16f,0.10f};m.metallic=0.55f;m.roughness=0.28f;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Car());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Stylized car blockout created";}
         if(ImGui::MenuItem("Empty Object")){SelectEntity(state,world.CreateEntity("Empty Object"));state.status="Empty object created";}
