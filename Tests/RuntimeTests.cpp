@@ -48,6 +48,7 @@ int main() {
     scene::World world("Runtime test");
     const auto moving = world.CreateEntity("Physics actor");
     const auto animated = world.CreateEntity("Animated actor");
+    const auto graphDriven = world.CreateEntity("Graph-driven actor");
     runtime::GameplayRuntime integrated({0.01, 0.1, 4});
     physics::Body body;
     body.useGravity = false;
@@ -64,6 +65,8 @@ int main() {
     };
     clip.tracks.push_back(track);
     assert(integrated.AddAnimation(world, animated, clip));
+    assert(integrated.AddVisualGraphBinding(world, graphDriven, graph, 4,
+        runtime::TransformChannel::PositionY));
     bool sawInput = false;
     integrated.SetCallbacks({}, [&](scene::World&, double) {
         sawInput = integrated.Input().IsKeyDown(42);
@@ -76,6 +79,8 @@ int main() {
     const auto* animationTransform = world.Entities().Get<scene::TransformComponent>(animated);
     assert(physicsTransform && physicsTransform->value.position.x > 0.0f);
     assert(animationTransform && animationTransform->value.position.x > 0.0f);
+    const auto* graphTransform = world.Entities().Get<scene::TransformComponent>(graphDriven);
+    assert(graphTransform && std::abs(graphTransform->value.position.y - 4.0f) < 1.0e-5f);
     assert(integrated.Stop());
 
     // Imported skeletal clip -> runtime palette -> scene render component.
