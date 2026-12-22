@@ -1,6 +1,7 @@
 #include "gmc/mcp/McpProcess.hpp"
 
 #include <mutex>
+#include <chrono>
 #include <string>
 #include <utility>
 
@@ -13,6 +14,7 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <poll.h>
 #endif
 
 namespace gmc::mcp {
@@ -58,6 +60,10 @@ std::string QuoteArgument(const std::string& value) {
 bool StdioProcess::Start(const std::string& executable, const std::vector<std::string>& arguments) {
     if (!impl_ || executable.empty()) return false;
     Stop();
+#ifndef _WIN32
+    static std::once_flag ignoreSigpipe;
+    std::call_once(ignoreSigpipe, []{ std::signal(SIGPIPE, SIG_IGN); });
+#endif
 #ifdef _WIN32
     SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES),nullptr,TRUE};
     HANDLE childInputRead=nullptr, parentInputWrite=nullptr;
@@ -119,7 +125,20 @@ std::optional<Json> StdioProcess::Request(const Json& request) {
     if(!WriteFile(impl_->input,line.data(),static_cast<DWORD>(line.size()),&written,nullptr)||written!=line.size())return std::nullopt;
     if(!request.contains("id"))return std::nullopt;
     std::string response;
-    for(;;){char ch{};DWORD count=0;if(!ReadFile(impl_->output,&ch,1,&count,nullptr)||count==0)return std::nullopt;if(ch=='\n')break;if(response.size()>=4u*1024u*1024u)return std::nullopt;response.push_back(ch);}
+    const ULONGLONG deadline=GetTickCount64()+30000;
+    for(;;){
+        DWORD available=0;
+        while(available==0){
+            if(GetTickCount64()>=deadline)return std::nullopt;
+            if(!PeekNamedPipe(impl_->output,nullptr,0,nullptr,&available,nullptr))return std::nullopt;
+            if(available==0)Sleep(10);
+        }
+        char ch{};DWORD count=0;
+        if(!ReadFile(impl_->output,&ch,1,&count,nullptr)||count==0)return std::nullopt;
+        if(ch=='\n')break;
+        if(response.size()>=4u*1024u*1024u)return std::nullopt;
+        response.push_back(ch);
+    }
 #else
     std::size_t offset=0;
     while(offset<line.size()){
@@ -129,7 +148,21 @@ std::optional<Json> StdioProcess::Request(const Json& request) {
     }
     if(!request.contains("id"))return std::nullopt;
     std::string response;
-    for(;;){char ch{};const auto count=read(impl_->output,&ch,1);if(count<0){if(errno==EINTR)continue;return std::nullopt;}if(count==0)return std::nullopt;if(ch=='\n')break;if(response.size()>=4u*1024u*1024u)return std::nullopt;response.push_back(ch);}
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
+    for(;;){
+        pollfd descriptor{impl_->output,POLLIN,0};
+        const auto remaining=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-std::chrono::steady_clock::now()).count();
+        if(remaining<=0)return std::nullopt;
+        const int ready=poll(&descriptor,1,static_cast<int>(remaining));
+        if(ready<0){if(errno==EINTR)continue;return std::nullopt;}
+        if(ready==0)return std::nullopt;
+        char ch{};const auto count=read(impl_->output,&ch,1);
+        if(count<0){if(errno==EINTR)continue;return std::nullopt;}
+        if(count==0)return std::nullopt;
+        if(ch=='\n')break;
+        if(response.size()>=4u*1024u*1024u)return std::nullopt;
+        response.push_back(ch);
+    }
 #endif
     try{return Json::parse(response);}catch(...){return std::nullopt;}
 }
