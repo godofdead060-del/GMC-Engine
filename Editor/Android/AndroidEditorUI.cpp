@@ -274,7 +274,6 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
             if(ImGui::MenuItem("Add Sphere",nullptr,false,!state.playing)){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
             if(ImGui::MenuItem("Add Empty",nullptr,false,!state.playing))SelectEntity(state,world.CreateEntity("Empty Object"));
             if(ImGui::MenuItem("Add Character Blockout",nullptr,false,!state.playing)){auto e=world.CreateEntity("Character");scene::MeshRendererComponent m;m.color={0.18f,0.48f,0.82f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Character());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
-            if(ImGui::MenuItem("Add Car Blockout",nullptr,false,!state.playing)){auto e=world.CreateEntity("Car");scene::MeshRendererComponent m;m.color={0.82f,0.16f,0.10f};m.metallic=0.55f;m.roughness=0.28f;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Car());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
             ImGui::EndMenu();
         }
         if(ImGui::BeginMenu("Window")){
@@ -1025,7 +1024,33 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             if(ImGui::Button("WOODEN BENCH",ImVec2(cardWidth,42)))placeStarter("Wooden Bench",{0.42f,0.23f,0.10f},graphics::StarterAssets::Bench());
             if(ImGui::Button("CHARACTER",ImVec2(cardWidth,42)))placeStarter("Character",{0.18f,0.48f,0.82f},graphics::MeshFactory::Character());
             ImGui::SameLine();
-            if(ImGui::Button("CAR",ImVec2(cardWidth,42)))placeStarter("Car",{0.82f,0.16f,0.10f},graphics::MeshFactory::Car());
+            if(ImGui::Button("CORVETTE STINGRAY",ImVec2(cardWidth,42))){
+                if(state.playing){state.status="Stop Play mode before adding a vehicle";}
+                else {
+                    const auto vehiclePath=(std::filesystem::path(projectPath).parent_path()/
+                        "Assets"/"Models"/"Vehicles"/"corvette_stingray.glb").string();
+                    auto vehicleMesh=std::make_shared<graphics::MeshData>();
+                    const auto imported=assets::GltfImporter::Load(vehiclePath,*vehicleMesh);
+                    if(imported.success){
+                        auto entity=world.CreateEntity("Chevrolet Corvette Stingray");
+                        scene::MeshRendererComponent component;
+                        component.assetPath=vehiclePath;
+                        component.meshData=std::move(vehicleMesh);
+                        if(imported.hasMaterial){
+                            component.color=imported.baseColor;
+                            component.roughness=imported.roughness;
+                            component.metallic=imported.metallic;
+                            component.albedoTexture=imported.albedoTexture;
+                            component.texturePath=imported.albedoTexturePath;
+                        }
+                        world.Entities().Add<scene::MeshRendererComponent>(entity,std::move(component));
+                        SelectEntity(state,entity);
+                        state.status="Corvette Stingray added from bundled GLB";
+                    }else{
+                        state.status="Corvette asset is not packaged. Rebuild with the starter-vehicle asset step enabled.";
+                    }
+                }
+            }
             ImGui::Separator();
             ImGui::Text("PRIMITIVES");
             if(ImGui::Button("CUBE",ImVec2(cardWidth,42)))placeStarter("Cube",{0.55f,0.62f,0.72f},graphics::MeshFactory::Cube());
