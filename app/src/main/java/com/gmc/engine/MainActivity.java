@@ -67,6 +67,7 @@ public final class MainActivity extends NativeActivity {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("*/*");
+            intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"model/obj", "model/stl", "model/gltf+json", "model/gltf-binary", "application/octet-stream", "text/plain"});
             startActivityForResult(intent, REQUEST_MODEL);
         });
     }
@@ -146,8 +147,10 @@ public final class MainActivity extends NativeActivity {
             if (!directory.exists() && !directory.mkdirs()) throw new java.io.IOException("Cannot create model asset folder");
             String displayName = getDisplayName(uri).replaceAll("[^A-Za-z0-9._-]", "_");
             String extension = displayName.toLowerCase(java.util.Locale.ROOT);
-            if (!(extension.endsWith(".obj") || extension.endsWith(".stl") || extension.endsWith(".ply"))) {
-                android.util.Log.w("GMC", "Supported model formats: .obj, .stl and .ply. Selected: " + displayName);
+            if (!(extension.endsWith(".obj") || extension.endsWith(".stl") ||
+                    extension.endsWith(".ply") || extension.endsWith(".gltf") ||
+                    extension.endsWith(".glb"))) {
+                android.util.Log.w("GMC", "Supported model formats: .obj, .stl, .ply, .gltf and .glb. Selected: " + displayName);
                 return;
             }
             File destination = new File(directory, System.currentTimeMillis() + "_" + displayName);
