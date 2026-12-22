@@ -15,6 +15,7 @@ public:
     void BeginFrame(const graphics::ClearColor& color) override;
     void Submit(const graphics::RenderItem& item) override;
     void SubmitSprite(const graphics::SpriteRenderItem& item) override;
+    void SetSpotLights(const graphics::SpotLight* lights,std::size_t count) override;
     void SetCamera2D(const graphics::Camera2D& camera) noexcept;
     void EndFrame() override;
     void PresentFrame();
@@ -62,6 +63,16 @@ private:
     unsigned int shadowProgram_{0},shadowFramebuffer_{0},shadowTexture_{0};
     unsigned int skyProgram_{0},skyVao_{0};
     int skySunDirectionLocation_{-1};
+    int spotLightCountLocation_{-1};
+    std::array<int,4> spotPositionLocations_{{-1,-1,-1,-1}};
+    std::array<int,4> spotDirectionLocations_{{-1,-1,-1,-1}};
+    std::array<int,4> spotColorLocations_{{-1,-1,-1,-1}};
+    std::array<int,4> spotIntensityLocations_{{-1,-1,-1,-1}};
+    std::array<int,4> spotRangeLocations_{{-1,-1,-1,-1}};
+    std::array<int,4> spotInnerLocations_{{-1,-1,-1,-1}};
+    std::array<int,4> spotOuterLocations_{{-1,-1,-1,-1}};
+    std::array<graphics::SpotLight,4> spotLights_{};
+    std::size_t spotLightCount_{0};
     unsigned int spriteProgram_{0},spriteVao_{0},spriteVbo_{0};
     int spriteViewportLocation_{-1},spriteCameraLocation_{-1},spriteZoomLocation_{-1};
     int spriteCameraRotationLocation_{-1},spritePositionLocation_{-1},spriteSizeLocation_{-1};
