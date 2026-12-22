@@ -32,11 +32,11 @@ struct EditorState {
     bool scaleSnapEnabled{false};
     float scaleSnap{0.1f};
     math::Vec3 cameraTarget{0.0f, 0.0f, 0.0f};
-    float ambientLight{0.22f};
-    float directionalLight{0.78f};
-    math::Vec3 environmentColor{0.28f,0.34f,0.45f};
-    math::Vec3 environmentGroundColor{0.12f,0.11f,0.10f};
-    float environmentIntensity{0.35f};
+    float ambientLight{0.42f};
+    float directionalLight{1.45f};
+    math::Vec3 environmentColor{0.62f,0.76f,0.95f};
+    math::Vec3 environmentGroundColor{0.28f,0.27f,0.24f};
+    float environmentIntensity{0.9f};
     bool shadowsEnabled{true};
     bool resetRenderResources{false};
     math::Vec3 lightDirection{-0.5f, -1.0f, -0.4f};
