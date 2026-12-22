@@ -1000,6 +1000,14 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                     light.innerAngleDegrees=16.0f;light.outerAngleDegrees=27.0f;
                     world.Entities().Add<scene::SpotLightComponent>(lamp,light);
                     world.SetParent(lamp,state.selected);
+                    const auto lens=world.CreateEntity(std::string(name)+" Lens");
+                    auto* lensTransform=world.Entities().Get<scene::TransformComponent>(lens);
+                    if(lensTransform){lensTransform->value.position={x,0.48f,-2.15f};lensTransform->value.scale={0.16f,0.12f,0.06f};}
+                    scene::MeshRendererComponent lensMesh;
+                    lensMesh.color={1.0f,0.94f,0.72f};lensMesh.roughness=0.12f;lensMesh.metallic=0.0f;
+                    lensMesh.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());
+                    world.Entities().Add<scene::MeshRendererComponent>(lens,std::move(lensMesh));
+                    world.SetParent(lens,state.selected);
                 };
                 addHeadlight("Left Vehicle Headlight",-0.72f);
                 addHeadlight("Right Vehicle Headlight",0.72f);
