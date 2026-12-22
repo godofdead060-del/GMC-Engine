@@ -7,6 +7,7 @@
 #include "gmc/scripting/VisualGraph.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cmath>
 #include <cstddef>
 #include <functional>
