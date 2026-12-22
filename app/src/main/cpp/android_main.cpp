@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cctype>
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <mutex>
 #include <filesystem>
@@ -689,6 +690,21 @@ void android_main(android_app* app) {
             const int viewportHeight=std::max(1,viewportBottom-viewportTop);
             state.renderer.SetSceneViewport(viewportLeft,displayHeight-viewportBottom,
                 std::max(1,static_cast<int>(layout.ViewportWidth())),viewportHeight);
+            std::array<gmc::graphics::SpotLight,4> sceneSpotLights{};
+            std::size_t sceneSpotLightCount=0;
+            for(const auto lightEntity:state.world.Entities().Entities()){
+                const auto* light=state.world.Entities().Get<gmc::scene::SpotLightComponent>(lightEntity);
+                if(!light||!light->enabled||sceneSpotLightCount>=sceneSpotLights.size())continue;
+                const auto world=state.world.WorldMatrix(lightEntity);
+                auto& out=sceneSpotLights[sceneSpotLightCount++];
+                out.position={world.data[12],world.data[13],world.data[14]};
+                out.direction=gmc::math::Vec3{-world.data[8],-world.data[9],-world.data[10]}.normalized();
+                if(out.direction.lengthSquared()<=gmc::math::epsilon)out.direction=light->direction.normalized();
+                out.color=light->color;out.intensity=light->intensity;out.range=light->range;
+                out.innerCos=std::cos(gmc::math::radians(light->innerAngleDegrees));
+                out.outerCos=std::cos(gmc::math::radians(light->outerAngleDegrees));
+            }
+            state.renderer.SetSpotLights(sceneSpotLights.data(),sceneSpotLightCount);
             state.renderer.SetShadowsEnabled(state.editor.shadowsEnabled);
             gmc::graphics::Camera2D camera2D;
             camera2D.viewportSize={layout.ViewportWidth(),layout.ViewportHeight()};
