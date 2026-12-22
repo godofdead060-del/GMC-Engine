@@ -1,8 +1,23 @@
 #include "gmc/mcp/McpProtocol.hpp"
 
 #include <utility>
+#include <istream>
+#include <ostream>
+#include <string>
 
 namespace gmc::mcp {
+
+RequestTransport MakeLineTransport(std::istream& input, std::ostream& output) {
+    return [&input, &output](const Json& request) -> std::optional<Json> {
+        try {
+            output << request.dump() << '\n';
+            output.flush();
+            std::string line;
+            if (!std::getline(input, line)) return std::nullopt;
+            return Json::parse(line);
+        } catch (...) { return std::nullopt; }
+    };
+}
 
 Server::Server(std::string name, std::string version)
     : name_(std::move(name)), version_(std::move(version)) {}
