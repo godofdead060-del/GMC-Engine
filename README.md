@@ -50,6 +50,39 @@ gradle :app:assembleDebug
 
 A successful CI build proves compilation and packaging, not that every feature works on a physical phone. Device verification still requires installing and exercising the APK on supported hardware. Vulkan is currently a capability probe only; there is no Vulkan rendering backend.
 
+## Model Context Protocol (MCP)
+
+GMC includes a JSON-RPC 2.0 MCP protocol library with a server registry, a client core,
+resource listing/reading, tool discovery/calls, and approval gates for destructive tools.
+
+### Workspace MCP server
+
+The host build produces `gmc_mcp_server`. Run it with the desired project directory as
+its working directory and connect an MCP host to its standard input/output using the
+MCP stdio transport. It currently exposes read-only tools:
+
+- `gmc.engine.info` — server and workspace information.
+- `gmc.workspace.list_files` — bounded recursive workspace listing.
+- `gmc.workspace.read_text` — reads workspace text files up to 256 KiB.
+
+The server rejects absolute paths and canonical paths outside its workspace. It does not
+write or delete project files.
+
+### MCP client library
+
+Use `gmc::mcp::Client` with `gmc::mcp::MakeLineTransport(input, output)` when the host
+has launched an MCP stdio subprocess and connected its pipes. The client supports
+initialization, tool/resource discovery, tool calls and resource reads. Process launching,
+connection configuration UI, remote HTTP transport and external-tool permission UI are
+not yet integrated into the Android editor.
+
+### Embedding engine actions
+
+Engine hosts can register tool handlers with `gmc::mcp::Server::RegisterTool`.
+Handlers marked destructive are denied unless the host installs an approval callback.
+The current standalone workspace server is read-only; it is not yet a live scene-control
+endpoint for an already-running editor session.
+
 ## Remaining integration work
 
 - Finish and verify GPU skinning on every renderer, and test imported animated characters with real assets.
