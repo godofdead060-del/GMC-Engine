@@ -606,6 +606,18 @@ void android_main(android_app* app) {
             if(!importedTexturePath.empty()){
                 auto texture=LoadRgbaTextureFile(importedTexturePath);
                 if(texture){
+                    std::string persistentTexturePath=importedTexturePath;
+                    if(state.existingProjectLoaded&&!state.projectPath.empty()){
+                        const auto textureDirectory=std::filesystem::path(state.projectPath).parent_path()/"Assets"/"Textures";
+                        std::error_code copyError;
+                        std::filesystem::create_directories(textureDirectory,copyError);
+                        const auto source=std::filesystem::path(importedTexturePath);
+                        const auto destination=textureDirectory/source.filename();
+                        if(!copyError)std::filesystem::copy_file(source,destination,
+                            std::filesystem::copy_options::overwrite_existing,copyError);
+                        if(!copyError)persistentTexturePath=destination.string();
+                        else state.editor.status="Texture loaded, but project copy failed: "+copyError.message();
+                    }
                     auto entity=state.editor.selected;
                     if(!state.world.Entities().Valid(entity)||!state.world.Entities().Has<gmc::scene::MeshRendererComponent>(entity)){
                         entity=state.world.CreateEntity("Textured Object");
@@ -615,9 +627,10 @@ void android_main(android_app* app) {
                     }
                     auto* component=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
                     component->albedoTexture=std::move(texture);
-                    component->texturePath=importedTexturePath;
+                    component->texturePath=persistentTexturePath;
                     state.editor.selected=entity;
-                    state.editor.status="Texture imported and decoded";
+                    if(state.editor.status.find("project copy failed")==std::string::npos)
+                        state.editor.status="Texture imported and saved into project Assets/Textures";
                 }else state.editor.status="Texture import failed: unsupported, corrupt, or larger than 64 MiB";
             }
             if(!importedPath.empty()){
@@ -628,7 +641,7 @@ void android_main(android_app* app) {
                 std::string modelPath=importedPath;
                 if(state.existingProjectLoaded&&!state.projectPath.empty()){
                     std::error_code copyError;
-                    const auto assetDirectory=std::filesystem::path(state.projectPath).parent_path()/"Assets"/"Models"/"Vehicles";
+                    const auto assetDirectory=std::filesystem::path(state.projectPath).parent_path()/"Assets"/"Models";
                     std::filesystem::create_directories(assetDirectory,copyError);
                     if(!copyError){
                         const auto source=std::filesystem::path(importedPath);
@@ -669,13 +682,13 @@ void android_main(android_app* app) {
                 std::size_t triangleCount=0;
                 gmc::assets::GltfImporter::Result gltfResult;
                 if(extension==".obj"){
-                    const auto result=gmc::assets::ObjImporter::Load(importedPath,*mesh);
+                    const auto result=gmc::assets::ObjImporter::Load(modelPath,*mesh);
                     imported=result.success;importError=result.error;triangleCount=result.triangles;
                 }else if(extension==".stl"){
-                    const auto result=gmc::assets::StlImporter::Load(importedPath,*mesh);
+                    const auto result=gmc::assets::StlImporter::Load(modelPath,*mesh);
                     imported=result.success;importError=result.error;triangleCount=result.triangles;
                 }else if(extension==".ply"){
-                    const auto result=gmc::assets::PlyImporter::Load(importedPath,*mesh);
+                    const auto result=gmc::assets::PlyImporter::Load(modelPath,*mesh);
                     imported=result.success;importError=result.error;triangleCount=result.triangles;
                 }else if(extension==".gltf"||extension==".glb"){
                     gltfResult=gmc::assets::GltfImporter::Load(modelPath,*mesh);
