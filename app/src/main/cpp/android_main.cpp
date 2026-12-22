@@ -688,7 +688,7 @@ void android_main(android_app* app) {
             gmc::graphics::Camera2D camera2D;
             camera2D.viewportSize={layout.ViewportWidth(),layout.ViewportHeight()};
             state.renderer.SetCamera2D(camera2D);
-            state.renderer.BeginFrame({0.025f, 0.04f, 0.075f, 1.0f});
+            state.renderer.BeginFrame({0.30f, 0.48f, 0.68f, 1.0f});
             for (const auto entity : state.world.Entities().Entities()) {
                 const auto* mesh = state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
                 if (!mesh || !mesh->visible) continue;
