@@ -50,10 +50,58 @@ target_include_directories(gmc_assets INTERFACE Engine/Assets/include)
 
 add_library(gmc_input INTERFACE)
 target_include_directories(gmc_input INTERFACE Engine/Input/include)
+
+# Optional image codecs used by the glTF importer. Both libraries are built
+# from pinned upstream releases so Android, Windows and Linux use the same
+# decoding behavior.
+function(gmc_add_image_codecs)
+    include(FetchContent)
+
+    set(KTX_FEATURE_TOOLS OFF CACHE BOOL "" FORCE)
+    set(KTX_FEATURE_DOC OFF CACHE BOOL "" FORCE)
+    set(KTX_FEATURE_STATIC_LIBRARY ON CACHE BOOL "" FORCE)
+    set(KTX_FEATURE_JNI OFF CACHE BOOL "" FORCE)
+    set(KTX_FEATURE_PY OFF CACHE BOOL "" FORCE)
+    set(KTX_FEATURE_TESTS OFF CACHE BOOL "" FORCE)
+    set(KTX_FEATURE_TOOLS_CTS OFF CACHE BOOL "" FORCE)
+    set(KTX_FEATURE_GL_UPLOAD OFF CACHE BOOL "" FORCE)
+    set(KTX_FEATURE_VK_UPLOAD OFF CACHE BOOL "" FORCE)
+    set(KTX_FEATURE_LOADTEST_APPS "" CACHE STRING "" FORCE)
+    set(BASISU_SUPPORT_SSE OFF CACHE BOOL "" FORCE)
+    set(BASISU_SUPPORT_OPENCL OFF CACHE BOOL "" FORCE)
+
+    set(WEBP_BUILD_ANIM_UTILS OFF CACHE BOOL "" FORCE)
+    set(WEBP_BUILD_CWEBP OFF CACHE BOOL "" FORCE)
+    set(WEBP_BUILD_DWEBP OFF CACHE BOOL "" FORCE)
+    set(WEBP_BUILD_GIF2WEBP OFF CACHE BOOL "" FORCE)
+    set(WEBP_BUILD_IMG2WEBP OFF CACHE BOOL "" FORCE)
+    set(WEBP_BUILD_VWEBP OFF CACHE BOOL "" FORCE)
+    set(WEBP_BUILD_WEBPINFO OFF CACHE BOOL "" FORCE)
+    set(WEBP_BUILD_LIBWEBPMUX OFF CACHE BOOL "" FORCE)
+    set(WEBP_BUILD_WEBPMUX OFF CACHE BOOL "" FORCE)
+    set(WEBP_BUILD_EXTRAS OFF CACHE BOOL "" FORCE)
+    set(WEBP_BUILD_FUZZTEST OFF CACHE BOOL "" FORCE)
+    set(WEBP_ENABLE_SIMD OFF CACHE BOOL "" FORCE)
+
+    FetchContent_Declare(gmc_ktx
+        GIT_REPOSITORY https://github.com/KhronosGroup/KTX-Software.git
+        GIT_TAG v4.3.2
+        GIT_SHALLOW TRUE)
+    FetchContent_Declare(gmc_webp
+        GIT_REPOSITORY https://github.com/webmproject/libwebp.git
+        GIT_TAG v1.5.0
+        GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(gmc_ktx gmc_webp)
+
+    if(NOT TARGET ktx OR NOT TARGET webp)
+        message(FATAL_ERROR "GMC image codec dependencies did not create ktx and webp targets")
+    endif()
+endfunction()
 target_include_directories(gmc_input INTERFACE Engine/Input/include)
 
 if(ANDROID)
     include(FetchContent)
+    gmc_add_image_codecs()
     FetchContent_Declare(imgui
         GIT_REPOSITORY https://github.com/ocornut/imgui.git
         GIT_TAG docking
@@ -127,6 +175,7 @@ if(ANDROID)
     endif()
 else()
     if(GMC_BUILD_DESKTOP_EDITOR)
+        gmc_add_image_codecs()
         include(FetchContent)
         set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
         set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
@@ -155,7 +204,7 @@ else()
         target_include_directories(gmc_desktop_gltf_importer PUBLIC
             Engine/Assets/include Engine/Graphics/include Engine/Math/include
             ${gmc_desktop_stb_SOURCE_DIR} ${gmc_desktop_cgltf_SOURCE_DIR})
-        target_link_libraries(gmc_desktop_gltf_importer PUBLIC gmc_graphics gmc_math)
+        target_link_libraries(gmc_desktop_gltf_importer PUBLIC gmc_graphics gmc_math ktx webp)
         target_compile_features(gmc_desktop_gltf_importer PUBLIC cxx_std_23)
         add_executable(gmc_editor Editor/Desktop/main.cpp)
         target_link_libraries(gmc_editor PRIVATE gmc_core gmc_graphics gmc_audio gmc_scene gmc_assets gmc_desktop_gltf_importer raylib)
@@ -180,6 +229,9 @@ else()
         endif()
         add_test(NAME gmc_runtime_tests COMMAND gmc_runtime_tests)
         if(UNIX)
+            if(NOT TARGET ktx OR NOT TARGET webp)
+                gmc_add_image_codecs()
+            endif()
             include(FetchContent)
             FetchContent_Declare(gmc_stb
                 GIT_REPOSITORY https://github.com/nothings/stb.git
@@ -201,7 +253,7 @@ else()
             target_include_directories(gmc_gltf_importer PUBLIC
                 Engine/Assets/include Engine/Graphics/include Engine/Math/include
                 ${gmc_stb_SOURCE_DIR} ${gmc_cgltf_SOURCE_DIR})
-            target_link_libraries(gmc_gltf_importer PUBLIC gmc_graphics gmc_math)
+            target_link_libraries(gmc_gltf_importer PUBLIC gmc_graphics gmc_math ktx webp)
             target_compile_features(gmc_gltf_importer PUBLIC cxx_std_23)
             add_executable(gmc_gltf_asset_tests Tests/GltfAssetIntegrationTests.cpp)
             target_link_libraries(gmc_gltf_asset_tests PRIVATE gmc_gltf_importer gmc_scene)
