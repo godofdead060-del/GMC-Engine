@@ -1023,7 +1023,25 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             if(ImGui::Button("STREET LAMP",ImVec2(cardWidth,42)))placeStarter("Street Lamp",{0.20f,0.22f,0.25f},graphics::StarterAssets::StreetLamp());
             ImGui::SameLine();
             if(ImGui::Button("WOODEN BENCH",ImVec2(cardWidth,42)))placeStarter("Wooden Bench",{0.42f,0.23f,0.10f},graphics::StarterAssets::Bench());
-            ImGui::TextDisabled("Procedural starter meshes • place directly into the active scene");
+            if(ImGui::Button("CHARACTER",ImVec2(cardWidth,42)))placeStarter("Character",{0.18f,0.48f,0.82f},graphics::MeshFactory::Character());
+            ImGui::SameLine();
+            if(ImGui::Button("CAR",ImVec2(cardWidth,42)))placeStarter("Car",{0.82f,0.16f,0.10f},graphics::MeshFactory::Car());
+            ImGui::Separator();
+            ImGui::Text("PRIMITIVES");
+            if(ImGui::Button("CUBE",ImVec2(cardWidth,42)))placeStarter("Cube",{0.55f,0.62f,0.72f},graphics::MeshFactory::Cube());
+            ImGui::SameLine();
+            if(ImGui::Button("SPHERE",ImVec2(cardWidth,42)))placeStarter("Sphere",{0.55f,0.62f,0.72f},graphics::MeshFactory::UvSphere());
+            ImGui::SameLine();
+            if(ImGui::Button("PLANE",ImVec2(cardWidth,42)))placeStarter("Plane",{0.42f,0.48f,0.55f},graphics::MeshFactory::Plane(4,4));
+            if(ImGui::Button("CYLINDER",ImVec2(cardWidth,42)))placeStarter("Cylinder",{0.55f,0.62f,0.72f},graphics::MeshFactory::Cylinder());
+            ImGui::SameLine();
+            if(ImGui::Button("CONE",ImVec2(cardWidth,42)))placeStarter("Cone",{0.55f,0.62f,0.72f},graphics::MeshFactory::Cone());
+            ImGui::SameLine();
+            if(ImGui::Button("CAPSULE",ImVec2(cardWidth,42)))placeStarter("Capsule",{0.55f,0.62f,0.72f},graphics::MeshFactory::Capsule());
+            if(ImGui::Button("TORUS",ImVec2(cardWidth,42)))placeStarter("Torus",{0.55f,0.62f,0.72f},graphics::MeshFactory::Torus());
+            ImGui::SameLine();
+            if(ImGui::Button("PYRAMID",ImVec2(cardWidth,42)))placeStarter("Pyramid",{0.55f,0.62f,0.72f},graphics::MeshFactory::Pyramid());
+            ImGui::TextDisabled("Procedural meshes • tap to place in the active scene");
         }
         ImGui::Separator();
         namespace fs = std::filesystem;
