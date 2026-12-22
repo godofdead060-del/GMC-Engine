@@ -12,6 +12,8 @@ RequestTransport MakeLineTransport(std::istream& input, std::ostream& output) {
         try {
             output << request.dump() << '\n';
             output.flush();
+            // JSON-RPC notifications have no response line.
+            if (!request.contains("id")) return std::nullopt;
             std::string line;
             if (!std::getline(input, line)) return std::nullopt;
             return Json::parse(line);
@@ -131,6 +133,10 @@ std::optional<Json> Client::Initialize() {
     auto result = Request("initialize", Json{{"protocolVersion","2025-03-26"},{"capabilities",Json::object()},
         {"clientInfo",{{"name","GMC Engine MCP Client"},{"version","1.0.0"}}}});
     initialized_ = result.has_value();
+    if (initialized_) {
+        try { (void)transport_(Json{{"jsonrpc","2.0"},{"method","notifications/initialized"}}); }
+        catch (...) { initialized_ = false; return std::nullopt; }
+    }
     return result;
 }
 std::optional<Json> Client::ListTools() { return initialized_ ? Request("tools/list") : std::nullopt; }
