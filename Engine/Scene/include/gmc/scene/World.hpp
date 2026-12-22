@@ -25,6 +25,15 @@ struct MeshRendererComponent {
     float roughness{0.55f};
     float metallic{0.0f};
 };
+struct SpotLightComponent {
+    math::Vec3 direction{0.0f,-0.1f,-1.0f};
+    math::Vec3 color{1.0f,0.92f,0.78f};
+    float intensity{18.0f};
+    float range{22.0f};
+    float innerAngleDegrees{20.0f};
+    float outerAngleDegrees{32.0f};
+    bool enabled{true};
+};
 struct SpriteRendererComponent {
     graphics::Sprite2D sprite{};
     std::shared_ptr<graphics::TextureData> texture{};
