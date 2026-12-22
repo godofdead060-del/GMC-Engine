@@ -15,6 +15,7 @@
 #include "gmc/assets/PlyImporter.hpp"
 #include <jni.h>
 #include <cmath>
+#include <cctype>
 #include <algorithm>
 #include <limits>
 #include <mutex>
