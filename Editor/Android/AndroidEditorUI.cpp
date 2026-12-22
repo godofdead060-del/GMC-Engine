@@ -62,7 +62,7 @@ void SetEditorStyle() {
     s.ScaleAllSizes(1.32f);
     // Android landscape panels have high pixel density; increase glyph size
     // independently so labels remain legible without making every control huge.
-    ImGui::GetIO().FontGlobalScale = 1.38f;
+    ImGui::GetIO().FontGlobalScale = 1.58f;
 
     // Unreal-inspired dark slate editor palette with restrained blue selection.
     ImVec4* c = s.Colors;
@@ -254,9 +254,11 @@ void DrawHistoryControls(::gmc::scene::World& world, EditorState& state) {
     ImGui::EndDisabled();
 }
 void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::string& scenePath,const std::string& projectPath){
-    const float width=ImGui::GetIO().DisplaySize.x;
+    const auto display=ImGui::GetIO().DisplaySize;
+    const AndroidEditorLayout layout(display.x,display.y);
+    const float width=display.x;
     ImGui::SetNextWindowPos({0.0f,0.0f},ImGuiCond_Always);
-    ImGui::SetNextWindowSize({width,40.0f},ImGuiCond_Always);
+    ImGui::SetNextWindowSize({width,layout.menuHeight},ImGuiCond_Always);
     ImGui::Begin("GMC Main Menu",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_MenuBar);
     if(ImGui::BeginMenuBar()){
         if(ImGui::BeginMenu("File")){
@@ -292,9 +294,11 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
     ImGui::End();
 }
 void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath) {
-    const float width=ImGui::GetIO().DisplaySize.x;
-    ImGui::SetNextWindowPos({0,40},ImGuiCond_Always); // Compact Unreal-style menu row above the tool ribbon.
-    ImGui::SetNextWindowSize({width,92},ImGuiCond_Always);
+    const auto display=ImGui::GetIO().DisplaySize;
+    const AndroidEditorLayout layout(display.x,display.y);
+    const float width=display.x;
+    ImGui::SetNextWindowPos({0,layout.toolbarTop},ImGuiCond_Always);
+    ImGui::SetNextWindowSize({width,layout.toolbarHeight},ImGuiCond_Always);
     ImGui::Begin("GMC Toolbar",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollbar);
     const ImVec2 brandOrigin=ImGui::GetCursorScreenPos();
     ImDrawList* brandDraw=ImGui::GetWindowDrawList();
@@ -306,11 +310,11 @@ void DrawToolbar(::gmc::scene::World& world, EditorState& state, const std::stri
     ImGui::Dummy({170.0f,34.0f});
     ImGui::SameLine();
     const float actionsWidth=std::max(120.0f,width-ImGui::GetCursorPosX()-12.0f);
-    ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,54.0f),false,ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::BeginChild("ToolbarActions",ImVec2(actionsWidth,std::max(38.0f,layout.toolbarHeight-8.0f)),false,ImGuiWindowFlags_HorizontalScrollbar);
     auto toolModeButton=[&](const char* label,GizmoMode mode){
         const bool active=state.gizmoMode==mode;
         if(active)ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0.10f,0.38f,0.62f,1.0f));
-        if(ImGui::Button(label,ImVec2(100.0f,46.0f)))state.gizmoMode=mode;
+        if(ImGui::Button(label,ImVec2(100.0f,std::min(46.0f,layout.toolbarHeight-14.0f))))state.gizmoMode=mode;
         if(active)ImGui::PopStyleColor();
     };
     toolModeButton("SELECT / MOVE",GizmoMode::Move);ImGui::SameLine();
@@ -788,8 +792,9 @@ void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float
 void DrawWorkspaceDockspace(const ImVec2& display) {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     const ImGuiID dockspaceId = ImGui::GetID("GMC_Editor_Dockspace_2026");
-    ImGui::SetNextWindowPos(ImVec2(0.0f, 132.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(display.x, std::max(1.0f, display.y - 132.0f)), ImGuiCond_Always);
+    const AndroidEditorLayout layout(display.x,display.y);
+    ImGui::SetNextWindowPos(ImVec2(0.0f, layout.workspaceTop), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(display.x, std::max(1.0f, display.y - layout.workspaceTop)), ImGuiCond_Always);
     ImGui::SetNextWindowViewport(viewport->ID);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
@@ -876,7 +881,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     DrawViewportGrid(state,d);
 
     // Dedicated scene-viewport tab strip, like the Unreal editor viewport header.
-    if(layout.landscape&&!state.touchWorkspace){
+    if(layout.landscape&&!layout.phone&&!state.touchWorkspace){
         const float x=layout.viewportLeft;
         const float y=layout.workspaceTop;
         const float right=layout.viewportRight;
@@ -891,7 +896,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
 
     // Unreal-style Android workspace: World Outliner | Scene | Details,
     // with Content Browser and Output Log sharing the bottom dock.
-    if(d.x>d.y*1.25f && !state.touchWorkspace){
+    if(layout.landscape && !layout.phone && !state.touchWorkspace){
         const float top=layout.workspaceTop;
         const float leftWidth=layout.leftWidth;
         const float rightWidth=layout.detailsWidth;
@@ -1261,7 +1266,8 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         return;
     }
 
-    // Touch-first tabbed workspace is used on phones in both orientations.
+    // Phones always use the touch workspace in both orientations. Desktop-style
+    // side docks are reserved for tablets so the viewport cannot collapse.
     {
         const float dockHeight=layout.bottomHeight;
         ImGui::SetNextWindowPos({0.0f,std::max(layout.workspaceTop,d.y-dockHeight)},ImGuiCond_Always);
