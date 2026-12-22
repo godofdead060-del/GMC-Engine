@@ -70,11 +70,15 @@ write or delete project files.
 
 ### MCP client library
 
-Use `gmc::mcp::Client` with `gmc::mcp::MakeLineTransport(input, output)` when the host
-has launched an MCP stdio subprocess and connected its pipes. The client supports
-initialization, tool/resource discovery, tool calls and resource reads. Process launching,
-connection configuration UI, remote HTTP transport and external-tool permission UI are
-not yet integrated into the Android editor.
+Use `gmc::mcp::StdioProcess` to launch an MCP server executable without invoking a shell,
+then bind `gmc::mcp::Client` to `process.Request`. The process adapter uses stdin/stdout
+JSON-RPC lines, has bounded response waits, and passes executable arguments separately.
+`MakeLineTransport` is also available when the host already owns the pipes.
+
+The client supports initialization, tool/resource discovery, tool calls and resource reads.
+Connection configuration UI, remote Streamable HTTP transport, and external-tool permission
+UI are not yet integrated into the Android editor. Android deployments should use only MCP
+server processes explicitly available within the app's permitted execution environment.
 
 ### Embedding engine actions
 
