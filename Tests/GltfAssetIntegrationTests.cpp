@@ -1,5 +1,7 @@
 #include "gmc/assets/GltfImporter.hpp"
 #include "gmc/animation/AnimationSystem.hpp"
+#include <ktx.h>
+#include <webp/encode.h>
 
 #include <cassert>
 #include <cmath>
@@ -219,6 +221,72 @@ int main(int argc,char** argv) {
                  <<dataUriResult.error<<"\n";
         return 1;
     }
+    // Exercise WebP decoding through an external glTF image URI.
+    const std::array<std::uint8_t,4> codecPixel={32,128,224,255};
+    std::uint8_t* webpBytes=nullptr;
+    const std::size_t webpSize=WebPEncodeLosslessRGBA(
+        codecPixel.data(),1,1,4,&webpBytes);
+    if(webpSize==0||!webpBytes) {
+        std::cerr<<"Could not encode WebP integration fixture\n";
+        return 1;
+    }
+    const auto webpPath=fixtureDir/"texture.webp";
+    {
+        std::ofstream output(webpPath,std::ios::binary);
+        output.write(reinterpret_cast<const char*>(webpBytes),static_cast<std::streamsize>(webpSize));
+    }
+    WebPFree(webpBytes);
+    auto importTextureUri=[&](const std::string& uri,const std::string& fileName) {
+        std::ifstream input(gltfPath);
+        std::string json((std::istreambuf_iterator<char>(input)),std::istreambuf_iterator<char>());
+        const auto at=json.find(externalUri);
+        if(at==std::string::npos)return false;
+        json.replace(at,externalUri.size(),uri);
+        const auto path=fixtureDir/fileName;
+        {std::ofstream output(path);output<<json;}
+        gmc::graphics::MeshData imported;
+        const auto result=gmc::assets::GltfImporter::Load(path,imported);
+        return result.success&&!imported.materials.empty()&&
+               imported.materials[0].albedoTexture&&
+               imported.materials[0].albedoTexture->width==1&&
+               imported.materials[0].albedoTexture->height==1;
+    };
+    if(!importTextureUri("texture.webp","skin_webp.gltf")) {
+        std::cerr<<"WebP image was not decoded from a glTF external URI\n";
+        return 1;
+    }
+
+    // Generate a real KTX2 BasisLZ fixture with libktx, then verify the
+    // importer transcodes it to the engine's RGBA8 texture representation.
+    ktxTextureCreateInfo ktxInfo{};
+    ktxInfo.vkFormat=37; // VK_FORMAT_R8G8B8A8_UNORM
+    ktxInfo.baseWidth=1;
+    ktxInfo.baseHeight=1;
+    ktxInfo.baseDepth=1;
+    ktxInfo.numDimensions=2;
+    ktxInfo.numLevels=1;
+    ktxInfo.numLayers=1;
+    ktxInfo.numFaces=1;
+    ktxTexture2* basisTexture=nullptr;
+    if(ktxTexture2_Create(&ktxInfo,KTX_TEXTURE_CREATE_ALLOC_STORAGE,&basisTexture)!=KTX_SUCCESS||
+       !basisTexture) {
+        std::cerr<<"Could not create KTX2 integration fixture\n";
+        return 1;
+    }
+    const auto setKtxPixels=ktxTexture_SetImageFromMemory(
+        ktxTexture(basisTexture),0,0,0,codecPixel.data(),codecPixel.size());
+    const auto compressKtx= setKtxPixels==KTX_SUCCESS
+        ?ktxTexture2_CompressBasis(basisTexture,128):setKtxPixels;
+    const auto ktxPath=fixtureDir/"texture_basis.ktx2";
+    const auto writeKtx=compressKtx==KTX_SUCCESS
+        ?ktxTexture_WriteToNamedFile(ktxTexture(basisTexture),ktxPath.string().c_str())
+        :compressKtx;
+    ktxTexture_Destroy(ktxTexture(basisTexture));
+    if(writeKtx!=KTX_SUCCESS||!importTextureUri("texture_basis.ktx2","skin_ktx2.gltf")) {
+        std::cerr<<"KTX2 BasisLZ image was not transcoded from a glTF external URI\n";
+        return 1;
+    }
+
     std::filesystem::remove_all(fixtureDir,fixtureError);
 
     gmc::graphics::MeshData character;
