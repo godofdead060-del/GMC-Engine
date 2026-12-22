@@ -1001,6 +1001,31 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SameLine();
         if(ImGui::SmallButton("+ Import Texture"))state.requestTextureImport=true;
         ImGui::Separator();
+        if(ImGui::CollapsingHeader("STARTER CONTENT  |  READY-TO-PLACE ASSETS",ImGuiTreeNodeFlags_DefaultOpen)){
+            auto placeStarter=[&](const char* name,math::Vec3 tint,graphics::MeshData mesh){
+                if(state.playing)return;
+                auto entity=world.CreateEntity(name);
+                scene::MeshRendererComponent component;
+                component.color=tint;
+                component.meshData=std::make_shared<graphics::MeshData>(std::move(mesh));
+                world.Entities().Add<scene::MeshRendererComponent>(entity,std::move(component));
+                SelectEntity(state,entity);
+                state.status=std::string(name)+" added to scene";
+            };
+            const float cardWidth=std::max(118.0f,(ImGui::GetContentRegionAvail().x-18.0f)/3.0f);
+            if(ImGui::Button("OAK TREE",ImVec2(cardWidth,42)))placeStarter("Oak Tree",{0.20f,0.42f,0.16f},graphics::StarterAssets::Tree());
+            ImGui::SameLine();
+            if(ImGui::Button("PINE TREE",ImVec2(cardWidth,42)))placeStarter("Pine Tree",{0.12f,0.34f,0.20f},graphics::StarterAssets::Pine());
+            ImGui::SameLine();
+            if(ImGui::Button("SMALL HOUSE",ImVec2(cardWidth,42)))placeStarter("Small House",{0.72f,0.57f,0.39f},graphics::StarterAssets::House());
+            if(ImGui::Button("ROCK",ImVec2(cardWidth,42)))placeStarter("Rock",{0.38f,0.39f,0.37f},graphics::StarterAssets::Rock());
+            ImGui::SameLine();
+            if(ImGui::Button("STREET LAMP",ImVec2(cardWidth,42)))placeStarter("Street Lamp",{0.20f,0.22f,0.25f},graphics::StarterAssets::StreetLamp());
+            ImGui::SameLine();
+            if(ImGui::Button("WOODEN BENCH",ImVec2(cardWidth,42)))placeStarter("Wooden Bench",{0.42f,0.23f,0.10f},graphics::StarterAssets::Bench());
+            ImGui::TextDisabled("Procedural starter meshes • place directly into the active scene");
+        }
+        ImGui::Separator();
         namespace fs = std::filesystem;
         const fs::path assetsRoot=fs::path(projectPath).parent_path()/"Assets";
         static fs::path currentAssetDirectory;
