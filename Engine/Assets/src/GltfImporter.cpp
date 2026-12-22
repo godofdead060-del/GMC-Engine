@@ -44,6 +44,8 @@
 #define STB_IMAGE_STATIC
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
+#include <ktx.h>
+#include <webp/decode.h>
 
 #include "gmc/assets/GltfImporter.hpp"
 
@@ -57,6 +59,7 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include <fstream>
 
 namespace gmc::assets {
 namespace {
@@ -203,68 +206,150 @@ std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
     graphics::TextureColorSpace colorSpace,
     const std::filesystem::path& modelPath, std::string& resolvedPath) {
     if (!image) return {};
-    int width = 0, height = 0, channels = 0;
-    stbi_uc* pixels = nullptr;
-    std::vector<stbi_uc> decoded;
+
+    constexpr std::size_t kMaxEncodedBytes = 64u * 1024u * 1024u;
+    std::vector<std::uint8_t> encoded;
     if (image->buffer_view) {
-        const auto* bytes = static_cast<const stbi_uc*>(
+        const auto* bytes = static_cast<const std::uint8_t*>(
             cgltf_buffer_view_data(image->buffer_view));
         const auto byteCount = image->buffer_view->size;
-        if (bytes && byteCount > 0 && byteCount <= static_cast<std::size_t>(INT_MAX))
-            pixels = stbi_load_from_memory(bytes, static_cast<int>(byteCount),
-                                           &width, &height, &channels, STBI_rgb_alpha);
+        if (!bytes || byteCount == 0 || byteCount > kMaxEncodedBytes) return {};
+        encoded.assign(bytes, bytes + byteCount);
     } else if (image->uri) {
         const std::string uri = image->uri;
         if (uri.starts_with("data:")) {
             const auto comma = uri.find(',');
-            if (comma != std::string::npos) {
-                const auto metadata=uri.substr(0,comma);
-                bool decodedUri=false;
-                if(metadata.find(";base64")!=std::string::npos) {
-                    decodedUri=DecodeBase64(uri.substr(comma+1),decoded);
-                } else {
-                    std::string raw;
-                    if(DecodeUriComponent(std::string_view(uri).substr(comma+1),raw)) {
-                        decoded.assign(raw.begin(),raw.end());
-                        decodedUri=!decoded.empty();
-                    }
-                }
-                if(decodedUri&&decoded.size()<=static_cast<std::size_t>(INT_MAX))
-                    pixels=stbi_load_from_memory(decoded.data(),static_cast<int>(decoded.size()),
-                                                 &width,&height,&channels,STBI_rgb_alpha);
+            if (comma == std::string::npos) return {};
+            const auto metadata = uri.substr(0, comma);
+            if (metadata.find(";base64") != std::string::npos) {
+                std::vector<stbi_uc> decoded;
+                if (!DecodeBase64(uri.substr(comma + 1), decoded) ||
+                    decoded.size() > kMaxEncodedBytes) return {};
+                encoded.assign(decoded.begin(), decoded.end());
+            } else {
+                std::string raw;
+                if (!DecodeUriComponent(std::string_view(uri).substr(comma + 1), raw) ||
+                    raw.empty() || raw.size() > kMaxEncodedBytes) return {};
+                encoded.assign(raw.begin(), raw.end());
             }
         } else if (!uri.empty()) {
             std::string decodedPath;
-            if(DecodeUriComponent(uri,decodedPath)) {
-                resolvedPath = (modelPath.parent_path() / std::filesystem::path(decodedPath))
-                                   .lexically_normal().string();
-                pixels = stbi_load(resolvedPath.c_str(), &width, &height,
-                                   &channels, STBI_rgb_alpha);
-            }
+            if (!DecodeUriComponent(uri, decodedPath)) return {};
+            resolvedPath = (modelPath.parent_path() / std::filesystem::path(decodedPath))
+                               .lexically_normal().string();
+            std::ifstream stream(resolvedPath, std::ios::binary);
+            if (!stream) return {};
+            stream.seekg(0, std::ios::end);
+            const auto length = stream.tellg();
+            if (length <= 0 || static_cast<std::uint64_t>(length) > kMaxEncodedBytes) return {};
+            encoded.resize(static_cast<std::size_t>(length));
+            stream.seekg(0, std::ios::beg);
+            stream.read(reinterpret_cast<char*>(encoded.data()),
+                        static_cast<std::streamsize>(encoded.size()));
+            if (!stream) return {};
         }
     }
-    if (!pixels) return {};
-    std::shared_ptr<graphics::TextureData> texture;
-    if (width > 0 && height > 0) {
+    if (encoded.empty()) return {};
+
+    int width = 0;
+    int height = 0;
+    std::vector<std::uint8_t> rgba;
+    const auto hasPrefix = [&](std::initializer_list<std::uint8_t> bytes) {
+        return encoded.size() >= bytes.size() &&
+               std::equal(bytes.begin(), bytes.end(), encoded.begin());
+    };
+
+    // WebP images are decoded through libwebp, including images embedded in
+    // GLB bufferViews and data URIs.
+    const bool isWebP = encoded.size() >= 12 &&
+        encoded[0] == 'R' && encoded[1] == 'I' && encoded[2] == 'F' &&
+        encoded[3] == 'F' && encoded[8] == 'W' && encoded[9] == 'E' &&
+        encoded[10] == 'B' && encoded[11] == 'P';
+    if (isWebP) {
+        std::uint8_t* pixels = WebPDecodeRGBA(encoded.data(), encoded.size(), &width, &height);
+        if (!pixels) return {};
         const std::uint64_t byteCount = static_cast<std::uint64_t>(width) *
                                         static_cast<std::uint64_t>(height) * 4u;
-        if (byteCount > 0 && byteCount <= 64ull * 1024ull * 1024ull) {
-            auto candidate = std::make_shared<graphics::TextureData>();
-            candidate->width = static_cast<std::uint32_t>(width);
-            candidate->height = static_cast<std::uint32_t>(height);
-            candidate->colorSpace=colorSpace;
-            if(sampler) {
-                candidate->wrapS=ConvertWrap(sampler->wrap_s);
-                candidate->wrapT=ConvertWrap(sampler->wrap_t);
-                candidate->minFilter=ConvertFilter(sampler->min_filter);
-                candidate->magFilter=ConvertFilter(sampler->mag_filter);
+        if (width > 0 && height > 0 && byteCount <= kMaxEncodedBytes)
+            rgba.assign(pixels, pixels + static_cast<std::size_t>(byteCount));
+        WebPFree(pixels);
+    } else {
+        // KTX2 supports both ordinary KTX2 payloads and Basis Universal
+        // ETC1S/UASTC payloads. Basis data is transcoded to portable RGBA8
+        // because the current runtime texture object stores RGBA pixels.
+        static constexpr std::array<std::uint8_t, 12> kKtx2Identifier = {
+            0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A
+        };
+        const bool isKtx2 = hasPrefix(kKtx2Identifier);
+        if (isKtx2) {
+            ktxTexture2* ktx = nullptr;
+            const auto createResult = ktxTexture2_CreateFromMemory(
+                encoded.data(), encoded.size(), KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &ktx);
+            if (createResult != KTX_SUCCESS || !ktx) return {};
+            auto* base = ktxTexture(ktx);
+            bool decodedKtx = false;
+            if (base->baseWidth > 0 && base->baseHeight > 0 &&
+                base->baseDepth <= 1 && base->numDimensions == 2 &&
+                base->numLayers == 1 && base->numFaces == 1 &&
+                base->baseWidth <= 8192 && base->baseHeight <= 8192) {
+                KTX_error_code transcodeResult = KTX_SUCCESS;
+                if (ktxTexture_NeedsTranscoding(base))
+                    transcodeResult = ktxTexture2_TranscodeBasis(ktx, KTX_TTF_RGBA32, 0);
+                if (transcodeResult == KTX_SUCCESS) {
+                    ktx_size_t imageOffset = 0;
+                    if (ktxTexture_GetImageOffset(base, 0, 0, 0, &imageOffset) == KTX_SUCCESS &&
+                        base->pData && imageOffset < base->dataSize) {
+                        const std::uint64_t byteCount =
+                            static_cast<std::uint64_t>(base->baseWidth) * base->baseHeight * 4u;
+                        // RGBA8 UNORM/SRGB and BGRA8 UNORM/SRGB are directly
+                        // representable by TextureData. Other native GPU block
+                        // formats are rejected instead of being misread as RGBA.
+                        const bool rgbaFormat = ktx->vkFormat == 37u || ktx->vkFormat == 43u;
+                        const bool bgraFormat = ktx->vkFormat == 44u || ktx->vkFormat == 50u;
+                        if ((rgbaFormat || bgraFormat) && byteCount <= kMaxEncodedBytes &&
+                            imageOffset + byteCount <= base->dataSize) {
+                            const auto* pixels = base->pData + imageOffset;
+                            rgba.assign(pixels, pixels + static_cast<std::size_t>(byteCount));
+                            if (bgraFormat) {
+                                for (std::size_t i = 0; i < rgba.size(); i += 4)
+                                    std::swap(rgba[i], rgba[i + 2]);
+                            }
+                            width = static_cast<int>(base->baseWidth);
+                            height = static_cast<int>(base->baseHeight);
+                            decodedKtx = true;
+                        }
+                    }
+                }
             }
-            candidate->rgba.assign(pixels, pixels + static_cast<std::size_t>(byteCount));
-            if (candidate->IsValid()) texture = std::move(candidate);
+            ktxTexture_Destroy(base);
+            if (!decodedKtx) return {};
+        } else if (encoded.size() <= static_cast<std::size_t>(INT_MAX)) {
+            int channels = 0;
+            stbi_uc* pixels = stbi_load_from_memory(
+                encoded.data(), static_cast<int>(encoded.size()),
+                &width, &height, &channels, STBI_rgb_alpha);
+            if (!pixels) return {};
+            const std::uint64_t byteCount = static_cast<std::uint64_t>(width) *
+                                            static_cast<std::uint64_t>(height) * 4u;
+            if (width > 0 && height > 0 && byteCount <= kMaxEncodedBytes)
+                rgba.assign(pixels, pixels + static_cast<std::size_t>(byteCount));
+            stbi_image_free(pixels);
         }
     }
-    stbi_image_free(pixels);
-    return texture;
+
+    if (width <= 0 || height <= 0 || rgba.empty()) return {};
+    auto texture = std::make_shared<graphics::TextureData>();
+    texture->width = static_cast<std::uint32_t>(width);
+    texture->height = static_cast<std::uint32_t>(height);
+    texture->colorSpace = colorSpace;
+    if (sampler) {
+        texture->wrapS = ConvertWrap(sampler->wrap_s);
+        texture->wrapT = ConvertWrap(sampler->wrap_t);
+        texture->minFilter = ConvertFilter(sampler->min_filter);
+        texture->magFilter = ConvertFilter(sampler->mag_filter);
+    }
+    texture->rgba = std::move(rgba);
+    return texture->IsValid() ? texture : std::shared_ptr<graphics::TextureData>{};
 }
 
 bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
