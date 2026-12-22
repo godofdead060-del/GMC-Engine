@@ -275,6 +275,7 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
             if(ImGui::MenuItem("Add Cube",nullptr,false,!state.playing)){auto e=world.CreateEntity("Cube");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Cube());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
             if(ImGui::MenuItem("Add Sphere",nullptr,false,!state.playing)){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
             if(ImGui::MenuItem("Add Empty",nullptr,false,!state.playing))SelectEntity(state,world.CreateEntity("Empty Object"));
+            if(ImGui::MenuItem("Add Spot Light",nullptr,false,!state.playing)){auto e=world.CreateEntity("Spot Light");world.Entities().Add<scene::SpotLightComponent>(e);SelectEntity(state,e);state.status="Spot light added. Adjust its position, rotation and beam settings in Details."; }
             if(ImGui::MenuItem("Add Character Blockout",nullptr,false,!state.playing)){auto e=world.CreateEntity("Character");scene::MeshRendererComponent m;m.color={0.18f,0.48f,0.82f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Character());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
             ImGui::EndMenu();
         }
@@ -988,6 +989,31 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 ImGui::Checkbox("Enabled",&mesh->visible);
                 DrawMaterialEditor(*mesh,projectPath,&state.status);
                 DrawTerrainBrush(state,mesh);
+            }
+            if(mesh&&ImGui::Button("ADD VEHICLE HEADLIGHT PAIR",ImVec2(-1.0f,42.0f))){
+                auto addHeadlight=[&](const char* name,float x){
+                    const auto lamp=world.CreateEntity(name);
+                    auto* lampTransform=world.Entities().Get<scene::TransformComponent>(lamp);
+                    if(lampTransform)lampTransform->value.position={x,0.48f,-2.15f};
+                    scene::SpotLightComponent light;
+                    light.color={1.0f,0.94f,0.78f};light.intensity=24.0f;light.range=28.0f;
+                    light.innerAngleDegrees=16.0f;light.outerAngleDegrees=27.0f;
+                    world.Entities().Add<scene::SpotLightComponent>(lamp,light);
+                    world.SetParent(lamp,state.selected);
+                };
+                addHeadlight("Left Vehicle Headlight",-0.72f);
+                addHeadlight("Right Vehicle Headlight",0.72f);
+                state.status="Two adjustable spotlights added as children of the selected vehicle. Check their direction and placement in the viewport.";
+            }
+            if(auto* light=world.Entities().Get<scene::SpotLightComponent>(state.selected)){
+                ImGui::Separator();ImGui::Text("Spot Light");
+                ImGui::Checkbox("Light Enabled",&light->enabled);
+                ImGui::ColorEdit3("Light Colour",&light->color.x);
+                ImGui::DragFloat("Intensity",&light->intensity,0.5f,0.0f,100.0f);
+                ImGui::DragFloat("Range",&light->range,0.25f,0.1f,150.0f);
+                ImGui::SliderFloat("Inner Cone",&light->innerAngleDegrees,1.0f,85.0f);
+                ImGui::SliderFloat("Outer Cone",&light->outerAngleDegrees,light->innerAngleDegrees,89.0f);
+                ImGui::TextDisabled("Aim the light with the object's Rotation controls above.");
             }
             ImGui::EndDisabled();
             DrawHistoryControls(world,state);
