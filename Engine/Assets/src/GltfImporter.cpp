@@ -56,6 +56,7 @@
 #include <cstdint>
 #include <climits>
 #include <limits>
+#include <new>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -422,6 +423,13 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
             error = "glTF primitive contains no complete triangles";
             return false;
         }
+        constexpr std::size_t kMaxVertices = 750000;
+        constexpr std::size_t kMaxIndices = 2500000;
+        if (static_cast<std::uintmax_t>(positions->count) > kMaxVertices - destination.vertices.size() ||
+            static_cast<std::uintmax_t>(indexCount) > kMaxIndices - destination.indices.size()) {
+            error = "Model exceeds GMC Android limits (750,000 vertices / 2,500,000 indices)";
+            return false;
+        }
 
         if (skin) {
             if (skin->joints_count == 0 || skin->joints_count > 128) {
@@ -682,6 +690,14 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
 
 GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
                                         graphics::MeshData& output) {
+    try {
+    constexpr std::uintmax_t kMaxModelFileBytes = 128u * 1024u * 1024u;
+    constexpr std::uintmax_t kMaxReferencedBufferBytes = 192u * 1024u * 1024u;
+    std::error_code fileError;
+    const auto fileBytes = std::filesystem::file_size(path, fileError);
+    if (fileError || fileBytes == 0 || fileBytes > kMaxModelFileBytes)
+        return {false, fileError ? "Cannot read model file size" : "Model file is empty or exceeds the 128 MiB mobile import limit"};
+
     cgltf_options options{};
     cgltf_data* data = nullptr;
     const std::string filename = path.string();
@@ -693,6 +709,13 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
         ~DataGuard() { if (value) cgltf_free(value); }
     } guard{data};
 
+    std::uintmax_t referencedBufferBytes = 0;
+    for (cgltf_size i = 0; i < data->buffers_count; ++i) {
+        const auto bufferBytes = static_cast<std::uintmax_t>(data->buffers[i].size);
+        if (bufferBytes > kMaxReferencedBufferBytes - referencedBufferBytes)
+            return {false, "glTF buffers exceed the 192 MiB mobile import memory limit"};
+        referencedBufferBytes += bufferBytes;
+    }
     if (cgltf_load_buffers(&options, data, filename.c_str()) != cgltf_result_success)
         return {false, "Could not load glTF buffers; check external .bin files"};
 
@@ -841,6 +864,11 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
     }
     output = std::move(candidate);
     return result;
+    } catch (const std::bad_alloc&) {
+        return {false, "Not enough memory to import this model. Try a smaller or lower-poly GLB."};
+    } catch (...) {
+        return {false, "Unexpected error while importing the glTF/GLB model."};
+    }
 }
 
 } // namespace gmc::assets
