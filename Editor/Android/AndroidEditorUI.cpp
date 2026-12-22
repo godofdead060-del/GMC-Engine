@@ -881,7 +881,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     DrawViewportGrid(state,d);
 
     // Dedicated scene-viewport tab strip, like the Unreal editor viewport header.
-    if(layout.landscape&&!layout.phone&&!state.touchWorkspace){
+    if(layout.landscape&&!state.touchWorkspace){
         const float x=layout.viewportLeft;
         const float y=layout.workspaceTop;
         const float right=layout.viewportRight;
@@ -896,7 +896,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
 
     // Unreal-style Android workspace: World Outliner | Scene | Details,
     // with Content Browser and Output Log sharing the bottom dock.
-    if(layout.landscape && !layout.phone && !state.touchWorkspace){
+    if(layout.landscape && !state.touchWorkspace){
         const float top=layout.workspaceTop;
         const float leftWidth=layout.leftWidth;
         const float rightWidth=layout.detailsWidth;
