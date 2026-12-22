@@ -101,7 +101,8 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "uniform float uNormalScale;uniform float uOcclusionStrength;uniform vec3 uEmissiveFactor;\n"
         "uniform vec2 uAlbedoUvOffset,uAlbedoUvScale,uMrUvOffset,uMrUvScale,uNormalUvOffset,uNormalUvScale,uAoUvOffset,uAoUvScale,uEmissiveUvOffset,uEmissiveUvScale;uniform float uAlbedoUvRotation,uMrUvRotation,uNormalUvRotation,uAoUvRotation,uEmissiveUvRotation;\n"
         "uniform int uAlbedoUvSet,uMrUvSet,uNormalUvSet,uAoUvSet,uEmissiveUvSet;\n"
-        "uniform sampler2D uShadowMap;uniform int uShadowsEnabled;uniform vec3 uCameraPosition;out vec4 outColor;\n"
+        "uniform sampler2D uShadowMap;uniform int uShadowsEnabled;uniform vec3 uCameraPosition;\n"
+        "struct SpotLight{vec3 position;vec3 direction;vec3 color;float intensity;float range;float innerCos;float outerCos;};uniform SpotLight uSpotLights[4];uniform int uSpotLightCount;out vec4 outColor;\n"
         "float DistributionGGX(vec3 N,vec3 H,float roughness){float a=roughness*roughness;float a2=a*a;float NdotH=max(dot(N,H),0.0);float NdotH2=NdotH*NdotH;float d=NdotH2*(a2-1.0)+1.0;return a2/max(3.14159265*d*d,0.000001);}"
         "float GeometrySchlickGGX(float NdotV,float roughness){float r=roughness+1.0;float k=(r*r)/8.0;return NdotV/max(NdotV*(1.0-k)+k,0.000001);}"
         "float GeometrySmith(vec3 N,vec3 V,vec3 L,float roughness){return GeometrySchlickGGX(max(dot(N,V),0.0),roughness)*GeometrySchlickGGX(max(dot(N,L),0.0),roughness);}"
@@ -119,7 +120,7 @@ bool AndroidEglRenderer::CreateScenePipeline() {
         "if(uShadowsEnabled==1){vec3 p=vShadowCoord.xyz/vShadowCoord.w;p=p*0.5+0.5;"
         "if(p.x>=0.0&&p.x<=1.0&&p.y>=0.0&&p.y<=1.0&&p.z>=0.0&&p.z<=1.0){float closest=texture(uShadowMap,p.xy).r;"
         "float bias=max(0.0018*(1.0-dot(n,l)),0.00035);vec2 texel=1.0/vec2(textureSize(uShadowMap,0));float shadow=0.0;for(int y=-1;y<=1;++y)for(int x=-1;x<=1;++x){float closest=texture(uShadowMap,p.xy+vec2(x,y)*texel).r;shadow+=(p.z-bias>closest)?1.0:0.0;}visibility=1.0-(shadow/9.0)*0.58;}}"
-        "vec3 direct=(kD*base/3.14159265+specular)*uLightIntensity*NdotL*visibility;"
+        "vec3 direct=(kD*base/3.14159265+specular)*uLightIntensity*NdotL*visibility;vec3 spotContribution=vec3(0.0);for(int i=0;i<4;++i){if(i<uSpotLightCount){vec3 toSurface=vWorldPosition-uSpotLights[i].position;float distanceToLight=length(toSurface);vec3 fromLight=toSurface/max(distanceToLight,0.0001);float cone=smoothstep(uSpotLights[i].outerCos,uSpotLights[i].innerCos,dot(fromLight,normalize(uSpotLights[i].direction)));float attenuation=pow(clamp(1.0-distanceToLight/max(uSpotLights[i].range,0.001),0.0,1.0),2.0);float diffuse=max(dot(n,-fromLight),0.0);spotContribution+=base*uSpotLights[i].color*uSpotLights[i].intensity*diffuse*cone*attenuation;}}"
         "vec3 envDiffuse=mix(uEnvironmentGroundColor,uEnvironmentColor,clamp(n.y*0.5+0.5,0.0,1.0));vec3 reflected=reflect(-v,n);vec3 envReflection=mix((uEnvironmentColor+uEnvironmentGroundColor)*0.5,mix(uEnvironmentGroundColor,uEnvironmentColor,clamp(reflected.y*0.5+0.5,0.0,1.0)),1.0-roughness*0.85);float ao=1.0;if(uHasOcclusion==1)ao=mix(1.0,texture(uOcclusionTexture,ApplyUv(uAoUvSet,uAoUvOffset,uAoUvScale,uAoUvRotation)).r,uOcclusionStrength);vec3 emissive=uHasEmissive==1?texture(uEmissiveTexture,ApplyUv(uEmissiveUvSet,uEmissiveUvOffset,uEmissiveUvScale,uEmissiveUvRotation)).rgb*uEmissiveFactor:vec3(0.0);vec3 ambient=(base*envDiffuse*uAmbient*(1.0-metallic)+F*envReflection*uEnvironmentIntensity*(1.0-roughness*0.65))*ao;vec3 mapped=direct+ambient+emissive;mapped=mapped/(mapped+vec3(1.0));"
         "mapped=pow(max(mapped,vec3(0.0)),vec3(1.0/2.2));outColor=vec4(mapped,1.0);}\n";
 
@@ -192,6 +193,8 @@ bool AndroidEglRenderer::CreateScenePipeline() {
     shadowMapLocation_=glGetUniformLocation(program_,"uShadowMap");
     shadowsEnabledLocation_=glGetUniformLocation(program_,"uShadowsEnabled");
     cameraPositionLocation_=glGetUniformLocation(program_,"uCameraPosition");
+    spotLightCountLocation_=glGetUniformLocation(program_,"uSpotLightCount");
+    for(std::size_t i=0;i<4;++i){const std::string base="uSpotLights["+std::to_string(i)+"].";spotPositionLocations_[i]=glGetUniformLocation(program_,(base+"position").c_str());spotDirectionLocations_[i]=glGetUniformLocation(program_,(base+"direction").c_str());spotColorLocations_[i]=glGetUniformLocation(program_,(base+"color").c_str());spotIntensityLocations_[i]=glGetUniformLocation(program_,(base+"intensity").c_str());spotRangeLocations_[i]=glGetUniformLocation(program_,(base+"range").c_str());spotInnerLocations_[i]=glGetUniformLocation(program_,(base+"innerCos").c_str());spotOuterLocations_[i]=glGetUniformLocation(program_,(base+"outerCos").c_str());}
     skinningEnabledLocation_=glGetUniformLocation(program_,"uSkinningEnabled");
     const GLuint skinBlock=glGetUniformBlockIndex(program_,"SkinPalette");
     if(skinBlock!=GL_INVALID_INDEX)glUniformBlockBinding(program_,skinBlock,0);
@@ -535,6 +538,8 @@ void AndroidEglRenderer::DrawScene() {
     if(lightSpaceLocation_>=0)glUniformMatrix4fv(lightSpaceLocation_,1,GL_FALSE,lightSpace.data.data());
     if(shadowsEnabledLocation_>=0)glUniform1i(shadowsEnabledLocation_,(shadowsEnabled_&&shadowTexture_)?1:0);
     if(cameraPositionLocation_>=0)glUniform3f(cameraPositionLocation_,cameraPosition_.x,cameraPosition_.y,cameraPosition_.z);
+    if(spotLightCountLocation_>=0)glUniform1i(spotLightCountLocation_,static_cast<GLint>(spotLightCount_));
+    for(std::size_t i=0;i<spotLightCount_;++i){const auto& light=spotLights_[i];if(spotPositionLocations_[i]>=0)glUniform3f(spotPositionLocations_[i],light.position.x,light.position.y,light.position.z);if(spotDirectionLocations_[i]>=0)glUniform3f(spotDirectionLocations_[i],light.direction.x,light.direction.y,light.direction.z);if(spotColorLocations_[i]>=0)glUniform3f(spotColorLocations_[i],light.color.x,light.color.y,light.color.z);if(spotIntensityLocations_[i]>=0)glUniform1f(spotIntensityLocations_[i],light.intensity);if(spotRangeLocations_[i]>=0)glUniform1f(spotRangeLocations_[i],light.range);if(spotInnerLocations_[i]>=0)glUniform1f(spotInnerLocations_[i],light.innerCos);if(spotOuterLocations_[i]>=0)glUniform1f(spotOuterLocations_[i],light.outerCos);}
     if(shadowMapLocation_>=0)glUniform1i(shadowMapLocation_,1);
     glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,shadowTexture_);glActiveTexture(GL_TEXTURE0);glBindVertexArray(vao_);
     for(const auto& item:submitted_){
@@ -697,6 +702,11 @@ void AndroidEglRenderer::SetLighting(float ambient, float intensity, math::Vec3 
     ambient_ = math::clamp(ambient, 0.0f, 1.0f);
     lightIntensity_ = math::clamp(intensity, 0.0f, 2.0f);
     lightDirection_ = direction.lengthSquared()>math::epsilon?direction.normalized():math::Vec3{-0.5f,-1.0f,-0.4f}.normalized();
+}
+
+void AndroidEglRenderer::SetSpotLights(const graphics::SpotLight* lights,std::size_t count) {
+    spotLightCount_=lights?std::min<std::size_t>(count,spotLights_.size()):0;
+    for(std::size_t i=0;i<spotLightCount_;++i)spotLights_[i]=lights[i];
 }
 
 void AndroidEglRenderer::SetEnvironmentLighting(math::Vec3 color,float intensity) noexcept {
