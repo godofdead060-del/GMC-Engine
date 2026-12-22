@@ -700,11 +700,10 @@ void DrawViewportControls(::gmc::scene::World& world,EditorState& state,float w,
     const AndroidEditorLayout layout(w,h,state.hierarchyWidthRatio,state.inspectorWidthRatio,state.bottomPanelHeightRatio);
     const float left=layout.viewportLeft+12.0f;
     ImGui::SetNextWindowPos({left,layout.viewportTop+12.0f},ImGuiCond_Once);
-    ImGui::SetNextWindowSize({std::max(220.0f,std::min(310.0f,layout.ViewportWidth()-24.0f)),48},ImGuiCond_Once);
-    ImGui::SetNextWindowCollapsed(true,ImGuiCond_Once);
+    ImGui::SetNextWindowSize({std::max(260.0f,std::min(340.0f,layout.ViewportWidth()-24.0f)),420.0f},ImGuiCond_Once);
+    ImGui::SetNextWindowCollapsed(false,ImGuiCond_Once);
     ImGui::SetNextWindowBgAlpha(0.88f);
-    // Keep the scene viewport clear by default. Camera and lighting controls are
-    // available on demand instead of permanently covering the 3D view.
+    // Show lighting controls on first launch so sunlight and environment settings are discoverable.
     ImGui::SetNextWindowSizeConstraints({220,120},{640,760});
     ImGui::Begin("Camera & Lighting",nullptr,ImGuiWindowFlags_None);
     ImGui::TextDisabled("3D VIEWPORT CONTROLS");
