@@ -1272,7 +1272,9 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         const float dockHeight=layout.bottomHeight;
         ImGui::SetNextWindowPos({0.0f,std::max(layout.workspaceTop,d.y-dockHeight)},ImGuiCond_Always);
         ImGui::SetNextWindowSize({d.x,dockHeight},ImGuiCond_Always);
-        ImGui::SetNextWindowSizeConstraints({d.x,220.0f},{d.x,std::max(220.0f,d.y-layout.workspaceTop)});
+        const float minimumDockHeight=std::min(220.0f,dockHeight);
+        ImGui::SetNextWindowSizeConstraints({d.x,minimumDockHeight},
+            {d.x,std::max(minimumDockHeight,d.y-layout.workspaceTop)});
         ImGui::Begin("Mobile Workspace",nullptr,ImGuiWindowFlags_NoCollapse);
         const char* tabs[]={"OUTLINER","INSPECTOR","ASSETS","VIEW","PROFILER","CONSOLE"};
         const float tabWidth=std::max(72.0f,(d.x-30.0f)/6.0f);
