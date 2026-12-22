@@ -444,10 +444,14 @@ int main() {
                         console.emplace_back("WAV import failed: " + std::string(decoded.error));
                         continue;
                     }
+                    if (!audioDevice.IsRunning()) {
+                        console.emplace_back("WAV decoded, but this platform has no active audio output.");
+                        continue;
+                    }
                     const auto voice = audioDevice.Play(decoded.clip, 1.0f, 0.0f, false);
-                    console.emplace_back(audioDevice.IsRunning() && audioDevice.IsPlaying(voice)
+                    console.emplace_back(voice.generation != 0
                         ? "Playing WAV: " + assetPath.filename().string()
-                        : "WAV decoded, but audio output is unavailable.");
+                        : "WAV decoded, but playback could not start.");
                     continue;
                 }
                 if(extension==".png"||extension==".jpg"||extension==".jpeg"||extension==".bmp"||extension==".tga"){
