@@ -31,12 +31,12 @@ struct AndroidEditorLayout {
             // Compact, three-dock editor on a phone held horizontally:
             // Outliner | large Scene View | Details, with an asset/output dock.
             // Dimensions are intentionally bounded for an 800-900 px display.
-            menuHeight = 34.0f;
-            toolbarHeight = 54.0f;
+            menuHeight = 46.0f;
+            toolbarHeight = 68.0f;
             workspaceTop = menuHeight + toolbarHeight;
-            leftWidth = std::clamp(width * 0.17f, 132.0f, 164.0f);
-            detailsWidth = std::clamp(width * 0.21f, 164.0f, 196.0f);
-            bottomHeight = std::clamp(height * 0.25f, 88.0f, 108.0f);
+            leftWidth = std::clamp(width * 0.19f, 150.0f, 182.0f);
+            detailsWidth = std::clamp(width * 0.23f, 180.0f, 218.0f);
+            bottomHeight = std::clamp(height * 0.27f, 96.0f, 116.0f);
         } else if (phone) {
             // Portrait remains touch-first: full-width scene with tabbed tools.
             menuHeight = 34.0f;
