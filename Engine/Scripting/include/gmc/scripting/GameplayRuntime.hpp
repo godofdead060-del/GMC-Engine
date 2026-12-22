@@ -4,6 +4,7 @@
 #include "gmc/animation/AnimationSystem.hpp"
 #include "gmc/physics/PhysicsWorld.hpp"
 #include "gmc/input/InputState.hpp"
+#include "gmc/scripting/VisualGraph.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,10 @@
 namespace gmc::runtime {
 
 enum class State { Stopped, Running, Paused };
+
+enum class TransformChannel : std::uint8_t {
+    PositionX, PositionY, PositionZ, ScaleX, ScaleY, ScaleZ
+};
 
 struct RuntimeConfig {
     double fixedStepSeconds{1.0 / 60.0};
@@ -94,6 +99,21 @@ public:
         return true;
     }
 
+    // Bind a numeric visual graph output to one transform channel. The graph is
+    // copied so its lifetime is independent from the editor document that created it.
+    bool AddVisualGraphBinding(scene::World& world, ecs::Entity entity,
+                               const scripting::VisualGraph& graph,
+                               std::uint32_t outputNode, TransformChannel channel) {
+        if (state_ != State::Stopped || (configuredWorld_ && configuredWorld_ != &world) ||
+            !world.Entities().Valid(entity) ||
+            !world.Entities().Get<scene::TransformComponent>(entity)) return false;
+        float initialValue = 0.0f;
+        if (!graph.Evaluate(outputNode, initialValue)) return false;
+        configuredWorld_ = &world;
+        graphBindings_.push_back({entity, graph, outputNode, channel});
+        return true;
+    }
+
     void QueueInput(input::Event event) { inputQueue_.Push(std::move(event)); }
     [[nodiscard]] const input::InputState& Input() const noexcept { return inputState_; }
     [[nodiscard]] physics::PhysicsWorld& Physics() noexcept { return physicsWorld_; }
@@ -157,6 +177,20 @@ public:
                 binding.player.Update(dt);
                 if (binding.output) *binding.output=binding.player.JointMatrices();
             }
+            for (const auto& binding : graphBindings_) {
+                auto* transform = world_->Entities().Get<scene::TransformComponent>(binding.entity);
+                if (!transform) continue;
+                float value = 0.0f;
+                if (!binding.graph.Evaluate(binding.outputNode, value)) continue;
+                switch (binding.channel) {
+                    case TransformChannel::PositionX: transform->value.position.x = value; break;
+                    case TransformChannel::PositionY: transform->value.position.y = value; break;
+                    case TransformChannel::PositionZ: transform->value.position.z = value; break;
+                    case TransformChannel::ScaleX: transform->value.scale.x = value; break;
+                    case TransformChannel::ScaleY: transform->value.scale.y = value; break;
+                    case TransformChannel::ScaleZ: transform->value.scale.z = value; break;
+                }
+            }
             if (physicsWorld_.BodyCount() != 0) {
                 physicsWorld_.Step(dt);
                 const auto& bodies = physicsWorld_.Bodies();
@@ -192,6 +226,12 @@ private:
         animation::SkeletalAnimationPlayer player{};
         std::shared_ptr<std::vector<math::Mat4>> output{};
     };
+    struct GraphBinding {
+        ecs::Entity entity{};
+        scripting::VisualGraph graph{};
+        std::uint32_t outputNode{};
+        TransformChannel channel{TransformChannel::PositionX};
+    };
 
     RuntimeConfig config_{};
     State state_{State::Stopped};
@@ -206,6 +246,7 @@ private:
     std::vector<PhysicsBinding> physicsBindings_{};
     std::vector<AnimationBinding> animations_{};
     std::vector<SkeletalAnimationBinding> skeletalAnimations_{};
+    std::vector<GraphBinding> graphBindings_{};
     input::EventQueue inputQueue_{};
     input::InputState inputState_{};
 };
