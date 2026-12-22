@@ -267,5 +267,22 @@ else()
                 ${CMAKE_BINARY_DIR}/test-assets/CesiumMilkTruck.glb)
             set_tests_properties(gmc_gltf_asset_tests PROPERTIES SKIP_RETURN_CODE 77)
         endif()
+    endif()endif()
+
+# Produce a relocatable desktop editor bundle. Android distribution remains
+# the Gradle APK produced by :app:assembleDebug / :app:assembleRelease.
+if(GMC_BUILD_DESKTOP_EDITOR AND NOT ANDROID)
+    install(TARGETS gmc_editor
+        RUNTIME DESTINATION bin
+        BUNDLE DESTINATION .)
+    if(EXISTS "${CMAKE_SOURCE_DIR}/Assets")
+        install(DIRECTORY "${CMAKE_SOURCE_DIR}/Assets/"
+            DESTINATION share/gmc-engine/Assets)
     endif()
+    set(CPACK_PACKAGE_NAME "GMC-Engine")
+    set(CPACK_PACKAGE_VENDOR "GMC Engine Project")
+    set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "GMC Engine desktop editor bundle")
+    set(CPACK_GENERATOR "ZIP")
+    include(CPack)
 endif()
