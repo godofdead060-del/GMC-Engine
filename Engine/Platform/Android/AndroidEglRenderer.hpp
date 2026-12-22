@@ -79,11 +79,11 @@ private:
     math::Vec3 cameraPosition_{3.2f, 2.4f, 4.2f};
     math::Vec3 cameraTarget_{0.0f, 0.0f, 0.0f};
     math::Vec3 lightDirection_{-0.5f, -1.0f, -0.4f};
-    float ambient_{0.22f};
-    math::Vec3 environmentColor_{0.28f,0.34f,0.45f};
-    math::Vec3 environmentGroundColor_{0.12f,0.11f,0.10f};
-    float environmentIntensity_{0.35f};
-    float lightIntensity_{0.78f};
+    float ambient_{0.42f};
+    math::Vec3 environmentColor_{0.62f,0.76f,0.95f};
+    math::Vec3 environmentGroundColor_{0.28f,0.27f,0.24f};
+    float environmentIntensity_{0.9f};
+    float lightIntensity_{1.45f};
     bool shadowsEnabled_{true};
     std::vector<graphics::RenderItem> submitted_;
     std::vector<graphics::SpriteRenderItem> submittedSprites_;
