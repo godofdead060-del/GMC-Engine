@@ -14,7 +14,10 @@ namespace gmc::mcp {
 using Json = nlohmann::json;
 using ToolHandler = std::function<Json(const Json&)>;
 using ApprovalHandler = std::function<bool(std::string_view, const Json&)>;
-using RequestTransport = std::function<std::optional<Json>(const Json&)>;\n\n// Newline-delimited JSON-RPC transport for MCP stdio subprocess pipes.\n[[nodiscard]] RequestTransport MakeLineTransport(std::istream& input, std::ostream& output);
+using RequestTransport = std::function<std::optional<Json>(const Json&)>;
+
+// Newline-delimited JSON-RPC transport for MCP stdio subprocess pipes.
+[[nodiscard]] RequestTransport MakeLineTransport(std::istream& input, std::ostream& output);
 
 struct Tool {
     std::string name;
