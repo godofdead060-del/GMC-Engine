@@ -223,6 +223,121 @@ public:
         add(UvSphere(0.34f,16,10),{1,1,1},{0.72f,-0.22f,-0.56f});
         return out;
     }
+    static MeshData Cylinder(float radius=0.5f,float height=1.0f,std::uint32_t segments=24){
+        if(!(radius>0&&height>0)||segments<3||segments>512)throw std::invalid_argument("Invalid cylinder dimensions");
+        MeshData m;
+        for(std::uint32_t i=0;i<=segments;++i){
+            const float u=float(i)/segments,a=u*2.0f*math::pi,x=std::cos(a),z=std::sin(a);
+            m.vertices.push_back({{x*radius,-height*.5f,z*radius},{x,0,z},{u,0}});
+            m.vertices.push_back({{x*radius,height*.5f,z*radius},{x,0,z},{u,1}});
+        }
+        for(std::uint32_t i=0;i<segments;++i){const auto a=i*2;m.indices.insert(m.indices.end(),{a,a+1,a+2,a+1,a+3,a+2});}
+        const auto bottom=static_cast<std::uint32_t>(m.vertices.size());
+        m.vertices.push_back({{0,-height*.5f,0},{0,-1,0},{.5f,.5f}});
+        const auto top=static_cast<std::uint32_t>(m.vertices.size());
+        m.vertices.push_back({{0,height*.5f,0},{0,1,0},{.5f,.5f}});
+        for(std::uint32_t i=0;i<segments;++i){
+            const float a=float(i)*2.0f*math::pi/segments,b=float(i+1)*2.0f*math::pi/segments;
+            const auto base=static_cast<std::uint32_t>(m.vertices.size());
+            m.vertices.push_back({{radius*std::cos(a),-height*.5f,radius*std::sin(a)},{0,-1,0},{0,0}});
+            m.vertices.push_back({{radius*std::cos(b),-height*.5f,radius*std::sin(b)},{0,-1,0},{1,0}});
+            m.indices.insert(m.indices.end(),{bottom,base+1,base});
+            const auto upper=static_cast<std::uint32_t>(m.vertices.size());
+            m.vertices.push_back({{radius*std::cos(a),height*.5f,radius*std::sin(a)},{0,1,0},{0,0}});
+            m.vertices.push_back({{radius*std::cos(b),height*.5f,radius*std::sin(b)},{0,1,0},{1,0}});
+            m.indices.insert(m.indices.end(),{top,upper,upper+1});
+        }
+        return m;
+    }
+    static MeshData Cone(float radius=0.5f,float height=1.0f,std::uint32_t segments=24){
+        if(!(radius>0&&height>0)||segments<3||segments>512)throw std::invalid_argument("Invalid cone dimensions");
+        MeshData m;
+        const auto tip=std::uint32_t(0);
+        m.vertices.push_back({{0,height*.5f,0},{0,1,0},{.5f,1}});
+        for(std::uint32_t i=0;i<segments;++i){
+            const float a=float(i)*2.0f*math::pi/segments,b=float(i+1)*2.0f*math::pi/segments;
+            const auto base=static_cast<std::uint32_t>(m.vertices.size());
+            const math::Vec3 na=math::Vec3{std::cos(a),radius/height,std::sin(a)}.normalized();
+            const math::Vec3 nb=math::Vec3{std::cos(b),radius/height,std::sin(b)}.normalized();
+            m.vertices.push_back({{radius*std::cos(a),-height*.5f,radius*std::sin(a)},na,{float(i)/segments,0}});
+            m.vertices.push_back({{radius*std::cos(b),-height*.5f,radius*std::sin(b)},nb,{float(i+1)/segments,0}});
+            m.indices.insert(m.indices.end(),{tip,base,base+1});
+        }
+        const auto center=static_cast<std::uint32_t>(m.vertices.size());
+        m.vertices.push_back({{0,-height*.5f,0},{0,-1,0},{.5f,.5f}});
+        for(std::uint32_t i=0;i<segments;++i){
+            const float a=float(i)*2.0f*math::pi/segments,b=float(i+1)*2.0f*math::pi/segments;
+            const auto base=static_cast<std::uint32_t>(m.vertices.size());
+            m.vertices.push_back({{radius*std::cos(a),-height*.5f,radius*std::sin(a)},{0,-1,0},{0,0}});
+            m.vertices.push_back({{radius*std::cos(b),-height*.5f,radius*std::sin(b)},{0,-1,0},{1,0}});
+            m.indices.insert(m.indices.end(),{center,base+1,base});
+        }
+        return m;
+    }
+    static MeshData Torus(float majorRadius=0.65f,float minorRadius=0.18f,std::uint32_t majorSegments=32,std::uint32_t minorSegments=12){
+        if(!(majorRadius>minorRadius&&minorRadius>0)||majorSegments<3||minorSegments<3||majorSegments>256||minorSegments>128)
+            throw std::invalid_argument("Invalid torus dimensions");
+        MeshData m;
+        for(std::uint32_t i=0;i<=majorSegments;++i){
+            const float u=float(i)/majorSegments,a=u*2.0f*math::pi;
+            for(std::uint32_t j=0;j<=minorSegments;++j){
+                const float v=float(j)/minorSegments,b=v*2.0f*math::pi;
+                const math::Vec3 n{std::cos(a)*std::cos(b),std::sin(b),std::sin(a)*std::cos(b)};
+                m.vertices.push_back({{(majorRadius+minorRadius*std::cos(b))*std::cos(a),
+                    minorRadius*std::sin(b),(majorRadius+minorRadius*std::cos(b))*std::sin(a)},n,{u,v}});
+            }
+        }
+        for(std::uint32_t i=0;i<majorSegments;++i)for(std::uint32_t j=0;j<minorSegments;++j){
+            const auto a=i*(minorSegments+1)+j,b=a+minorSegments+1;
+            m.indices.insert(m.indices.end(),{a,b,a+1,a+1,b,b+1});
+        }
+        return m;
+    }
+    static MeshData Capsule(float radius=0.35f,float height=1.6f,std::uint32_t segments=20,std::uint32_t hemisphereRings=8){
+        if(!(radius>0&&height>=2.0f*radius)||segments<3||hemisphereRings<2||segments>256||hemisphereRings>64)
+            throw std::invalid_argument("Invalid capsule dimensions");
+        MeshData m;
+        const float halfCylinder=(height-2.0f*radius)*.5f;
+        const std::uint32_t rings=hemisphereRings*2+2;
+        for(std::uint32_t y=0;y<=rings;++y){
+            float py=0,rr=radius;
+            if(y<=hemisphereRings){
+                const float t=float(y)/hemisphereRings,angle=-math::pi*.5f+t*math::pi*.5f;
+                py=-halfCylinder+radius*std::sin(angle);rr=radius*std::cos(angle);
+            }else if(y<=hemisphereRings+1){py=halfCylinder;rr=radius;}
+            else{
+                const float t=float(y-(hemisphereRings+1))/hemisphereRings,angle=t*math::pi*.5f;
+                py=halfCylinder+radius*std::sin(angle);rr=radius*std::cos(angle);
+            }
+            for(std::uint32_t x=0;x<=segments;++x){
+                const float u=float(x)/segments,a=u*2.0f*math::pi;
+                const math::Vec3 n{std::cos(a)*rr/radius,(py<-halfCylinder||py>halfCylinder)?(py<0?-1.0f:1.0f):0.0f,std::sin(a)*rr/radius};
+                m.vertices.push_back({{rr*std::cos(a),py,rr*std::sin(a)},n.normalized(),{u,float(y)/rings}});
+            }
+        }
+        for(std::uint32_t y=0;y<rings;++y)for(std::uint32_t x=0;x<segments;++x){
+            const auto a=y*(segments+1)+x,b=a+segments+1;
+            m.indices.insert(m.indices.end(),{a,a+1,b,a+1,b+1,b});
+        }
+        return m;
+    }
+    static MeshData Pyramid(float size=1.0f,float height=1.0f){
+        if(!(size>0&&height>0))throw std::invalid_argument("Invalid pyramid dimensions");
+        const float h=size*.5f;MeshData m;
+        const math::Vec3 base[4]={{-h,0,-h},{h,0,-h},{h,0,h},{-h,0,h}};
+        const math::Vec3 tip{0,height,0};
+        for(int i=0;i<4;++i){
+            const auto a=base[i],b=base[(i+1)%4];
+            const auto n=math::Vec3::cross(b-a,tip-a).normalized();
+            const auto start=static_cast<std::uint32_t>(m.vertices.size());
+            m.vertices.push_back({a,n,{0,0}});m.vertices.push_back({b,n,{1,0}});m.vertices.push_back({tip,n,{.5f,1}});
+            m.indices.insert(m.indices.end(),{start,start+1,start+2});
+        }
+        const auto start=static_cast<std::uint32_t>(m.vertices.size());
+        for(int i=0;i<4;++i)m.vertices.push_back({base[i],{0,-1,0},{float(i==1||i==2),float(i>=2)}});
+        m.indices.insert(m.indices.end(),{start,start+2,start+1,start,start+3,start+2});
+        return m;
+    }
     static MeshData UvSphere(float radius=0.5f,std::uint32_t segments=24,std::uint32_t rings=16){
         if(!(radius>0)||segments<3||rings<2)throw std::invalid_argument("Invalid sphere dimensions");MeshData m;
         for(std::uint32_t y=0;y<=rings;++y){const float v=float(y)/rings,phi=v*math::pi;
