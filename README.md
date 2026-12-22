@@ -1,24 +1,22 @@
-# Games Master Creator (GMC) Engine 1.0
+# Games Master Creator (GMC) Engine
 
-GMC Engine 1.0 is the first integrated foundation release in the planned 1.0 → 1.5 → 2.0 → … → 6.5/6.6 development path. It is a C++ engine foundation and Android rendering prototype, **not yet a finished commercial or AAA engine**.
+GMC Engine is an actively developed C++ game-engine project with an Android editor/runtime prototype and a desktop editor. It is **not yet a finished commercial or AAA engine**. Features described below are implemented foundations; platform integration and verification are tracked separately.
 
-## Included in 1.0
+## Current foundations
 
-- C++23 engine lifecycle with clamped frame delta, frame counter, and lifecycle callbacks.
-- Typed event bus and cross-platform logging.
-- Math library: vectors, quaternions, transforms, column-major matrices, perspective projection, and look-at view matrix.
-- ECS registry with generation-checked entities, typed component storage, component add/get/remove, and entity enumeration.
-- Scene/world system with entity names, transforms, parent-child relationships, cycle prevention, world transform composition, and child detachment on parent deletion.
-- Versioned text scene persistence for entity names and local transforms (`.gmcscene`).
-- Camera view/projection helper.
-- Procedural indexed cube, plane, and UV-sphere mesh generation, vertex normals/UVs, mesh validation, and bounds calculation.
-- Physics foundation: AABB overlap, gravity/velocity integration, static-body handling, simple floor response, and O(n²) broadphase pair generation.
-- Worker pool with idle waiting, failure tracking, and future-returning tasks.
-- Input event queue and per-frame key/touch state.
-- Asset metadata catalog and recursive directory scanner that classifies common model/texture/audio/shader extensions.
-- Android NativeActivity + EGL/OpenGL ES 3 demo pipeline remains in source; desktop host build and tests are available.
+- C++23 engine lifecycle, logging, typed events, profiling, ECS, scene hierarchy and versioned project/scene/prefab persistence.
+- Desktop editor built with raylib and Android editor built with Dear ImGui + OpenGL ES 3.
+- Procedural meshes, OBJ/STL/PLY and glTF/GLB importing, material/texture metadata, and texture decoding through stb, WebP and KTX2/Basis Universal.
+- Skeletal data import, joint hierarchy, inverse-bind matrices, animation clips, interpolation, CPU preview on desktop and skinning shader/palette support in the Android renderer.
+- Terrain mesh generation and sculpt/paint brush primitives. These are engine APIs, not yet a complete terrain-authoring UI.
+- WAV PCM/float decoding, software audio mixing, and platform output on Windows and Android. Linux desktop output is not currently implemented.
+- Numeric visual graph evaluation. This is not yet a full event-driven, node-editor visual scripting environment.
+- Gameplay runtime with fixed-step updates, input, physics and transform/skeletal animation bindings.
+- Android NativeActivity/EGL/OpenGL ES 3 build path and Windows/Linux host build/test paths.
 
 ## Build on Linux / Termux host
+
+Requires CMake 3.25+, a C++23 compiler, Ninja (optional), and the desktop graphics development packages used by raylib.
 
 ```sh
 cmake -S . -B build -G Ninja \
@@ -30,16 +28,37 @@ ctest --test-dir build --output-on-failure
 ./build/gmc_editor
 ```
 
-A successful host build tests portable C++ systems. It does not prove an Android APK or Android-device renderer works.
+To stage a desktop installation:
+
+```sh
+cmake --install build --prefix package/stage
+```
+
+CMake also generates a ZIP package target when the desktop editor is enabled:
+
+```sh
+cmake --build build --target package
+```
 
 ## Android build
 
-Requires a compatible Android SDK, Android NDK, CMake, and Gradle installation. The NativeActivity/EGL source is included, but this release has **not** been verified by building an APK or running on a physical Android device. Vulkan is only a device capability probe; there is no Vulkan renderer yet.
+Requires Android SDK, Android NDK, CMake and Gradle. The CI workflow builds an ARM64 debug APK using:
 
-## Explicit limitations
+```sh
+gradle :app:assembleDebug
+```
 
-This release does not include a GUI editor, production mesh/texture/model importer, GPU mesh upload/render path, PBR materials, real-time lighting/shadows, full rigid-body/contact solver, character controller, navmesh, audio playback/mixer, skeletal animation, networking, AI runtime, or C#/Python gameplay scripting. Physics is intentionally a small deterministic foundation, not a replacement for a mature physics engine. Asset scanning records metadata only; it does not decode or import assets. Scene serialization currently stores names and local transforms, not arbitrary ECS components or hierarchy relationships.
+A successful CI build proves compilation and packaging, not that every feature works on a physical phone. Device verification still requires installing and exercising the APK on supported hardware. Vulkan is currently a capability probe only; there is no Vulkan rendering backend.
 
-## Release policy
+## Remaining integration work
 
-The project will move through meaningful integrated releases (1.0, 1.5, 2.0, 2.5 … 6.5/6.6). Version labels describe milestones, not a claim that GMC already matches Unity or Unreal.
+- Finish and verify GPU skinning on every renderer, and test imported animated characters with real assets.
+- Connect terrain generation/sculpt/paint tools to a usable editor workflow, including save/load.
+- Add audio asset loading and editor controls; add a Linux output backend.
+- Expand numeric visual graphs into an event/action graph with an editor UI, persistence and runtime execution.
+- Complete relocatable desktop and Android distribution workflows, including dependency/resource checks and release signing guidance.
+- Run Windows, Linux and Android CI, then perform physical-device runtime tests.
+
+## Quality and release policy
+
+CI runs host builds/tests and an Android ARM64 debug APK build. A CI pass is not a substitute for manual runtime validation. Version labels describe milestones and do not claim parity with Unity or Unreal Engine. The project will only mark a feature complete after its implementation and relevant tests are verified.
