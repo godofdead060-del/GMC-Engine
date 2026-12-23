@@ -364,6 +364,48 @@ std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
     }
 
     if (width <= 0 || height <= 0 || rgba.empty()) return {};
+
+    // Downsample large textures for phones before retaining them in CPU/GPU memory.
+    const int largestDimension = std::max(width, height);
+    if (largestDimension > kMaxMobileTextureDimension) {
+        const float scale = static_cast<float>(kMaxMobileTextureDimension) /
+                            static_cast<float>(largestDimension);
+        const int targetWidth = std::max(1, static_cast<int>(std::lround(width * scale)));
+        const int targetHeight = std::max(1, static_cast<int>(std::lround(height * scale)));
+        std::vector<std::uint8_t> reduced(
+            static_cast<std::size_t>(targetWidth) * static_cast<std::size_t>(targetHeight) * 4u);
+        for (int y = 0; y < targetHeight; ++y) {
+            const float sy = std::clamp((static_cast<float>(y) + 0.5f) *
+                static_cast<float>(height) / static_cast<float>(targetHeight) - 0.5f,
+                0.0f, static_cast<float>(height - 1));
+            const int y0 = static_cast<int>(sy), y1 = std::min(static_cast<int>(sy) + 1, height - 1);
+            const float fy = sy - static_cast<float>(y0);
+            for (int x = 0; x < targetWidth; ++x) {
+                const float sx = std::clamp((static_cast<float>(x) + 0.5f) *
+                    static_cast<float>(width) / static_cast<float>(targetWidth) - 0.5f,
+                    0.0f, static_cast<float>(width - 1));
+                const int x0 = static_cast<int>(sx), x1 = std::min(static_cast<int>(sx) + 1, width - 1);
+                const float fx = sx - static_cast<float>(x0);
+                for (int channel = 0; channel < 4; ++channel) {
+                    const auto sample = [&](int px, int py) {
+                        return static_cast<float>(rgba[
+                            (static_cast<std::size_t>(py) * width + px) * 4u + channel]);
+                    };
+                    const float top = sample(x0, y0) * (1.0f - fx) + sample(x1, y0) * fx;
+                    const float bottom = sample(x0, y1) * (1.0f - fx) + sample(x1, y1) * fx;
+                    reduced[(static_cast<std::size_t>(y) * targetWidth + x) * 4u + channel] =
+                        static_cast<std::uint8_t>(std::clamp(
+                            std::lround(top * (1.0f - fy) + bottom * fy), 0l, 255l));
+                }
+            }
+        }
+        rgba.swap(reduced);
+        width = targetWidth;
+        height = targetHeight;
+    }
+    if (rgba.size() > kMaxDecodedTextureBytes - decodedTextureBytes) return {};
+    decodedTextureBytes += rgba.size();
+
     auto texture = std::make_shared<graphics::TextureData>();
     texture->width = static_cast<std::uint32_t>(width);
     texture->height = static_cast<std::uint32_t>(height);
@@ -380,7 +422,8 @@ std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
 
 bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                 MeshData& destination, std::size_t& triangleCount,
-                std::string& error, const std::filesystem::path& modelPath, const cgltf_skin* skin) {
+                std::string& error, const std::filesystem::path& modelPath, const cgltf_skin* skin,
+                TextureCache& textureCache, std::size_t& decodedTextureBytes) {
     for (cgltf_size p = 0; p < source.primitives_count; ++p) {
         const auto& primitive = source.primitives[p];
         if (primitive.type != cgltf_primitive_type_triangles) {
@@ -539,9 +582,19 @@ bool AppendMesh(const cgltf_mesh& source, const cgltf_float* transform,
                     error = std::string("glTF material texture has no image source: ") + slot;
                     return false;
                 }
-                target = LoadBaseColorTexture(view.texture->image, view.texture->sampler, colorSpace, modelPath, targetPath);
+                const TextureCacheKey cacheKey{
+                    view.texture->image, view.texture->sampler, colorSpace};
+                const auto cached = textureCache.find(cacheKey);
+                if (cached != textureCache.end()) {
+                    target = cached->second.texture;
+                    targetPath = cached->second.path;
+                } else {
+                    target = LoadBaseColorTexture(view.texture->image, view.texture->sampler,
+                        colorSpace, modelPath, targetPath, decodedTextureBytes);
+                    if (target) textureCache.emplace(cacheKey, CachedTexture{target, targetPath});
+                }
                 if (!target) {
-                    error = std::string("Could not decode referenced glTF material texture: ") + slot;
+                    error = std::string("Could not decode or fit glTF texture in the 96 MiB mobile budget: ") + slot;
                     return false;
                 }
                 return true;
@@ -758,6 +811,8 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
     const cgltf_skin* importedSkin=nullptr;
     std::size_t triangles = 0;
     std::unordered_set<const cgltf_mesh*> referenced;
+    TextureCache textureCache;
+    std::size_t decodedTextureBytes = 0;
     std::string error;
     const cgltf_float identity[16] = {
         1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1
@@ -774,13 +829,15 @@ GltfImporter::Result GltfImporter::Load(const std::filesystem::path& path,
         cgltf_float transform[16];
         cgltf_node_transform_world(node, transform);
         referenced.insert(node->mesh);
-        if (!AppendMesh(*node->mesh, transform, candidate, triangles, error, path, node->skin))
+        if (!AppendMesh(*node->mesh, transform, candidate, triangles, error, path, node->skin,
+                        textureCache, decodedTextureBytes))
             return {false, error};
     }
     for (cgltf_size i = 0; i < data->meshes_count; ++i) {
         const auto* mesh = &data->meshes[i];
         if (referenced.contains(mesh)) continue;
-        if (!AppendMesh(*mesh, identity, candidate, triangles, error, path, nullptr))
+        if (!AppendMesh(*mesh, identity, candidate, triangles, error, path, nullptr,
+                        textureCache, decodedTextureBytes))
             return {false, error};
     }
 
