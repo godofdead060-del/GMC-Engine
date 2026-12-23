@@ -58,6 +58,8 @@
 #include <limits>
 #include <new>
 #include <unordered_set>
+#include <unordered_map>
+#include <functional>
 #include <utility>
 #include <vector>
 #include <fstream>
@@ -202,13 +204,40 @@ graphics::TextureFilter ConvertFilter(cgltf_filter_type mode) {
         default:return graphics::TextureFilter::Linear;
     }
 }
+struct TextureCacheKey {
+    const cgltf_image* image{};
+    const cgltf_sampler* sampler{};
+    graphics::TextureColorSpace colorSpace{};
+    bool operator==(const TextureCacheKey& other) const noexcept {
+        return image == other.image && sampler == other.sampler &&
+               colorSpace == other.colorSpace;
+    }
+};
+struct TextureCacheKeyHash {
+    std::size_t operator()(const TextureCacheKey& key) const noexcept {
+        const auto a = std::hash<const void*>{}(key.image);
+        const auto b = std::hash<const void*>{}(key.sampler);
+        const auto c = std::hash<unsigned>{}(static_cast<unsigned>(key.colorSpace));
+        return a ^ (b << 1u) ^ (c << 2u);
+    }
+};
+struct CachedTexture {
+    std::shared_ptr<graphics::TextureData> texture;
+    std::string path;
+};
+using TextureCache = std::unordered_map<TextureCacheKey, CachedTexture, TextureCacheKeyHash>;
+
 std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
     const cgltf_image* image, const cgltf_sampler* sampler,
     graphics::TextureColorSpace colorSpace,
-    const std::filesystem::path& modelPath, std::string& resolvedPath) {
+    const std::filesystem::path& modelPath, std::string& resolvedPath,
+    std::size_t& decodedTextureBytes) {
     if (!image) return {};
 
     constexpr std::size_t kMaxEncodedBytes = 64u * 1024u * 1024u;
+    constexpr std::size_t kMaxDecodedImageBytes = 128u * 1024u * 1024u;
+    constexpr std::size_t kMaxDecodedTextureBytes = 96u * 1024u * 1024u;
+    constexpr int kMaxMobileTextureDimension = 640;
     std::vector<std::uint8_t> encoded;
     if (image->buffer_view) {
         const auto* bytes = static_cast<const std::uint8_t*>(
@@ -266,7 +295,7 @@ std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
         if (!pixels) return {};
         const std::uint64_t byteCount = static_cast<std::uint64_t>(width) *
                                         static_cast<std::uint64_t>(height) * 4u;
-        if (width > 0 && height > 0 && byteCount <= kMaxEncodedBytes)
+        if (width > 0 && height > 0 && byteCount <= kMaxDecodedImageBytes)
             rgba.assign(pixels, pixels + static_cast<std::size_t>(byteCount));
         WebPFree(pixels);
     } else {
@@ -303,7 +332,7 @@ std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
                         // formats are rejected instead of being misread as RGBA.
                         const bool rgbaFormat = ktx->vkFormat == 37u || ktx->vkFormat == 43u;
                         const bool bgraFormat = ktx->vkFormat == 44u || ktx->vkFormat == 50u;
-                        if ((rgbaFormat || bgraFormat) && byteCount <= kMaxEncodedBytes &&
+                        if ((rgbaFormat || bgraFormat) && byteCount <= kMaxDecodedImageBytes &&
                             imageOffset + byteCount <= base->dataSize) {
                             const auto* pixels = base->pData + imageOffset;
                             rgba.assign(pixels, pixels + static_cast<std::size_t>(byteCount));
@@ -328,7 +357,7 @@ std::shared_ptr<graphics::TextureData> LoadBaseColorTexture(
             if (!pixels) return {};
             const std::uint64_t byteCount = static_cast<std::uint64_t>(width) *
                                             static_cast<std::uint64_t>(height) * 4u;
-            if (width > 0 && height > 0 && byteCount <= kMaxEncodedBytes)
+            if (width > 0 && height > 0 && byteCount <= kMaxDecodedImageBytes)
                 rgba.assign(pixels, pixels + static_cast<std::size_t>(byteCount));
             stbi_image_free(pixels);
         }
