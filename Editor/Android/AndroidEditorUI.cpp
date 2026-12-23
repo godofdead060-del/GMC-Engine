@@ -726,6 +726,7 @@ void DrawViewportControls(::gmc::scene::World& world,EditorState& state,float w,
     ImGui::Separator();ImGui::TextDisabled("LIGHTING");
     ImGui::SliderFloat("Ambient",&state.ambientLight,0.0f,1.0f);
     ImGui::SliderFloat("Sun intensity",&state.directionalLight,0.0f,2.0f);
+    ImGui::SameLine();if(ImGui::Button("Studio Light")){state.ambientLight=0.58f;state.directionalLight=1.85f;state.lightDirection={-0.45f,-1.0f,-0.35f};state.environmentColor={0.68f,0.78f,0.95f};state.environmentGroundColor={0.32f,0.30f,0.27f};state.environmentIntensity=1.15f;}
     ImGui::Separator();ImGui::TextDisabled("ENVIRONMENT LIGHT");
     ImGui::ColorEdit3("Sky / upper tint",&state.environmentColor.x);
     ImGui::ColorEdit3("Ground / lower tint",&state.environmentGroundColor.x);
