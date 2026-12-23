@@ -768,7 +768,7 @@ void DrawBottomPanel(::gmc::scene::World& world,EditorState& state,float w,float
     ImGui::SetNextWindowPos({245,h-106},ImGuiCond_FirstUseEver);ImGui::SetNextWindowSize({std::max(220.0f,w-245.0f-right),106},ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSizeConstraints({220,100},{1200,760});
     ImGui::Begin("Content Browser##UnrealLayout",nullptr,ImGuiWindowFlags_NoCollapse);
-    ImGui::TextDisabled("CONTENT BROWSER  |  OBJ MODELS  |  IMAGE TEXTURES");ImGui::Separator();
+    ImGui::TextDisabled("CONTENT BROWSER  |  OBJ / STL / PLY / GLTF / GLB  |  TEXTURES");ImGui::Separator();
     bool found=false;
     for(const auto entity:world.Entities().Entities()){
         const auto* component=world.Entities().Get<scene::MeshRendererComponent>(entity);
@@ -1032,7 +1032,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         ImGui::SetNextWindowPos({0.0f,bottomY},ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize({leftWidth+contentWidth,bottomHeight},ImGuiCond_FirstUseEver);
         ImGui::Begin("Content Browser",nullptr,ImGuiWindowFlags_NoCollapse);
-        ImGui::TextDisabled("PROJECT  /  ASSETS  ·  3D MODELS: OBJ / STL / PLY");
+        ImGui::TextDisabled("PROJECT / ASSETS  ·  MODELS: OBJ / STL / PLY / GLTF / GLB");
         ImGui::SameLine();
         if(ImGui::SmallButton("+ Import 3D Model"))state.requestModelImport=true;
         ImGui::SameLine();
@@ -1490,7 +1490,51 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                     const char* kind=model?"MODEL":texture?"TEXTURE":audio?"AUDIO":"FILE";
                     const std::string label=std::string("[")+kind+"] "+relative.generic_string()+"##asset_"+std::to_string(listed);
                     if(ImGui::Selectable(label.c_str(),false,0,ImVec2(0,44))){
-                        state.status="Asset selected: "+entryPath.filename().string();
+                        if(model && !state.playing){
+                            auto mesh=std::make_shared<graphics::MeshData>();
+                            bool imported=false;
+                            std::string importError;
+                            std::size_t triangles=0;
+                            assets::GltfImporter::Result gltfResult;
+                            if(ext==".glb"||ext==".gltf"){
+                                gltfResult=assets::GltfImporter::Load(entryPath,*mesh);
+                                imported=gltfResult.success;importError=gltfResult.error;triangles=gltfResult.triangles;
+                            }else if(ext==".obj"){
+                                const auto result=assets::ObjImporter::Load(entryPath,*mesh);
+                                imported=result.success;importError=result.error;triangles=result.triangles;
+                            }else if(ext==".stl"){
+                                const auto result=assets::StlImporter::Load(entryPath,*mesh);
+                                imported=result.success;importError=result.error;triangles=result.triangles;
+                            }else if(ext==".ply"){
+                                const auto result=assets::PlyImporter::Load(entryPath,*mesh);
+                                imported=result.success;importError=result.error;triangles=result.triangles;
+                            }
+                            if(imported){
+                                const auto entity=world.CreateEntity(entryPath.stem().string());
+                                scene::MeshRendererComponent component;
+                                component.meshData=std::move(mesh);
+                                component.assetPath=entryPath.string();
+                                if((ext==".glb"||ext==".gltf")&&gltfResult.hasMaterial){
+                                    component.color=gltfResult.baseColor;
+                                    component.roughness=gltfResult.roughness;
+                                    component.metallic=gltfResult.metallic;
+                                    component.albedoTexture=gltfResult.albedoTexture;
+                                    component.texturePath=gltfResult.albedoTexturePath;
+                                }
+                                world.Entities().Add<scene::MeshRendererComponent>(entity,std::move(component));
+                                SelectEntity(state,entity);
+                                state.status="Placed "+entryPath.filename().string()+" ("+
+                                    std::to_string(triangles)+" triangles)";
+                            }else{
+                                state.status="Could not place "+entryPath.filename().string()+": "+
+                                    (importError.empty()?"unsupported or invalid model":importError);
+                            }
+                        }else if(texture){
+                            state.status="Texture asset selected: "+entryPath.filename().string()+
+                                ". Use IMPORT TEXTURE to assign it to a mesh.";
+                        }else{
+                            state.status="Asset selected: "+entryPath.filename().string();
+                        }
                     }
                     ++listed;
                 }
