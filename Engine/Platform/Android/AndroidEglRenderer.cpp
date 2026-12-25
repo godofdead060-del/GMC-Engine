@@ -350,15 +350,34 @@ bool AndroidEglRenderer::Initialize(void* nativeWindow) {
     if (display_ == EGL_NO_DISPLAY) { LogEglError("eglGetDisplay"); Shutdown(); return false; }
     if (!eglInitialize(display_, nullptr, nullptr)) { LogEglError("eglInitialize"); Shutdown(); return false; }
 
-    const EGLint configAttributes[] = {
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
-        EGL_DEPTH_SIZE, 24, EGL_NONE
+    // Some Android GPU drivers do not expose an ES3 window config with a
+    // 24-bit depth buffer. Retry with progressively less restrictive depth/
+    // alpha requirements instead of leaving the editor on a permanent black screen.
+    const EGLint configCandidates[][17] = {
+        {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+         EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+         EGL_DEPTH_SIZE, 24, EGL_NONE},
+        {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+         EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+         EGL_DEPTH_SIZE, 16, EGL_NONE},
+        {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+         EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8,
+         EGL_DEPTH_SIZE, 16, EGL_NONE}
     };
     EGLConfig config{};
     EGLint configCount = 0;
-    if (!eglChooseConfig(display_, configAttributes, &config, 1, &configCount) || configCount == 0) {
-        LogEglError("eglChooseConfig"); Shutdown(); return false;
+    bool configFound = false;
+    for (const auto& attributes : configCandidates) {
+        configCount = 0;
+        if (eglChooseConfig(display_, attributes, &config, 1, &configCount) && configCount > 0) {
+            configFound = true;
+            break;
+        }
+    }
+    if (!configFound) {
+        LogEglError("eglChooseConfig (all ES3 config candidates failed)");
+        Shutdown();
+        return false;
     }
 
     const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
