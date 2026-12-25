@@ -284,10 +284,14 @@ void HandleCommand(android_app* app, int32_t command) {
                 const bool glBackend = ImGui_ImplOpenGL3_Init("#version 300 es");
                 state->uiReady = androidBackend && glBackend;
                 if (!state->uiReady) {
-                    gmc::Log::Write(gmc::LogLevel::Error, "Android editor UI backend initialization failed.");
+                    gmc::Log::Write(gmc::LogLevel::Error, "Android editor UI backend initialization failed; releasing EGL renderer so startup retry can run.");
                     if (glBackend) ImGui_ImplOpenGL3_Shutdown();
                     if (androidBackend) ImGui_ImplAndroid_Shutdown();
                     ImGui::DestroyContext();
+                    // Do not leave ready=true with no UI: that state skips the
+                    // renderer retry path and presents an untouched black frame.
+                    state->renderer.Shutdown();
+                    state->ready = false;
                 }
                 state->engine->ResetClock();
             }
