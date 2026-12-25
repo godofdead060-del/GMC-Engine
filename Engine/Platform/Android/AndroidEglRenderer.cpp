@@ -43,11 +43,11 @@ GLuint CompileShader(GLenum type, const char* source) {
 
 bool AndroidEglRenderer::CreateSkyPipeline() {
     static constexpr char vertex[] =
-        "#version 300 es"
+        "#version 300 es\n"
         "out vec2 vUv;"
         "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);vUv=p*0.5;gl_Position=vec4(p*2.0-1.0,1.0,1.0);}";
     static constexpr char fragment[] =
-        "#version 300 es"
+        "#version 300 es\n"
         "precision mediump float;"
         "in vec2 vUv;uniform vec3 uSunDirection;out vec4 outColor;"
         "void main(){float h=clamp(vUv.y,0.0,1.0);"
