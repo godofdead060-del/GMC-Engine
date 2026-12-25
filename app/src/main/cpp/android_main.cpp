@@ -15,6 +15,7 @@
 #include "gmc/assets/PlyImporter.hpp"
 #include <jni.h>
 #include <cmath>
+#include <chrono>
 #include <cctype>
 #include <algorithm>
 #include <array>
@@ -487,13 +488,27 @@ void android_main(android_app* app) {
     app->onInputEvent = HandleInput;
     gmc::Log::Write(gmc::LogLevel::Info, "GMC Android Editor starting.");
 
+    // A failed EGL/GL initialization must not put the native activity into
+    // an infinite blocking poll. Android may deliver INIT_WINDOW only once,
+    // so retry renderer + ImGui startup with a short backoff while a window
+    // exists. This also keeps lifecycle/input events responsive during recovery.
+    auto nextRendererRetry = std::chrono::steady_clock::now();
     while (!app->destroyRequested) {
         int events = 0;
         android_poll_source* source = nullptr;
-        while (ALooper_pollOnce(state.ready ? 0 : -1, nullptr, &events,
+        const int pollTimeout = state.ready ? 0 : (app->window ? 100 : -1);
+        while (ALooper_pollOnce(pollTimeout, nullptr, &events,
                                 reinterpret_cast<void**>(&source)) >= 0) {
             if (source) source->process(app, source);
             if (app->destroyRequested) break;
+        }
+
+        if (!app->destroyRequested && app->window && !state.ready &&
+            std::chrono::steady_clock::now() >= nextRendererRetry) {
+            gmc::Log::Write(gmc::LogLevel::Warning,
+                "Android renderer is not ready; retrying EGL and editor initialization.");
+            HandleCommand(app, APP_CMD_INIT_WINDOW);
+            nextRendererRetry = std::chrono::steady_clock::now() + std::chrono::seconds(2);
         }
 
         if (state.ready && !app->destroyRequested) {
