@@ -39,6 +39,88 @@ std::shared_ptr<graphics::TextureData> LoadRgbaTextureAsset(const std::string& p
     return texture;
 }
 
+void DrawAnimationTimeline(scene::World& world,EditorState& state) {
+    if(!state.showAnimationTimeline)return;
+    ImGui::SetNextWindowSize(ImVec2(720.0f,420.0f),ImGuiCond_FirstUseEver);
+    if(!ImGui::Begin("Animation Timeline",&state.showAnimationTimeline)){ImGui::End();return;}
+    ImGui::TextDisabled("TRANSFORM KEYFRAME EDITOR | Select an object, set a time, and capture its current transform.");
+    if(!world.Entities().Valid(state.selected)) {
+        ImGui::TextDisabled("Select an object in the Outliner first.");
+        ImGui::End();
+        return;
+    }
+    char clipName[128]{};
+    std::snprintf(clipName,sizeof(clipName),"%s",state.transformAnimation.name.c_str());
+    if(ImGui::InputText("Clip Name",clipName,sizeof(clipName)))state.transformAnimation.name=clipName;
+    ImGui::DragFloat("Key Time (seconds)",&state.animationAuthoringTime,0.05f,0.0f,600.0f,"%.2f");
+    auto* transform=world.Entities().Get<scene::TransformComponent>(state.selected);
+    if(transform && ImGui::Button("Add / Replace Keyframe")) {
+        auto it=std::find_if(state.transformAnimation.tracks.begin(),state.transformAnimation.tracks.end(),
+            [&](const animation::TransformTrack& track){return track.target==state.selected;});
+        if(it==state.transformAnimation.tracks.end()) {
+            state.transformAnimation.tracks.push_back({state.selected,{}});
+            it=std::prev(state.transformAnimation.tracks.end());
+        }
+        animation::TransformKeyframe key;
+        key.time=state.animationAuthoringTime;
+        key.position=transform->value.position;
+        key.rotation=transform->value.rotation;
+        key.scale=transform->value.scale;
+        auto keyIt=std::lower_bound(it->keys.begin(),it->keys.end(),key.time,
+            [](const animation::TransformKeyframe& existing,float time){return existing.time<time;});
+        if(keyIt!=it->keys.end()&&std::abs(keyIt->time-key.time)<1.0e-4f)*keyIt=key;
+        else it->keys.insert(keyIt,key);
+        state.transformAnimation.duration=std::max(state.transformAnimation.duration,key.time+0.25f);
+        state.transformAnimation.duration=std::max(state.transformAnimation.duration,0.5f);
+        state.status="Animation keyframe recorded";
+    }
+    ImGui::Separator();
+    ImGui::Text("Duration: %.2f s | Tracks: %zu",state.transformAnimation.duration,state.transformAnimation.tracks.size());
+    ImGui::Checkbox("Loop",&state.animationLoop);
+    ImGui::SliderFloat("Playback Speed",&state.animationPlaybackSpeed,0.1f,4.0f,"%.2fx");
+    if(ImGui::Button("Play / Restart")) {
+        if(state.animationPlayer.Play(state.transformAnimation,state.animationLoop))
+            state.animationPlayer.SetSpeed(state.animationPlaybackSpeed);
+        else state.status="Animation needs at least one valid track and keyframe";
+    }
+    ImGui::SameLine();
+    if(ImGui::Button("Pause"))state.animationPlayer.Pause();
+    ImGui::SameLine();
+    if(ImGui::Button("Resume"))state.animationPlayer.Resume();
+    ImGui::SameLine();
+    if(ImGui::Button("Stop"))state.animationPlayer.Stop();
+    float timeline=state.animationPlayer.Time();
+    const float duration=std::max(0.5f,state.transformAnimation.duration);
+    if(ImGui::SliderFloat("Timeline",&timeline,0.0f,duration,"%.2f s") && !state.animationPlayer.IsPlaying()) {
+        state.animationPlayer.Seek(world,timeline);
+        state.animationAuthoringTime=timeline;
+    }
+    if(ImGui::Button("Capture Current Transform at Timeline")) {
+        state.animationAuthoringTime=timeline;
+        if(transform) {
+            auto it=std::find_if(state.transformAnimation.tracks.begin(),state.transformAnimation.tracks.end(),
+                [&](const animation::TransformTrack& track){return track.target==state.selected;});
+            if(it==state.transformAnimation.tracks.end()) {
+                state.transformAnimation.tracks.push_back({state.selected,{}});
+                it=std::prev(state.transformAnimation.tracks.end());
+            }
+            animation::TransformKeyframe key{timeline,transform->value.position,transform->value.rotation,transform->value.scale};
+            auto keyIt=std::lower_bound(it->keys.begin(),it->keys.end(),timeline,
+                [](const animation::TransformKeyframe& existing,float time){return existing.time<time;});
+            if(keyIt!=it->keys.end()&&std::abs(keyIt->time-timeline)<1.0e-4f)*keyIt=key;
+            else it->keys.insert(keyIt,key);
+            state.transformAnimation.duration=std::max(state.transformAnimation.duration,timeline+0.25f);
+        }
+    }
+    for(const auto& track:state.transformAnimation.tracks) {
+        ImGui::Separator();
+        ImGui::Text("Target entity %u: %zu keyframe(s)",track.target.index,track.keys.size());
+        for(const auto& key:track.keys)
+            ImGui::BulletText("%.2f s  Pos(%.2f, %.2f, %.2f)",key.time,key.position.x,key.position.y,key.position.z);
+    }
+    ImGui::End();
+}
+
 const char* GraphNodeTypeName(scripting::NodeType type) {
     switch(type) {
         case scripting::NodeType::Constant:return "Constant";
@@ -448,6 +530,7 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
             ImGui::MenuItem("World Outliner",nullptr,&state.showWorldOutliner);
             ImGui::MenuItem("Content Browser",nullptr,&state.showContentBrowser);
             ImGui::MenuItem("Visual Scripting",nullptr,&state.showVisualScripting);
+            ImGui::MenuItem("Animation Timeline",nullptr,&state.showAnimationTimeline);
             ImGui::EndMenu();
         }
         if(ImGui::BeginMenu("Help")){
@@ -1472,6 +1555,8 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         DrawTransformGizmo(world,state,d.x,d.y);
         ApplyVisualGraphBinding(world,state);
         DrawVisualScriptingWindow(world,state);
+    DrawAnimationTimeline(world,state);
+        DrawAnimationTimeline(world,state);
         return;
     }
 
