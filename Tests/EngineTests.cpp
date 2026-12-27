@@ -261,6 +261,23 @@ int main(){
         assert(player.Update(0.5f)&&!player.IsPlaying());
         assert(near(player.JointMatrices()[0].data[12],1.0f));
     }
+    // Transform animation timeline seeking writes sampled keyframes into the scene.
+    {
+        gmc::scene::World animatedWorld;
+        const auto animatedEntity=animatedWorld.CreateEntity("Animated");
+        gmc::animation::AnimationClip clip;
+        clip.name="Move";clip.duration=2.0f;
+        gmc::animation::TransformTrack track;track.target=animatedEntity;
+        track.keys.push_back({0.0f,{0,0,0},{},{1,1,1}});
+        track.keys.push_back({2.0f,{4,0,0},{},{1,1,1}});
+        clip.tracks.push_back(track);
+        gmc::animation::AnimationPlayer player;
+        assert(player.Play(clip,false));
+        assert(player.Seek(animatedWorld,1.0f));
+        assert(near(animatedWorld.Entities().Get<gmc::scene::TransformComponent>(animatedEntity)->value.position.x,2.0f));
+        assert(player.Update(animatedWorld,0.5f));
+        assert(near(animatedWorld.Entities().Get<gmc::scene::TransformComponent>(animatedEntity)->value.position.x,3.0f));
+    }
     auto plane=gmc::graphics::MeshFactory::Plane(10,6);assert(plane.IsValid()&&plane.indices.size()==6);
     auto sphere=gmc::graphics::MeshFactory::UvSphere(1,12,8);assert(sphere.IsValid()&&sphere.vertices.size()==117);
     auto terrain=gmc::graphics::MeshFactory::Terrain(10,8,16,12,1.0f,0.2f);
