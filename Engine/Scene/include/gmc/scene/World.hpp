@@ -34,6 +34,18 @@ struct SpotLightComponent {
     float outerAngleDegrees{32.0f};
     bool enabled{true};
 };
+// Audio source settings are serialized as asset references; decoded clips are runtime-only.
+struct AudioSourceComponent {
+    std::string assetPath;
+    float volume{1.0f};
+    float pitch{1.0f};
+    bool loop{false};
+    bool playOnStart{false};
+    bool spatial{true};
+    float minDistance{1.0f};
+    float maxDistance{30.0f};
+    bool enabled{true};
+};
 struct SpriteRendererComponent {
     graphics::Sprite2D sprite{};
     std::shared_ptr<graphics::TextureData> texture{};
