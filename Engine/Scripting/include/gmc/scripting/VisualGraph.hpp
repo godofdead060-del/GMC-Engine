@@ -47,6 +47,13 @@ public:
         return EvaluateNode(outputNode,result,visiting,cache);
     }
     [[nodiscard]] std::size_t Size() const noexcept { return nodes_.size(); }
+    [[nodiscard]] const FloatNode* FindNode(std::uint32_t id) const noexcept {
+        const auto it=nodes_.find(id);
+        return it==nodes_.end()?nullptr:&it->second;
+    }
+    [[nodiscard]] const std::unordered_map<std::uint32_t,FloatNode>& Nodes() const noexcept {
+        return nodes_;
+    }
 
 private:
     std::unordered_map<std::uint32_t,FloatNode> nodes_;
