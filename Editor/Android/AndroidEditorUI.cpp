@@ -105,7 +105,7 @@ void DrawAnimationTimeline(scene::World& world,EditorState& state,const std::str
             std::ifstream in(std::filesystem::path(projectPath).parent_path()/"Animations"/"Transform.gmcanim");
             std::string magic;int version=0;std::size_t trackCount=0;
             animation::AnimationClip loaded;
-            bool valid=static_cast<bool>(in>>(magic>>version>>std::quoted(loaded.name)>>loaded.duration>>trackCount)) &&
+            bool valid=static_cast<bool>(in>>magic>>version>>std::quoted(loaded.name)>>loaded.duration>>trackCount) &&
                 magic=="GMC_ANIM"&&version==1&&trackCount<=4096;
             for(std::size_t i=0;valid&&i<trackCount;++i) {
                 std::uint32_t index=0,generation=0;std::size_t keyCount=0;
@@ -259,7 +259,7 @@ void DrawVisualScriptingWindow(scene::World& world, EditorState& state,const std
             std::string magic;int version=0;std::size_t count=0;
             scripting::VisualGraph loaded;
             std::vector<scripting::FloatNode> pending;
-            bool valid=static_cast<bool>(in>>(magic>>version>>count)) && magic=="GMC_GRAPH" && version==1 && count<=512;
+            bool valid=static_cast<bool>(in>>magic>>version>>count) && magic=="GMC_GRAPH" && version==1 && count<=512;
             std::uint32_t maxId=0;
             for(std::size_t i=0;valid&&i<count;++i) {
                 scripting::FloatNode node;unsigned int type=0;
