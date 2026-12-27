@@ -1184,6 +1184,31 @@ void android_main(android_app* app) {
                     EnsureBundledCorvette(state);
                     gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath, state.projectPath);
                 }
+                if(state.editor.requestSkeletalAnimationPreview) {
+                    state.editor.requestSkeletalAnimationPreview=false;
+                    const auto entity=state.editor.selected;
+                    auto* mesh=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity);
+                    if(mesh&&mesh->meshData&&state.editor.skeletalAnimationClipIndex<mesh->meshData->animations.size()) {
+                        SkeletalPreview preview;
+                        preview.entity=entity;
+                        if(preview.player.Play(*mesh->meshData,state.editor.skeletalAnimationClipIndex,state.editor.skeletalAnimationLoop)) {
+                            preview.palette=std::make_shared<std::vector<gmc::math::Mat4>>(preview.player.JointMatrices());
+                            mesh->jointMatrices=preview.palette;
+                            state.skeletalPreviews.erase(std::remove_if(state.skeletalPreviews.begin(),state.skeletalPreviews.end(),
+                                [&](const SkeletalPreview& existing){return existing.entity==entity;}),state.skeletalPreviews.end());
+                            state.skeletalPreviews.push_back(std::move(preview));
+                            state.editor.status="Imported skeletal animation preview started";
+                        } else state.editor.status="Selected skeletal animation could not be played";
+                    }
+                }
+                if(state.editor.requestStopSkeletalAnimationPreview) {
+                    state.editor.requestStopSkeletalAnimationPreview=false;
+                    const auto entity=state.editor.selected;
+                    state.skeletalPreviews.erase(std::remove_if(state.skeletalPreviews.begin(),state.skeletalPreviews.end(),
+                        [&](const SkeletalPreview& existing){return existing.entity==entity;}),state.skeletalPreviews.end());
+                    if(auto* mesh=state.world.Entities().Get<gmc::scene::MeshRendererComponent>(entity))mesh->jointMatrices.reset();
+                    state.editor.status="Skeletal animation preview stopped";
+                }
                 if(state.editor.requestModelImport){state.editor.requestModelImport=false;LaunchModelPicker(app);}
                 if(state.editor.requestTextureImport){state.editor.requestTextureImport=false;LaunchTexturePicker(app);}
                 if(state.editor.resetRenderResources){state.renderer.ResetAssetCache();state.editor.resetRenderResources=false;}
