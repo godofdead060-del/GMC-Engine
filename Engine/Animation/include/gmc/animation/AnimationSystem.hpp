@@ -72,6 +72,22 @@ public:
     [[nodiscard]] float Time() const noexcept { return time_; }
     [[nodiscard]] float Speed() const noexcept { return speed_; }
 
+    bool Seek(scene::World& world,float timeSeconds) noexcept {
+        if(!hasClip_||!std::isfinite(timeSeconds))return false;
+        time_=math::clamp(timeSeconds,0.0f,clip_.duration);
+        bool updated=false;
+        for(const auto& track:clip_.tracks) {
+            auto* transform=world.Entities().Get<scene::TransformComponent>(track.target);
+            if(!transform||track.keys.empty())continue;
+            const auto sample=Sample(track.keys,time_);
+            transform->value.position=sample.position;
+            transform->value.rotation=sample.rotation;
+            transform->value.scale=sample.scale;
+            updated=true;
+        }
+        return updated;
+    }
+
     bool Update(scene::World& world,float deltaSeconds) noexcept {
         if(!playing_||!hasClip_||!std::isfinite(deltaSeconds)||deltaSeconds<0.0f)return false;
         time_+=deltaSeconds*speed_;
