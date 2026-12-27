@@ -376,6 +376,32 @@ void DrawAudioSourceInspector(scene::AudioSourceComponent* audio) {
     ImGui::TextDisabled("Spatial audio follows the primary camera, or the editor viewport camera when no primary camera exists. WAV only; waveform timeline is pending.");
 }
 
+void DrawSkeletalAnimationInspector(EditorState& state,scene::MeshRendererComponent* mesh) {
+    if(!mesh||!mesh->meshData||mesh->meshData->animations.empty())return;
+    ImGui::Separator();
+    ImGui::Text("Imported Skeletal Animations");
+    const auto& clips=mesh->meshData->animations;
+    if(state.skeletalAnimationClipIndex>=clips.size())state.skeletalAnimationClipIndex=0;
+    const char* current=clips[state.skeletalAnimationClipIndex].name.c_str();
+    if(ImGui::BeginCombo("Animation Clip",current)) {
+        for(std::size_t i=0;i<clips.size();++i) {
+            const bool selected=i==state.skeletalAnimationClipIndex;
+            if(ImGui::Selectable(clips[i].name.c_str(),selected))
+                state.skeletalAnimationClipIndex=i;
+            if(selected)ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::Checkbox("Loop Imported Animation",&state.skeletalAnimationLoop);
+    if(ImGui::Button("Preview Skeletal Animation")) {
+        state.requestSkeletalAnimationPreview=true;
+        state.requestStopSkeletalAnimationPreview=false;
+    }
+    ImGui::SameLine();
+    if(ImGui::Button("Stop Preview"))state.requestStopSkeletalAnimationPreview=true;
+    ImGui::TextDisabled("%zu clip(s) | preview uses the imported joint palette",clips.size());
+}
+
 void DrawPhysicsBodyInspector(scene::PhysicsBodyComponent* body) {
     if (!body) return;
     ImGui::Separator();
@@ -800,6 +826,7 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
     auto* mesh=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
     if(mesh){ImGui::Spacing();ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::BeginDisabled(state.playing);ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);ImGui::EndDisabled();if(!mesh->assetPath.empty())ImGui::TextWrapped("Model: %s",mesh->assetPath.c_str());if(!mesh->texturePath.empty())ImGui::TextWrapped("Texture: %s",mesh->texturePath.c_str());ImGui::BeginDisabled(state.playing);DrawTerrainBrush(state,mesh);ImGui::EndDisabled();}
     else ImGui::TextDisabled("No Mesh Renderer component");
+    DrawSkeletalAnimationInspector(state,mesh);
     DrawCameraInspector(world.Entities().Get<scene::CameraComponent>(state.selected));
     DrawAudioSourceInspector(world.Entities().Get<scene::AudioSourceComponent>(state.selected));
             DrawPhysicsBodyInspector(world.Entities().Get<scene::PhysicsBodyComponent>(state.selected));
@@ -1352,6 +1379,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 ImGui::Checkbox("Enabled",&mesh->visible);
                 DrawMaterialEditor(*mesh,projectPath,&state.status);
                 DrawTerrainBrush(state,mesh);
+                DrawSkeletalAnimationInspector(state,mesh);
             }
             DrawCameraInspector(world.Entities().Get<scene::CameraComponent>(state.selected));
             DrawCameraInspector(world.Entities().Get<scene::CameraComponent>(state.selected));
