@@ -421,11 +421,31 @@ bool AndroidEglRenderer::Initialize(void* nativeWindow) {
     glCullFace(GL_BACK);
 
     const GLubyte* version = glGetString(GL_VERSION);
-    if (version) Log::Write(LogLevel::Info, reinterpret_cast<const char*>(version));
+    const GLubyte* deviceRenderer = glGetString(GL_RENDERER);
+    if (version) Log::Write(LogLevel::Info, "OpenGL ES: " + std::string(reinterpret_cast<const char*>(version)));
+    if (deviceRenderer) Log::Write(LogLevel::Info, "GPU renderer: " + std::string(reinterpret_cast<const char*>(deviceRenderer)));
+    Log::Write(LogLevel::Info, "Android window format: " + std::to_string(ANativeWindow_getFormat(window)) +
+        ", EGL native visual: " + std::to_string(nativeVisualId));
     if (!CreateSkyPipeline()) { Log::Write(LogLevel::Error, "Procedural sky pipeline creation failed."); Shutdown(); return false; }
     if (!CreateScenePipeline()) { Log::Write(LogLevel::Error, "3D renderer pipeline creation failed."); Shutdown(); return false; }
     if (!CreateSpritePipeline()) { Log::Write(LogLevel::Error, "2D sprite renderer pipeline creation failed."); Shutdown(); return false; }
-    Log::Write(LogLevel::Info, "GMC ECS scene renderer initialized.");
+
+    // Present a known, non-black startup frame immediately. This verifies the
+    // newly-created EGL window surface before ImGui/project loading begins.
+    glViewport(0, 0, width_, height_);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(0.055f, 0.070f, 0.095f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glFinish();
+    const GLenum startupGlError = glGetError();
+    if (startupGlError != GL_NO_ERROR)
+        Log::Write(LogLevel::Warning, "OpenGL startup clear reported error: " + std::to_string(startupGlError));
+    if (!eglSwapBuffers(display_, surface_)) {
+        LogEglError("initial eglSwapBuffers");
+        Shutdown();
+        return false;
+    }
+    Log::Write(LogLevel::Info, "GMC ECS scene renderer initialized and initial frame presented.");
     return true;
 }
 
