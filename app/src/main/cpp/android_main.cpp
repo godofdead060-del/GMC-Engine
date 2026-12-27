@@ -2,6 +2,7 @@
 #include "gmc/animation/AnimationSystem.hpp"
 #include "gmc/core/Log.hpp"
 #include "gmc/audio/AudioDevice.hpp"
+#include "gmc/audio/WaveDecoder.hpp"
 #include "gmc/graphics/Renderer.hpp"
 #include "gmc/scene/World.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
@@ -31,6 +32,7 @@
 #include <android_native_app_glue.h>
 #include <android/asset_manager.h>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 #include <string>
 
@@ -52,6 +54,7 @@ struct State {
     GMCApplication application;
     std::unique_ptr<gmc::Engine> engine;
     gmc::audio::AudioDevice audioDevice;
+    std::unordered_map<std::uint64_t, gmc::audio::VoiceHandle> sceneAudioVoices;
     gmc::scene::World world{"GMC Main Scene"};
     std::vector<SkeletalPreview> skeletalPreviews;
     gmc::platform::android::AndroidEglRenderer renderer;
@@ -119,6 +122,58 @@ void ShowStartupDiagnostic(android_app* app, State& state, const char* message) 
     if (contextClass) env->DeleteLocalRef(contextClass);
     if (toastClass) env->DeleteLocalRef(toastClass);
     if (attached) vm->DetachCurrentThread();
+}
+
+// Starts serialized play-on-start WAV sources once per entity. The mixer owns
+// decoded clips after Play(), while this table tracks voice lifetime by ECS identity.
+void SyncSceneAudio(State& state) {
+    if (!state.audioDevice.IsRunning()) return;
+    std::unordered_map<std::uint64_t, bool> live;
+    for (const auto entity : state.world.Entities().Entities()) {
+        const auto* source = state.world.Entities().Get<gmc::scene::AudioSourceComponent>(entity);
+        if (!source || !source->enabled || !source->playOnStart || source->assetPath.empty()) continue;
+        const std::uint64_t key = (static_cast<std::uint64_t>(entity.generation) << 32u) | entity.index;
+        live.emplace(key, true);
+        if (state.sceneAudioVoices.contains(key)) continue;
+
+        std::filesystem::path assetPath(source->assetPath);
+        if (assetPath.is_relative() && !state.projectPath.empty())
+            assetPath = std::filesystem::path(state.projectPath).parent_path() / assetPath;
+        std::ifstream input(assetPath, std::ios::binary | std::ios::ate);
+        if (!input) {
+            gmc::Log::Write(gmc::LogLevel::Warning, "Audio source could not open: " + assetPath.string());
+            continue;
+        }
+        const auto end = input.tellg();
+        if (end <= 0 || static_cast<std::uint64_t>(end) > 64ull * 1024ull * 1024ull) {
+            gmc::Log::Write(gmc::LogLevel::Warning, "Audio source exceeds the 64 MiB WAV limit: " + assetPath.string());
+            continue;
+        }
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(end));
+        input.seekg(0);
+        if (!input.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()))) {
+            gmc::Log::Write(gmc::LogLevel::Warning, "Audio source read failed: " + assetPath.string());
+            continue;
+        }
+        const auto decoded = gmc::audio::WaveDecoder::Decode(bytes);
+        if (!decoded) {
+            gmc::Log::Write(gmc::LogLevel::Warning, "Audio source WAV decode failed: " + std::string(decoded.error));
+            continue;
+        }
+        const auto voice = state.audioDevice.Play(decoded.clip, source->volume, 0.0f, source->loop);
+        if (state.audioDevice.SetPitch(voice, source->pitch))
+            state.sceneAudioVoices.emplace(key, voice);
+        else
+            state.audioDevice.StopVoice(voice);
+    }
+    for (auto it = state.sceneAudioVoices.begin(); it != state.sceneAudioVoices.end();) {
+        if (!live.contains(it->first)) {
+            state.audioDevice.StopVoice(it->second);
+            it = state.sceneAudioVoices.erase(it);
+        } else {
+            ++it;
+        }
+    }
 }
 
 void LaunchModelPicker(android_app* app) {
@@ -716,6 +771,7 @@ void android_main(android_app* app) {
                 gmc::Log::Write(gmc::LogLevel::Error,"Asset import/reload failed; editor loop recovered without terminating.");
             }
             const auto frameTime=state.engine->Tick();
+            SyncSceneAudio(state);
             for(auto it=state.skeletalPreviews.begin();it!=state.skeletalPreviews.end();){
                 if(!state.world.Entities().Valid(it->entity) ||
                    !state.world.Entities().Has<gmc::scene::MeshRendererComponent>(it->entity)){
