@@ -79,6 +79,21 @@ void DrawAudioSourceInspector(scene::AudioSourceComponent* audio) {
     ImGui::TextDisabled("Spatial audio follows the primary camera, or the editor viewport camera when no primary camera exists. WAV only; waveform timeline is pending.");
 }
 
+void DrawPhysicsBodyInspector(scene::PhysicsBodyComponent* body) {
+    if (!body) return;
+    ImGui::Separator();
+    ImGui::Text("Physics Body / Box Collider");
+    ImGui::Checkbox("Physics Enabled", &body->enabled);
+    ImGui::Checkbox("Static Body", &body->isStatic);
+    ImGui::Checkbox("Use Gravity", &body->useGravity);
+    if (!body->isStatic) ImGui::DragFloat("Mass (kg)", &body->mass, 0.1f, 0.01f, 100000.0f, "%.2f");
+    ImGui::DragFloat3("Collider Half Extents", &body->halfExtents.x, 0.02f, 0.01f, 10000.0f);
+    ImGui::SliderFloat("Restitution", &body->restitution, 0.0f, 1.0f, "%.2f");
+    ImGui::SliderFloat("Friction", &body->friction, 0.0f, 1.0f, "%.2f");
+    ImGui::SliderFloat("Linear Damping", &body->linearDamping, 0.0f, 20.0f, "%.2f");
+    ImGui::TextDisabled("Current collider: box. Advanced joints, constraints and vehicle suspension are not yet in this editor.");
+}
+
 void SetEditorStyle() {
     ImGuiStyle& s = ImGui::GetStyle();
      s.WindowRounding = 7.0f;
@@ -318,6 +333,7 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
             if(ImGui::MenuItem("Add Spot Light",nullptr,false,!state.playing)){auto e=world.CreateEntity("Spot Light");world.Entities().Add<scene::SpotLightComponent>(e);SelectEntity(state,e);state.status="Spot light added. Adjust its position, rotation and beam settings in Details."; }
             if(ImGui::MenuItem("Add Camera",nullptr,false,!state.playing)){for(const auto existing:world.Entities().Entities())if(auto* camera=world.Entities().Get<scene::CameraComponent>(existing))camera->primary=false;auto e=world.CreateEntity("Camera");scene::CameraComponent camera;camera.primary=true;world.Entities().Add<scene::CameraComponent>(e,camera);SelectEntity(state,e);state.status="Primary camera created and assigned as the 3D audio listener.";}
             if(ImGui::MenuItem("Add Audio Source",nullptr,false,!state.playing)){auto e=world.CreateEntity("Audio Source");world.Entities().Add<scene::AudioSourceComponent>(e);SelectEntity(state,e);state.status="Audio Source added. Set a WAV asset path and enable Play On Start in Details.";}
+            if(ImGui::MenuItem("Add Physics Body",nullptr,false,!state.playing)){auto e=world.CreateEntity("Physics Body");world.Entities().Add<scene::PhysicsBodyComponent>(e);SelectEntity(state,e);state.status="Rigid body and box collider added. Configure mass and gravity in Details.";}
             if(ImGui::MenuItem("Add Character Blockout",nullptr,false,!state.playing)){auto e=world.CreateEntity("Character");scene::MeshRendererComponent m;m.color={0.18f,0.48f,0.82f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Character());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
             ImGui::EndMenu();
         }
@@ -484,6 +500,7 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
     else ImGui::TextDisabled("No Mesh Renderer component");
     DrawCameraInspector(world.Entities().Get<scene::CameraComponent>(state.selected));
     DrawAudioSourceInspector(world.Entities().Get<scene::AudioSourceComponent>(state.selected));
+            DrawPhysicsBodyInspector(world.Entities().Get<scene::PhysicsBodyComponent>(state.selected));
     auto* sprite=world.Entities().Get<scene::SpriteRendererComponent>(state.selected);
     if(sprite){
         ImGui::Spacing();ImGui::Separator();ImGui::Text("Sprite Renderer");
@@ -1037,6 +1054,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             DrawCameraInspector(world.Entities().Get<scene::CameraComponent>(state.selected));
             DrawCameraInspector(world.Entities().Get<scene::CameraComponent>(state.selected));
             DrawAudioSourceInspector(world.Entities().Get<scene::AudioSourceComponent>(state.selected));
+            DrawPhysicsBodyInspector(world.Entities().Get<scene::PhysicsBodyComponent>(state.selected));
             if(mesh&&ImGui::Button("ADD VEHICLE HEADLIGHT PAIR",ImVec2(-1.0f,42.0f))){
                 auto addHeadlight=[&](const char* name,float x){
                     const auto lamp=world.CreateEntity(name);
@@ -1061,6 +1079,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 state.status="Two adjustable spotlights added as children of the selected vehicle. Check their direction and placement in the viewport.";
             }
             DrawAudioSourceInspector(world.Entities().Get<scene::AudioSourceComponent>(state.selected));
+            DrawPhysicsBodyInspector(world.Entities().Get<scene::PhysicsBodyComponent>(state.selected));
             if(auto* light=world.Entities().Get<scene::SpotLightComponent>(state.selected)){
                 ImGui::Separator();ImGui::Text("Spot Light");
                 ImGui::Checkbox("Light Enabled",&light->enabled);
@@ -1380,6 +1399,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 if(ImGui::MenuItem("Empty Actor")){auto e=world.CreateEntity("Empty Actor");SelectEntity(state,e);state.status="Empty actor created";}
                 if(ImGui::MenuItem("Camera")){for(const auto existing:world.Entities().Entities())if(auto* camera=world.Entities().Get<scene::CameraComponent>(existing))camera->primary=false;auto e=world.CreateEntity("Camera");scene::CameraComponent camera;camera.primary=true;world.Entities().Add<scene::CameraComponent>(e,camera);SelectEntity(state,e);state.status="Primary camera created";}
                 if(ImGui::MenuItem("Audio Source")){auto e=world.CreateEntity("Audio Source");world.Entities().Add<scene::AudioSourceComponent>(e);SelectEntity(state,e);state.status="Audio Source added";}
+                if(ImGui::MenuItem("Physics Body")){auto e=world.CreateEntity("Physics Body");world.Entities().Add<scene::PhysicsBodyComponent>(e);SelectEntity(state,e);state.status="Physics Body added";}
                 ImGui::EndPopup();
             }
             ImGui::Checkbox("Multi-select", &state.multiSelect);
