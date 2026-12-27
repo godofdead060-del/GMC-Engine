@@ -71,6 +71,11 @@ int main(){
     world.Entities().Add<gmc::scene::SpriteRendererComponent>(entity,std::move(spriteComponent));
     gmc::scene::SpotLightComponent spotLight;spotLight.intensity=24.0f;spotLight.range=28.0f;spotLight.innerAngleDegrees=16.0f;spotLight.outerAngleDegrees=27.0f;
     world.Entities().Add<gmc::scene::SpotLightComponent>(entity,spotLight);
+    gmc::scene::AudioSourceComponent audioSource;
+    audioSource.assetPath="Assets/Audio/ambience.wav";audioSource.volume=0.65f;
+    audioSource.pitch=1.25f;audioSource.loop=true;audioSource.playOnStart=true;
+    audioSource.spatial=true;audioSource.minDistance=2.0f;audioSource.maxDistance=48.0f;
+    world.Entities().Add<gmc::scene::AudioSourceComponent>(entity,audioSource);
     gmc::graphics::RenderItem renderItem;renderItem.model=world.WorldMatrix(entity);renderItem.color={0.2f,0.4f,0.8f};
     assert(near(renderItem.color.y,0.4f));
     gmc::physics::Aabb a{{0,0,0},{2,2,2}},b{{1,1,1},{3,3,3}},c{{3,3,3},{4,4,4}};
@@ -108,6 +113,12 @@ int main(){
     const auto* loadedSpot=loaded.Entities().Get<gmc::scene::SpotLightComponent>(gmc::ecs::Entity{entity.index,loaded.Entities().GenerationAt(entity.index)});
     assert(loadedSpot&&loadedSpot->enabled&&near(loadedSpot->intensity,24.0f)&&near(loadedSpot->range,28.0f));
     assert(near(loadedSpot->innerAngleDegrees,16.0f)&&near(loadedSpot->outerAngleDegrees,27.0f));
+    const auto* loadedAudio=loaded.Entities().Get<gmc::scene::AudioSourceComponent>(
+        gmc::ecs::Entity{entity.index,loaded.Entities().GenerationAt(entity.index)});
+    assert(loadedAudio&&loadedAudio->assetPath=="Assets/Audio/ambience.wav");
+    assert(near(loadedAudio->volume,0.65f)&&near(loadedAudio->pitch,1.25f));
+    assert(loadedAudio->loop&&loadedAudio->playOnStart&&loadedAudio->spatial);
+    assert(near(loadedAudio->minDistance,2.0f)&&near(loadedAudio->maxDistance,48.0f));
     const auto loadedParent=gmc::ecs::Entity{parent.index,loaded.Entities().GenerationAt(parent.index)};
     const auto loadedChild=gmc::ecs::Entity{child.index,loaded.Entities().GenerationAt(child.index)};
     assert(loaded.Entities().Has<gmc::scene::Parent>(loadedChild));
