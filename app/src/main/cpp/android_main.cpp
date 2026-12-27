@@ -55,6 +55,8 @@ struct State {
     GMCApplication application;
     std::unique_ptr<gmc::Engine> engine;
     gmc::audio::AudioDevice audioDevice;
+    gmc::audio::VoiceHandle audioPreviewVoice{};
+    bool hasAudioPreviewVoice{false};
     std::unordered_map<std::uint64_t, gmc::audio::VoiceHandle> sceneAudioVoices;
     gmc::scene::World world{"GMC Main Scene"};
     gmc::physics::PhysicsWorld physicsWorld;
@@ -1183,6 +1185,49 @@ void android_main(android_app* app) {
                 }else {
                     EnsureBundledCorvette(state);
                     gmc::editor::android::DrawEditor(state.world, state.editor, state.scenePath, state.projectPath);
+                }
+                if(state.editor.requestStopAudioPreview) {
+                    state.editor.requestStopAudioPreview=false;
+                    if(state.hasAudioPreviewVoice)state.audioDevice.StopVoice(state.audioPreviewVoice);
+                    state.hasAudioPreviewVoice=false;
+                    state.editor.status="Audio preview stopped";
+                }
+                if(state.editor.requestAudioPreview) {
+                    state.editor.requestAudioPreview=false;
+                    if(state.hasAudioPreviewVoice)state.audioDevice.StopVoice(state.audioPreviewVoice);
+                    state.hasAudioPreviewVoice=false;
+                    const auto* source=state.world.Entities().Get<gmc::scene::AudioSourceComponent>(state.editor.selected);
+                    if(!source||source->assetPath.empty()) {
+                        state.editor.status="Set a WAV asset path before previewing";
+                    } else if(!state.audioDevice.IsRunning()) {
+                        state.editor.status="Audio output device is not running";
+                    } else {
+                        std::filesystem::path audioPath(source->assetPath);
+                        if(audioPath.is_relative()&&!state.projectPath.empty())
+                            audioPath=std::filesystem::path(state.projectPath).parent_path()/audioPath;
+                        std::ifstream input(audioPath,std::ios::binary|std::ios::ate);
+                        if(!input)state.editor.status="Could not open WAV file: "+audioPath.string();
+                        else {
+                            const auto size=input.tellg();
+                            if(size<=0||static_cast<std::uint64_t>(size)>64ull*1024ull*1024ull) {
+                                state.editor.status="WAV preview is empty or exceeds the 64 MiB safety limit";
+                            } else {
+                                std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+                                input.seekg(0);
+                                if(!input.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()))) {
+                                    state.editor.status="Could not read WAV preview";
+                                } else {
+                                    const auto decoded=gmc::audio::WaveDecoder::Decode(bytes);
+                                    if(!decoded)state.editor.status="WAV preview decode failed: "+std::string(decoded.error);
+                                    else {
+                                        state.audioPreviewVoice=state.audioDevice.Play(decoded.clip,source->volume,0.0f,false);
+                                        state.hasAudioPreviewVoice=true;
+                                        state.editor.status="Playing WAV preview";
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 if(state.editor.requestSkeletalAnimationPreview) {
                     state.editor.requestSkeletalAnimationPreview=false;
