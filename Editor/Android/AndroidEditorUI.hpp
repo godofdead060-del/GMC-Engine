@@ -75,6 +75,8 @@ struct EditorState {
     bool animationLoop{true};
     bool requestSkeletalAnimationPreview{false};
     bool requestStopSkeletalAnimationPreview{false};
+    bool requestAudioPreview{false};
+    bool requestStopAudioPreview{false};
     std::size_t skeletalAnimationClipIndex{0};
     bool skeletalAnimationLoop{true};
 };
