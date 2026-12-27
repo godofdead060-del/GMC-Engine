@@ -159,7 +159,7 @@ void ApplyVisualGraphBinding(scene::World& world, EditorState& state) {
         default:break;
     }
 }
-void DrawVisualScriptingWindow(scene::World& world, EditorState& state) {
+void DrawVisualScriptingWindow(scene::World& world, EditorState& state,const std::string& projectPath) {
     if(!state.showVisualScripting)return;
     ImGui::SetNextWindowSize(ImVec2(760.0f,560.0f),ImGuiCond_FirstUseEver);
     if(!ImGui::Begin("Visual Scripting",&state.showVisualScripting)) { ImGui::End(); return; }
@@ -175,6 +175,59 @@ void DrawVisualScriptingWindow(scene::World& world, EditorState& state) {
     if(ImGui::Button("Add Multiply"))state.visualGraph.AddNode({state.nextGraphNodeId++,scripting::NodeType::Multiply,0.0f,0,0});
     ImGui::SameLine();
     if(ImGui::Button("Add Sine"))state.visualGraph.AddNode({state.nextGraphNodeId++,scripting::NodeType::Sine,0.0f,0,0});
+    ImGui::SameLine();
+    if(ImGui::Button("Save Graph")) {
+        if(projectPath.empty())state.status="Open a project before saving a visual graph";
+        else {
+            const auto folder=std::filesystem::path(projectPath).parent_path()/"VisualScripts";
+            std::error_code ec;std::filesystem::create_directories(folder,ec);
+            std::ofstream out(folder/"Main.gmcgraph",std::ios::trunc);
+            if(out) {
+                std::vector<std::uint32_t> saveIds;
+                for(const auto& [id,node]:state.visualGraph.Nodes()){(void)node;saveIds.push_back(id);}
+                std::sort(saveIds.begin(),saveIds.end());
+                out<<"GMC_GRAPH 1\n"<<saveIds.size()<<'\n';
+                for(const auto id:saveIds)if(const auto* node=state.visualGraph.FindNode(id))
+                    out<<node->id<<' '<<static_cast<unsigned int>(node->type)<<' '<<node->value<<' '
+                       <<node->inputA<<' '<<node->inputB<<'\n';
+                state.status=out?"Visual graph saved":"Could not write visual graph";
+            } else state.status="Could not create VisualScripts/Main.gmcgraph";
+        }
+    }
+    ImGui::SameLine();
+    if(ImGui::Button("Load Graph")) {
+        if(projectPath.empty())state.status="Open a project before loading a visual graph";
+        else {
+            std::ifstream in(std::filesystem::path(projectPath).parent_path()/"VisualScripts"/"Main.gmcgraph");
+            std::string magic;int version=0;std::size_t count=0;
+            scripting::VisualGraph loaded;
+            std::vector<scripting::FloatNode> pending;
+            bool valid=static_cast<bool>(in>>(magic>>version>>count)) && magic=="GMC_GRAPH" && version==1 && count<=512;
+            std::uint32_t maxId=0;
+            for(std::size_t i=0;valid&&i<count;++i) {
+                scripting::FloatNode node;unsigned int type=0;
+                valid=static_cast<bool>(in>>node.id>>type>>node.value>>node.inputA>>node.inputB) &&
+                    type<=static_cast<unsigned int>(scripting::NodeType::Not);
+                if(!valid)break;
+                node.type=static_cast<scripting::NodeType>(type);
+                valid=loaded.AddNode(node);
+                maxId=std::max(maxId,node.id);
+                pending.push_back(node);
+            }
+            for(const auto& node:pending) {
+                if(node.inputA && !loaded.Connect(node.inputA,node.id,false))valid=false;
+                if(node.inputB && !loaded.Connect(node.inputB,node.id,true))valid=false;
+            }
+            in>>std::ws;
+            valid=valid&&in.eof();
+            if(valid) {
+                state.visualGraph=std::move(loaded);
+                state.nextGraphNodeId=maxId+1;
+                if(!state.visualGraph.FindNode(state.graphOutputNode))state.graphOutputNode=0;
+                state.status="Visual graph loaded";
+            } else state.status="Visual graph file is missing or invalid";
+        }
+    }
     ImGui::Separator();
     std::vector<std::uint32_t> ids;
     ids.reserve(state.visualGraph.Size());
@@ -1557,7 +1610,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         DrawWorkspaceSplitters(state,layout);
         DrawTransformGizmo(world,state,d.x,d.y);
         ApplyVisualGraphBinding(world,state);
-        DrawVisualScriptingWindow(world,state);
+        DrawVisualScriptingWindow(world,state,projectPath);
     DrawAnimationTimeline(world,state);
         DrawAnimationTimeline(world,state);
         return;
@@ -1864,7 +1917,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     DrawTransformGizmo(world,state,d.x,d.y);
     DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(world,state,d.x,d.y);DrawViewportControls(world,state,d.x,d.y);DrawProfilerPanel();
     ApplyVisualGraphBinding(world,state);
-    DrawVisualScriptingWindow(world,state);
+    DrawVisualScriptingWindow(world,state,projectPath);
 }
 
 } // namespace gmc::editor::android
