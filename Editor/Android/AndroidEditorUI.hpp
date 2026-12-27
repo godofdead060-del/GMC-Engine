@@ -3,6 +3,7 @@
 #include "gmc/scene/World.hpp"
 #include "gmc/ecs/Registry.hpp"
 #include "gmc/math/Math.hpp"
+#include "gmc/scripting/VisualGraph.hpp"
 #include <string>
 #include <utility>
 #include <vector>
@@ -59,6 +60,12 @@ struct EditorState {
     std::vector<ecs::Entity> selection{};
     std::vector<TransformHistoryEntry> undoStack{};
     std::vector<TransformHistoryEntry> redoStack{};
+    bool showVisualScripting{false};
+    bool applyVisualGraph{false};
+    scripting::VisualGraph visualGraph{};
+    std::uint32_t nextGraphNodeId{1};
+    std::uint32_t graphOutputNode{0};
+    int graphTargetChannel{0};
 };
 void DrawEditor(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath);
 }
