@@ -62,6 +62,7 @@ struct State {
     AAssetManager* assetManager{nullptr};
     bool ready{false};
     bool uiReady{false};
+    bool startupDiagnosticShown{false};
     std::mutex importMutex;
     std::string pendingModelPath;
     std::string pendingTexturePath;
@@ -87,6 +88,38 @@ struct State {
     int gesturePointers{0};
 };
 State* gState = nullptr;
+
+// Show a one-time Android toast when native graphics startup fails. This gives
+// device-only users a visible diagnostic even when the editor UI cannot start.
+void ShowStartupDiagnostic(android_app* app, State& state, const char* message) {
+    if (state.startupDiagnosticShown || !app || !app->activity ||
+        !app->activity->vm || !app->activity->clazz) return;
+    state.startupDiagnosticShown = true;
+    JavaVM* vm = app->activity->vm;
+    JNIEnv* env = nullptr;
+    bool attached = false;
+    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+        if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
+        attached = true;
+    }
+    jclass toastClass = env->FindClass("android/widget/Toast");
+    jclass contextClass = env->FindClass("android/content/Context");
+    jmethodID makeText = toastClass ? env->GetStaticMethodID(
+        toastClass, "makeText",
+        "(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;") : nullptr;
+    jmethodID show = toastClass ? env->GetMethodID(toastClass, "show", "()V") : nullptr;
+    jstring text = env->NewStringUTF(message ? message : "GMC graphics startup failed");
+    jobject toast = (makeText && text)
+        ? env->CallStaticObjectMethod(toastClass, makeText, app->activity->clazz, text, 1)
+        : nullptr;
+    if (toast && show) env->CallVoidMethod(toast, show);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (toast) env->DeleteLocalRef(toast);
+    if (text) env->DeleteLocalRef(text);
+    if (contextClass) env->DeleteLocalRef(contextClass);
+    if (toastClass) env->DeleteLocalRef(toastClass);
+    if (attached) vm->DetachCurrentThread();
+}
 
 void LaunchModelPicker(android_app* app) {
     if (!app || !app->activity || !app->activity->vm) return;
@@ -268,6 +301,12 @@ void HandleCommand(android_app* app, int32_t command) {
     case APP_CMD_INIT_WINDOW:
         if (app->window && !state->ready) {
             state->ready = state->renderer.Initialize(app->window);
+            if (!state->ready) {
+                gmc::Log::Write(gmc::LogLevel::Error,
+                    "Android EGL/renderer initialization failed; see preceding graphics errors.");
+                ShowStartupDiagnostic(app, *state,
+                    "GMC: graphics startup failed. Check device compatibility.");
+            }
             if (state->ready) {
                 IMGUI_CHECKVERSION();
                 ImGui::CreateContext();
@@ -285,6 +324,8 @@ void HandleCommand(android_app* app, int32_t command) {
                 state->uiReady = androidBackend && glBackend;
                 if (!state->uiReady) {
                     gmc::Log::Write(gmc::LogLevel::Error, "Android editor UI backend initialization failed; releasing EGL renderer so startup retry can run.");
+                    ShowStartupDiagnostic(app, *state,
+                        "GMC: editor UI startup failed. Graphics initialized, UI did not.");
                     if (glBackend) ImGui_ImplOpenGL3_Shutdown();
                     if (androidBackend) ImGui_ImplAndroid_Shutdown();
                     ImGui::DestroyContext();
