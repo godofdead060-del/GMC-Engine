@@ -3,6 +3,7 @@
 #include "gmc/scene/World.hpp"
 #include "gmc/ecs/Registry.hpp"
 #include "gmc/math/Math.hpp"
+#include "gmc/animation/AnimationSystem.hpp"
 #include "gmc/scripting/VisualGraph.hpp"
 #include <string>
 #include <utility>
@@ -66,6 +67,12 @@ struct EditorState {
     std::uint32_t nextGraphNodeId{1};
     std::uint32_t graphOutputNode{0};
     int graphTargetChannel{0};
+    bool showAnimationTimeline{false};
+    animation::AnimationClip transformAnimation{};
+    animation::AnimationPlayer animationPlayer{};
+    float animationAuthoringTime{0.0f};
+    float animationPlaybackSpeed{1.0f};
+    bool animationLoop{true};
 };
 void DrawEditor(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath);
 }
