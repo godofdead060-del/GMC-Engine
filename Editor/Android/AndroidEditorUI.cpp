@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <cstdint>
 #include <system_error>
 
@@ -39,7 +40,7 @@ std::shared_ptr<graphics::TextureData> LoadRgbaTextureAsset(const std::string& p
     return texture;
 }
 
-void DrawAnimationTimeline(scene::World& world,EditorState& state) {
+void DrawAnimationTimeline(scene::World& world,EditorState& state,const std::string& projectPath) {
     if(!state.showAnimationTimeline)return;
     ImGui::SetNextWindowSize(ImVec2(720.0f,420.0f),ImGuiCond_FirstUseEver);
     if(!ImGui::Begin("Animation Timeline",&state.showAnimationTimeline)){ImGui::End();return;}
@@ -76,6 +77,62 @@ void DrawAnimationTimeline(scene::World& world,EditorState& state) {
     }
     ImGui::Separator();
     ImGui::Text("Duration: %.2f s | Tracks: %zu",state.transformAnimation.duration,state.transformAnimation.tracks.size());
+    ImGui::SameLine();
+    if(ImGui::Button("Save Clip")) {
+        if(projectPath.empty())state.status="Open a project before saving an animation";
+        else {
+            const auto folder=std::filesystem::path(projectPath).parent_path()/"Animations";
+            std::error_code ec;std::filesystem::create_directories(folder,ec);
+            std::ofstream out(folder/"Transform.gmcanim",std::ios::trunc);
+            if(out) {
+                out<<"GMC_ANIM 1\n"<<std::quoted(state.transformAnimation.name)<<' '
+                   <<state.transformAnimation.duration<<' '<<state.transformAnimation.tracks.size()<<'\n';
+                for(const auto& track:state.transformAnimation.tracks) {
+                    out<<track.target.index<<' '<<track.target.generation<<' '<<track.keys.size()<<'\n';
+                    for(const auto& key:track.keys)
+                        out<<key.time<<' '<<key.position.x<<' '<<key.position.y<<' '<<key.position.z<<' '
+                           <<key.rotation.x<<' '<<key.rotation.y<<' '<<key.rotation.z<<' '<<key.rotation.w<<' '
+                           <<key.scale.x<<' '<<key.scale.y<<' '<<key.scale.z<<'\n';
+                }
+                state.status=out?"Transform animation saved":"Could not write animation clip";
+            } else state.status="Could not create Animations/Transform.gmcanim";
+        }
+    }
+    ImGui::SameLine();
+    if(ImGui::Button("Load Clip")) {
+        if(projectPath.empty())state.status="Open a project before loading an animation";
+        else {
+            std::ifstream in(std::filesystem::path(projectPath).parent_path()/"Animations"/"Transform.gmcanim");
+            std::string magic;int version=0;std::size_t trackCount=0;
+            animation::AnimationClip loaded;
+            bool valid=static_cast<bool>(in>>(magic>>version>>std::quoted(loaded.name)>>loaded.duration>>trackCount)) &&
+                magic=="GMC_ANIM"&&version==1&&trackCount<=4096;
+            for(std::size_t i=0;valid&&i<trackCount;++i) {
+                std::uint32_t index=0,generation=0;std::size_t keyCount=0;
+                valid=static_cast<bool>(in>>index>>generation>>keyCount)&&keyCount>0&&keyCount<=100000;
+                if(!valid)break;
+                const ecs::Entity target{index,generation};
+                if(!world.Entities().Valid(target)){valid=false;break;}
+                animation::TransformTrack track;track.target=target;track.keys.reserve(keyCount);
+                for(std::size_t k=0;valid&&k<keyCount;++k) {
+                    animation::TransformKeyframe key;
+                    valid=static_cast<bool>(in>>key.time>>key.position.x>>key.position.y>>key.position.z
+                        >>key.rotation.x>>key.rotation.y>>key.rotation.z>>key.rotation.w
+                        >>key.scale.x>>key.scale.y>>key.scale.z);
+                    if(valid)track.keys.push_back(key);
+                }
+                if(valid)loaded.tracks.push_back(std::move(track));
+            }
+            in>>std::ws;
+            valid=valid&&in.eof()&&loaded.IsValid();
+            if(valid) {
+                state.transformAnimation=std::move(loaded);
+                state.animationPlayer.Stop();
+                state.animationAuthoringTime=0.0f;
+                state.status="Transform animation loaded";
+            } else state.status="Animation file is missing, invalid, or references deleted objects";
+        }
+    }
     ImGui::Checkbox("Loop",&state.animationLoop);
     ImGui::SliderFloat("Playback Speed",&state.animationPlaybackSpeed,0.1f,4.0f,"%.2fx");
     if(ImGui::Button("Play / Restart")) {
@@ -1611,8 +1668,8 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
         DrawTransformGizmo(world,state,d.x,d.y);
         ApplyVisualGraphBinding(world,state);
         DrawVisualScriptingWindow(world,state,projectPath);
-    DrawAnimationTimeline(world,state);
-        DrawAnimationTimeline(world,state);
+    DrawAnimationTimeline(world,state,projectPath);
+        DrawAnimationTimeline(world,state,projectPath);
         return;
     }
 
