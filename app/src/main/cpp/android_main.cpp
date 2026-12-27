@@ -128,15 +128,70 @@ void ShowStartupDiagnostic(android_app* app, State& state, const char* message) 
 // decoded clips after Play(), while this table tracks voice lifetime by ECS identity.
 void SyncSceneAudio(State& state) {
     if (!state.audioDevice.IsRunning()) return;
+
+    // Prefer the active primary scene camera as the listener. While editing a
+    // scene without a camera, use the current orbit viewport camera instead.
+    gmc::math::Vec3 listenerPosition{};
+    gmc::math::Vec3 listenerRight{1.0f, 0.0f, 0.0f};
+    bool hasListener = false;
+    for (const auto entity : state.world.Entities().Entities()) {
+        const auto* camera = state.world.Entities().Get<gmc::scene::CameraComponent>(entity);
+        if (!camera || !camera->primary) continue;
+        const auto matrix = state.world.WorldMatrix(entity);
+        listenerPosition = {matrix.at(0, 3), matrix.at(1, 3), matrix.at(2, 3)};
+        listenerRight = gmc::math::Vec3{
+            matrix.at(0, 0), matrix.at(1, 0), matrix.at(2, 0)}.normalized();
+        if (listenerRight.lengthSquared() <= 1.0e-8f)
+            listenerRight = {1.0f, 0.0f, 0.0f};
+        hasListener = true;
+        break;
+    }
+    if (!hasListener) {
+        const float cp = std::cos(state.editor.orbitPitch);
+        const gmc::math::Vec3 offset{
+            std::sin(state.editor.orbitYaw) * cp * state.editor.orbitDistance,
+            std::sin(state.editor.orbitPitch) * state.editor.orbitDistance,
+            std::cos(state.editor.orbitYaw) * cp * state.editor.orbitDistance};
+        listenerPosition = state.editor.cameraTarget + offset;
+        const auto forward = (state.editor.cameraTarget - listenerPosition).normalized();
+        listenerRight = gmc::math::Vec3::cross(forward, {0.0f, 1.0f, 0.0f}).normalized();
+        if (listenerRight.lengthSquared() <= 1.0e-8f)
+            listenerRight = {1.0f, 0.0f, 0.0f};
+    }
+
     std::unordered_map<std::uint64_t, bool> live;
     for (const auto entity : state.world.Entities().Entities()) {
         const auto* source = state.world.Entities().Get<gmc::scene::AudioSourceComponent>(entity);
         if (!source || !source->enabled || !source->playOnStart || source->assetPath.empty()) continue;
         const std::uint64_t key = (static_cast<std::uint64_t>(entity.generation) << 32u) | entity.index;
         live.emplace(key, true);
-        if (const auto playing = state.sceneAudioVoices.find(key); playing != state.sceneAudioVoices.end()) {
-            // Keep runtime voice controls synchronized with live Inspector edits.
-            state.audioDevice.SetVolume(playing->second, source->volume);
+
+        float attenuation = 1.0f;
+        float pan = 0.0f;
+        if (source->spatial) {
+            const auto matrix = state.world.WorldMatrix(entity);
+            const gmc::math::Vec3 sourcePosition{
+                matrix.at(0, 3), matrix.at(1, 3), matrix.at(2, 3)};
+            const auto offset = sourcePosition - listenerPosition;
+            const float distance = std::sqrt(offset.lengthSquared());
+            const float minDistance = std::max(0.01f,
+                std::isfinite(source->minDistance) ? source->minDistance : 1.0f);
+            const float maxDistance = std::max(minDistance + 0.01f,
+                std::isfinite(source->maxDistance) ? source->maxDistance : 30.0f);
+            if (distance > minDistance) {
+                const float normalizedDistance = std::clamp(
+                    (distance - minDistance) / (maxDistance - minDistance), 0.0f, 1.0f);
+                attenuation = 1.0f - normalizedDistance;
+            }
+            if (distance > 1.0e-4f)
+                pan = std::clamp(gmc::math::Vec3::dot(offset / distance, listenerRight), -1.0f, 1.0f);
+        }
+        const float runtimeVolume = source->volume * attenuation;
+
+        if (const auto playing = state.sceneAudioVoices.find(key);
+            playing != state.sceneAudioVoices.end()) {
+            state.audioDevice.SetVolume(playing->second, runtimeVolume);
+            state.audioDevice.SetPan(playing->second, pan);
             state.audioDevice.SetPitch(playing->second, source->pitch);
             state.audioDevice.SetLooping(playing->second, source->loop);
             continue;
@@ -166,7 +221,7 @@ void SyncSceneAudio(State& state) {
             gmc::Log::Write(gmc::LogLevel::Warning, "Audio source WAV decode failed: " + std::string(decoded.error));
             continue;
         }
-        const auto voice = state.audioDevice.Play(decoded.clip, source->volume, 0.0f, source->loop);
+        const auto voice = state.audioDevice.Play(decoded.clip, runtimeVolume, pan, source->loop);
         if (state.audioDevice.SetPitch(voice, source->pitch))
             state.sceneAudioVoices.emplace(key, voice);
         else
