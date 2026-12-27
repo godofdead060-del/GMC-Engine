@@ -29,7 +29,7 @@ public:
             }
         }
 
-        out << "GMC_SCENE 7\n" << std::quoted(world.GetName()) << '\n'
+        out << "GMC_SCENE 8\n" << std::quoted(world.GetName()) << '\n'
             << serializableCount << '\n';
 
         for (std::uint32_t i = 0; i < registry.Capacity(); ++i) {
@@ -102,6 +102,20 @@ public:
                           << ' ' << (audio->loop?1:0) << ' ' << (audio->playOnStart?1:0)
                           << ' ' << (audio->spatial?1:0) << ' ' << audio->minDistance << ' '
                           << audio->maxDistance << ' ' << (audio->enabled?1:0);
+            const auto* physics=registry.Get<PhysicsBodyComponent>(entity);
+            if(physics && (!std::isfinite(physics->mass)||!std::isfinite(physics->restitution)||
+                !std::isfinite(physics->friction)||!std::isfinite(physics->linearDamping)||
+                !std::isfinite(physics->halfExtents.x)||!std::isfinite(physics->halfExtents.y)||
+                !std::isfinite(physics->halfExtents.z)||physics->mass<=0.0f||physics->mass>100000.0f||
+                physics->restitution<0.0f||physics->restitution>1.0f||physics->friction<0.0f||
+                physics->friction>1.0f||physics->linearDamping<0.0f||physics->linearDamping>100.0f||
+                physics->halfExtents.x<=0.0f||physics->halfExtents.y<=0.0f||physics->halfExtents.z<=0.0f||
+                physics->halfExtents.x>10000.0f||physics->halfExtents.y>10000.0f||physics->halfExtents.z>10000.0f)) return false;
+            out << ' ' << (physics?1:0);
+            if(physics) out << ' ' << (physics->enabled?1:0) << ' ' << (physics->isStatic?1:0)
+                << ' ' << (physics->useGravity?1:0) << ' ' << physics->mass << ' '
+                << physics->restitution << ' ' << physics->friction << ' ' << physics->linearDamping
+                << ' ' << physics->halfExtents.x << ' ' << physics->halfExtents.y << ' ' << physics->halfExtents.z;
             out << '\n';
         }
         out.flush();
@@ -118,7 +132,7 @@ public:
         std::string worldName;
         std::size_t count = 0;
         if (!(in >> magic >> version) || magic != "GMC_SCENE" ||
-            (version < 1 || version > 7) ||
+            (version < 1 || version > 8) ||
             !(in >> std::quoted(worldName) >> count) || count > MaxEntities) {
             return false;
         }
@@ -153,6 +167,8 @@ public:
             SpotLightComponent lightData;
             int hasAudio=0,audioLoop=0,audioPlayOnStart=0,audioSpatial=1,audioEnabled=1;
             AudioSourceComponent audioData;
+            int hasPhysics=0,physicsEnabled=1,physicsStatic=0,physicsGravity=1;
+            PhysicsBodyComponent physicsData;
 
             if (!(in >> sourceIndex >> sourceGeneration >> std::quoted(entityName)
                      >> transform.position.x >> transform.position.y >> transform.position.z
@@ -229,6 +245,27 @@ public:
                     audioData.spatial=audioSpatial!=0; audioData.enabled=audioEnabled!=0;
                 }
             }
+            if(version>=8){
+                if(!(in>>hasPhysics)||(hasPhysics!=0&&hasPhysics!=1)) return false;
+                if(hasPhysics){
+                    if(!(in>>physicsEnabled>>physicsStatic>>physicsGravity>>physicsData.mass
+                         >>physicsData.restitution>>physicsData.friction>>physicsData.linearDamping
+                         >>physicsData.halfExtents.x>>physicsData.halfExtents.y>>physicsData.halfExtents.z)) return false;
+                    if((physicsEnabled!=0&&physicsEnabled!=1)||(physicsStatic!=0&&physicsStatic!=1)||
+                       (physicsGravity!=0&&physicsGravity!=1)||!std::isfinite(physicsData.mass)||
+                       !std::isfinite(physicsData.restitution)||!std::isfinite(physicsData.friction)||
+                       !std::isfinite(physicsData.linearDamping)||!std::isfinite(physicsData.halfExtents.x)||
+                       !std::isfinite(physicsData.halfExtents.y)||!std::isfinite(physicsData.halfExtents.z)||
+                       physicsData.mass<=0.0f||physicsData.mass>100000.0f||
+                       physicsData.restitution<0.0f||physicsData.restitution>1.0f||
+                       physicsData.friction<0.0f||physicsData.friction>1.0f||
+                       physicsData.linearDamping<0.0f||physicsData.linearDamping>100.0f||
+                       physicsData.halfExtents.x<=0.0f||physicsData.halfExtents.y<=0.0f||physicsData.halfExtents.z<=0.0f||
+                       physicsData.halfExtents.x>10000.0f||physicsData.halfExtents.y>10000.0f||physicsData.halfExtents.z>10000.0f) return false;
+                    physicsData.enabled=physicsEnabled!=0;physicsData.isStatic=physicsStatic!=0;
+                    physicsData.useGravity=physicsGravity!=0;
+                }
+            }
             if (!IsFinite(transform) || remapped.contains(sourceIndex)) return false;
 
             const ecs::Entity entity = fresh.CreateEntity(std::move(entityName));
@@ -247,6 +284,7 @@ public:
             }
             if(hasLight)fresh.Entities().Add<SpotLightComponent>(entity,lightData);
             if(hasAudio)fresh.Entities().Add<AudioSourceComponent>(entity,std::move(audioData));
+            if(hasPhysics)fresh.Entities().Add<PhysicsBodyComponent>(entity,physicsData);
             remapped.emplace(sourceIndex, entity);
             parents.push_back({entity, parentIndex});
         }
