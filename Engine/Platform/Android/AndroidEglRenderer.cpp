@@ -380,6 +380,27 @@ bool AndroidEglRenderer::Initialize(void* nativeWindow) {
         return false;
     }
 
+    // EGL window surfaces must use the native visual format selected by EGL.
+    // Explicitly align the Android native window before creating the surface;
+    // otherwise some device drivers accept the config but later render a black
+    // buffer because the window and EGL config formats do not match.
+    EGLint nativeVisualId = 0;
+    if (!eglGetConfigAttrib(display_, config, EGL_NATIVE_VISUAL_ID, &nativeVisualId)) {
+        LogEglError("eglGetConfigAttrib(EGL_NATIVE_VISUAL_ID)");
+        Shutdown();
+        return false;
+    }
+    if (nativeVisualId > 0) {
+        const int geometryResult = ANativeWindow_setBuffersGeometry(window, 0, 0, nativeVisualId);
+        if (geometryResult != 0) {
+            char message[160]{};
+            std::snprintf(message, sizeof(message),
+                          "ANativeWindow_setBuffersGeometry returned %d for EGL visual %d",
+                          geometryResult, nativeVisualId);
+            Log::Write(LogLevel::Warning, message);
+        }
+    }
+
     const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
     context_ = eglCreateContext(display_, config, EGL_NO_CONTEXT, contextAttributes);
     if (context_ == EGL_NO_CONTEXT) { LogEglError("eglCreateContext"); Shutdown(); return false; }
