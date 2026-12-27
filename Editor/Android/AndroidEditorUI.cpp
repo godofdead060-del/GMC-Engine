@@ -39,6 +39,24 @@ std::shared_ptr<graphics::TextureData> LoadRgbaTextureAsset(const std::string& p
     return texture;
 }
 
+void DrawAudioSourceInspector(scene::AudioSourceComponent* audio) {
+    if (!audio) return;
+    ImGui::Separator();
+    ImGui::Text("Audio Source");
+    ImGui::BeginDisabled(false);
+    ImGui::Checkbox("Audio Enabled", &audio->enabled);
+    char assetPath[512]{};
+    std::snprintf(assetPath, sizeof(assetPath), "%s", audio->assetPath.c_str());
+    if (ImGui::InputText("WAV Asset Path", assetPath, sizeof(assetPath)))
+        audio->assetPath = assetPath;
+    ImGui::SliderFloat("Audio Volume", &audio->volume, 0.0f, 2.0f, "%.2f");
+    ImGui::SliderFloat("Audio Pitch", &audio->pitch, 0.25f, 2.0f, "%.2f");
+    ImGui::Checkbox("Loop Audio", &audio->loop);
+    ImGui::Checkbox("Play On Start", &audio->playOnStart);
+    ImGui::EndDisabled();
+    ImGui::TextDisabled("Current runtime: WAV playback. 3D listener, distance attenuation and waveform timeline are still pending.");
+}
+
 void SetEditorStyle() {
     ImGuiStyle& s = ImGui::GetStyle();
      s.WindowRounding = 7.0f;
@@ -276,6 +294,7 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
             if(ImGui::MenuItem("Add Sphere",nullptr,false,!state.playing)){auto e=world.CreateEntity("Sphere");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::UvSphere());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
             if(ImGui::MenuItem("Add Empty",nullptr,false,!state.playing))SelectEntity(state,world.CreateEntity("Empty Object"));
             if(ImGui::MenuItem("Add Spot Light",nullptr,false,!state.playing)){auto e=world.CreateEntity("Spot Light");world.Entities().Add<scene::SpotLightComponent>(e);SelectEntity(state,e);state.status="Spot light added. Adjust its position, rotation and beam settings in Details."; }
+            if(ImGui::MenuItem("Add Audio Source",nullptr,false,!state.playing)){auto e=world.CreateEntity("Audio Source");world.Entities().Add<scene::AudioSourceComponent>(e);SelectEntity(state,e);state.status="Audio Source added. Set a WAV asset path and enable Play On Start in Details.";}
             if(ImGui::MenuItem("Add Character Blockout",nullptr,false,!state.playing)){auto e=world.CreateEntity("Character");scene::MeshRendererComponent m;m.color={0.18f,0.48f,0.82f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Character());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);}
             ImGui::EndMenu();
         }
@@ -440,6 +459,7 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
     auto* mesh=world.Entities().Get<scene::MeshRendererComponent>(state.selected);
     if(mesh){ImGui::Spacing();ImGui::Separator();ImGui::Text("Mesh Renderer");ImGui::BeginDisabled(state.playing);ImGui::Checkbox("Visible",&mesh->visible);ImGui::ColorEdit3("Albedo",&mesh->color.x);ImGui::SliderFloat("Roughness",&mesh->roughness,0.04f,1.0f);ImGui::SliderFloat("Metallic",&mesh->metallic,0.0f,1.0f);ImGui::EndDisabled();if(!mesh->assetPath.empty())ImGui::TextWrapped("Model: %s",mesh->assetPath.c_str());if(!mesh->texturePath.empty())ImGui::TextWrapped("Texture: %s",mesh->texturePath.c_str());ImGui::BeginDisabled(state.playing);DrawTerrainBrush(state,mesh);ImGui::EndDisabled();}
     else ImGui::TextDisabled("No Mesh Renderer component");
+    DrawAudioSourceInspector(world.Entities().Get<scene::AudioSourceComponent>(state.selected));
     auto* sprite=world.Entities().Get<scene::SpriteRendererComponent>(state.selected);
     if(sprite){
         ImGui::Spacing();ImGui::Separator();ImGui::Text("Sprite Renderer");
@@ -990,6 +1010,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 DrawMaterialEditor(*mesh,projectPath,&state.status);
                 DrawTerrainBrush(state,mesh);
             }
+            DrawAudioSourceInspector(world.Entities().Get<scene::AudioSourceComponent>(state.selected));
             if(mesh&&ImGui::Button("ADD VEHICLE HEADLIGHT PAIR",ImVec2(-1.0f,42.0f))){
                 auto addHeadlight=[&](const char* name,float x){
                     const auto lamp=world.CreateEntity(name);
@@ -1013,6 +1034,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 addHeadlight("Right Vehicle Headlight",0.72f);
                 state.status="Two adjustable spotlights added as children of the selected vehicle. Check their direction and placement in the viewport.";
             }
+            DrawAudioSourceInspector(world.Entities().Get<scene::AudioSourceComponent>(state.selected));
             if(auto* light=world.Entities().Get<scene::SpotLightComponent>(state.selected)){
                 ImGui::Separator();ImGui::Text("Spot Light");
                 ImGui::Checkbox("Light Enabled",&light->enabled);
@@ -1330,6 +1352,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 if(ImGui::MenuItem("Plane")){auto e=world.CreateEntity("Plane");scene::MeshRendererComponent m;m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Plane(4,4));world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Plane created";}
                 if(ImGui::MenuItem("Terrain")){auto e=world.CreateEntity("Terrain");scene::MeshRendererComponent m;m.color={0.24f,0.42f,0.20f};m.meshData=std::make_shared<graphics::MeshData>(graphics::MeshFactory::Terrain());world.Entities().Add<scene::MeshRendererComponent>(e,std::move(m));SelectEntity(state,e);state.status="Terrain created";}
                 if(ImGui::MenuItem("Empty Actor")){auto e=world.CreateEntity("Empty Actor");SelectEntity(state,e);state.status="Empty actor created";}
+                if(ImGui::MenuItem("Audio Source")){auto e=world.CreateEntity("Audio Source");world.Entities().Add<scene::AudioSourceComponent>(e);SelectEntity(state,e);state.status="Audio Source added";}
                 ImGui::EndPopup();
             }
             ImGui::Checkbox("Multi-select", &state.multiSelect);
