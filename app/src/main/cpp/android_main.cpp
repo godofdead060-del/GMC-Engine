@@ -426,7 +426,7 @@ void HandleCommand(android_app* app, int32_t command) {
             if (state->ready) {
                 IMGUI_CHECKVERSION();
                 ImGui::CreateContext();
-                state->imguiLayoutPath = std::string(app->activity->internalDataPath) + "/GMC_EditorLayout_BlenderUnreal_v2.ini";
+                state->imguiLayoutPath = std::string(app->activity->internalDataPath) + "/GMC_EditorLayout_BlenderUnreal_v3.ini";
                 ImGuiIO& imguiIO = ImGui::GetIO();
                 imguiIO.IniFilename = state->imguiLayoutPath.c_str();
                 imguiIO.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
