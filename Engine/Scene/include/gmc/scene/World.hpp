@@ -46,6 +46,17 @@ struct AudioSourceComponent {
     float maxDistance{30.0f};
     bool enabled{true};
 };
+// Runtime rigid-body settings. The collider is a local-space axis-aligned box.
+struct PhysicsBodyComponent {
+    float mass{1.0f};
+    float restitution{0.0f};
+    float friction{0.5f};
+    float linearDamping{0.0f};
+    math::Vec3 halfExtents{0.5f,0.5f,0.5f};
+    bool useGravity{true};
+    bool isStatic{false};
+    bool enabled{true};
+};
 struct SpriteRendererComponent {
     graphics::Sprite2D sprite{};
     std::shared_ptr<graphics::TextureData> texture{};
