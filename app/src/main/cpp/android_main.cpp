@@ -134,7 +134,13 @@ void SyncSceneAudio(State& state) {
         if (!source || !source->enabled || !source->playOnStart || source->assetPath.empty()) continue;
         const std::uint64_t key = (static_cast<std::uint64_t>(entity.generation) << 32u) | entity.index;
         live.emplace(key, true);
-        if (state.sceneAudioVoices.contains(key)) continue;
+        if (const auto playing = state.sceneAudioVoices.find(key); playing != state.sceneAudioVoices.end()) {
+            // Keep runtime voice controls synchronized with live Inspector edits.
+            state.audioDevice.SetVolume(playing->second, source->volume);
+            state.audioDevice.SetPitch(playing->second, source->pitch);
+            state.audioDevice.SetLooping(playing->second, source->loop);
+            continue;
+        }
 
         std::filesystem::path assetPath(source->assetPath);
         if (assetPath.is_relative() && !state.projectPath.empty())
