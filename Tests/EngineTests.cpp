@@ -119,6 +119,17 @@ int main(){
     assert(near(loadedAudio->volume,0.65f)&&near(loadedAudio->pitch,1.25f));
     assert(loadedAudio->loop&&loadedAudio->playOnStart&&loadedAudio->spatial);
     assert(near(loadedAudio->minDistance,2.0f)&&near(loadedAudio->maxDistance,48.0f));
+    const auto* loadedRigidBody=loaded.Entities().Get<gmc::scene::PhysicsBodyComponent>(
+        gmc::ecs::Entity{entity.index,loaded.Entities().GenerationAt(entity.index)});
+    assert(loadedRigidBody&&loadedRigidBody->enabled&&!loadedRigidBody->isStatic&&!loadedRigidBody->useGravity);
+    assert(near(loadedRigidBody->mass,12.5f)&&near(loadedRigidBody->restitution,0.35f));
+    assert(near(loadedRigidBody->friction,0.72f)&&near(loadedRigidBody->linearDamping,0.18f));
+    assert(near(loadedRigidBody->halfExtents.x,0.8f)&&near(loadedRigidBody->halfExtents.y,1.1f)&&near(loadedRigidBody->halfExtents.z,0.6f));
+    gmc::scene::PhysicsBodyComponent rigidBody;
+    rigidBody.mass=12.5f;rigidBody.restitution=0.35f;rigidBody.friction=0.72f;
+    rigidBody.linearDamping=0.18f;rigidBody.halfExtents={0.8f,1.1f,0.6f};
+    rigidBody.useGravity=false;rigidBody.isStatic=false;rigidBody.enabled=true;
+    world.Entities().Add<gmc::scene::PhysicsBodyComponent>(entity,rigidBody);
     const auto loadedParent=gmc::ecs::Entity{parent.index,loaded.Entities().GenerationAt(parent.index)};
     const auto loadedChild=gmc::ecs::Entity{child.index,loaded.Entities().GenerationAt(child.index)};
     assert(loaded.Entities().Has<gmc::scene::Parent>(loadedChild));
