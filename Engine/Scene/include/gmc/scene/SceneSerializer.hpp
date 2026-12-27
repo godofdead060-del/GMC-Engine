@@ -12,7 +12,7 @@
 namespace gmc::scene {
 class SceneSerializer {
 public:
-    // Version 6 persists scene spotlights in addition to 2D sprites.
+    // Version 7 persists audio source settings. Versions 1 through 6 remain readable.
     // Versions 1 through 4 remain readable for existing GMC projects.
     static bool Save(const World& world, const std::string& path) {
         if (path.empty()) return false;
@@ -29,7 +29,7 @@ public:
             }
         }
 
-        out << "GMC_SCENE 6\n" << std::quoted(world.GetName()) << '\n'
+        out << "GMC_SCENE 7\n" << std::quoted(world.GetName()) << '\n'
             << serializableCount << '\n';
 
         for (std::uint32_t i = 0; i < registry.Capacity(); ++i) {
@@ -91,6 +91,17 @@ public:
             if(light)out << ' ' << (light->enabled?1:0) << ' ' << light->direction.x << ' ' << light->direction.y << ' ' << light->direction.z
                 << ' ' << light->color.x << ' ' << light->color.y << ' ' << light->color.z
                 << ' ' << light->intensity << ' ' << light->range << ' ' << light->innerAngleDegrees << ' ' << light->outerAngleDegrees;
+            const auto* audio=registry.Get<AudioSourceComponent>(entity);
+            if(audio && (audio->assetPath.size()>MaxAssetPath || !std::isfinite(audio->volume) ||
+                         !std::isfinite(audio->pitch) || !std::isfinite(audio->minDistance) ||
+                         !std::isfinite(audio->maxDistance) || audio->volume<0.0f || audio->volume>1.0f ||
+                         audio->pitch<0.25f || audio->pitch>4.0f || audio->minDistance<0.0f ||
+                         audio->maxDistance<=audio->minDistance || audio->maxDistance>10000.0f)) return false;
+            out << ' ' << (audio?1:0);
+            if(audio) out << ' ' << std::quoted(audio->assetPath) << ' ' << audio->volume << ' ' << audio->pitch
+                          << ' ' << (audio->loop?1:0) << ' ' << (audio->playOnStart?1:0)
+                          << ' ' << (audio->spatial?1:0) << ' ' << audio->minDistance << ' '
+                          << audio->maxDistance << ' ' << (audio->enabled?1:0);
             out << '\n';
         }
         out.flush();
@@ -107,7 +118,7 @@ public:
         std::string worldName;
         std::size_t count = 0;
         if (!(in >> magic >> version) || magic != "GMC_SCENE" ||
-            (version != 1 && version != 2 && version != 3 && version != 4 && version != 5 && version != 6) ||
+            (version < 1 || version > 7) ||
             !(in >> std::quoted(worldName) >> count) || count > MaxEntities) {
             return false;
         }
@@ -140,6 +151,8 @@ public:
             std::string spriteTexturePath;
             int hasLight=0,lightEnabled=1;
             SpotLightComponent lightData;
+            int hasAudio=0,audioLoop=0,audioPlayOnStart=0,audioSpatial=1,audioEnabled=1;
+            AudioSourceComponent audioData;
 
             if (!(in >> sourceIndex >> sourceGeneration >> std::quoted(entityName)
                      >> transform.position.x >> transform.position.y >> transform.position.z
@@ -199,6 +212,23 @@ public:
                     lightData.enabled=lightEnabled!=0;
                 }
             }
+            if(version>=7){
+                if(!(in>>hasAudio)||(hasAudio!=0&&hasAudio!=1)) return false;
+                if(hasAudio){
+                    if(!(in>>std::quoted(audioData.assetPath)>>audioData.volume>>audioData.pitch
+                         >>audioLoop>>audioPlayOnStart>>audioSpatial>>audioData.minDistance
+                         >>audioData.maxDistance>>audioEnabled)) return false;
+                    if(audioData.assetPath.size()>MaxAssetPath || !std::isfinite(audioData.volume) ||
+                       !std::isfinite(audioData.pitch) || !std::isfinite(audioData.minDistance) ||
+                       !std::isfinite(audioData.maxDistance) || audioData.volume<0.0f || audioData.volume>1.0f ||
+                       audioData.pitch<0.25f || audioData.pitch>4.0f || audioData.minDistance<0.0f ||
+                       audioData.maxDistance<=audioData.minDistance || audioData.maxDistance>10000.0f ||
+                       (audioLoop!=0&&audioLoop!=1)||(audioPlayOnStart!=0&&audioPlayOnStart!=1)||
+                       (audioSpatial!=0&&audioSpatial!=1)||(audioEnabled!=0&&audioEnabled!=1)) return false;
+                    audioData.loop=audioLoop!=0; audioData.playOnStart=audioPlayOnStart!=0;
+                    audioData.spatial=audioSpatial!=0; audioData.enabled=audioEnabled!=0;
+                }
+            }
             if (!IsFinite(transform) || remapped.contains(sourceIndex)) return false;
 
             const ecs::Entity entity = fresh.CreateEntity(std::move(entityName));
@@ -216,6 +246,7 @@ public:
                 fresh.Entities().Add<SpriteRendererComponent>(entity,std::move(component));
             }
             if(hasLight)fresh.Entities().Add<SpotLightComponent>(entity,lightData);
+            if(hasAudio)fresh.Entities().Add<AudioSourceComponent>(entity,std::move(audioData));
             remapped.emplace(sourceIndex, entity);
             parents.push_back({entity, parentIndex});
         }
