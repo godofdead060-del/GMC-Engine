@@ -7,6 +7,7 @@
 #include "gmc/scene/World.hpp"
 #include "gmc/scene/SceneSerializer.hpp"
 #include "gmc/scene/ProjectSerializer.hpp"
+#include "gmc/physics/PhysicsWorld.hpp"
 #include "AndroidEglRenderer.hpp"
 #include "AndroidEditorUI.hpp"
 #include "AndroidEditorLayout.hpp"
@@ -56,6 +57,9 @@ struct State {
     gmc::audio::AudioDevice audioDevice;
     std::unordered_map<std::uint64_t, gmc::audio::VoiceHandle> sceneAudioVoices;
     gmc::scene::World world{"GMC Main Scene"};
+    gmc::physics::PhysicsWorld physicsWorld;
+    std::vector<std::pair<gmc::ecs::Entity, std::size_t>> physicsBindings;
+    bool physicsWasPlaying{false};
     std::vector<SkeletalPreview> skeletalPreviews;
     gmc::platform::android::AndroidEglRenderer renderer;
     gmc::editor::android::EditorState editor;
@@ -832,6 +836,49 @@ void android_main(android_app* app) {
                 gmc::Log::Write(gmc::LogLevel::Error,"Asset import/reload failed; editor loop recovered without terminating.");
             }
             const auto frameTime=state.engine->Tick();
+
+            // Build the physics world once when Play begins, preserving body
+            // velocities across frames. Scene components remain the source of
+            // authored mass, collider, gravity and material settings.
+            if (state.editor.playing && !state.physicsWasPlaying) {
+                state.physicsWorld.Clear();
+                state.physicsBindings.clear();
+                for (const auto entity : state.world.Entities().Entities()) {
+                    const auto* component = state.world.Entities().Get<gmc::scene::PhysicsBodyComponent>(entity);
+                    const auto* transform = state.world.Entities().Get<gmc::scene::TransformComponent>(entity);
+                    if (!component || !component->enabled || !transform) continue;
+                    gmc::physics::Body body;
+                    body.isStatic = component->isStatic;
+                    body.inverseMass = component->isStatic ? 0.0f : 1.0f / std::max(0.01f, component->mass);
+                    body.restitution = component->restitution;
+                    body.friction = component->friction;
+                    body.linearDamping = component->linearDamping;
+                    body.useGravity = component->useGravity;
+                    const auto half = component->halfExtents;
+                    gmc::physics::Collider collider;
+                    collider.localBounds = {{-half.x,-half.y,-half.z},{half.x,half.y,half.z}};
+                    const auto bodyIndex = state.physicsWorld.BodyCount();
+                    state.physicsWorld.AddBody({transform->value.position, body, collider});
+                    state.physicsBindings.emplace_back(entity, bodyIndex);
+                }
+                state.physicsWasPlaying = true;
+            } else if (!state.editor.playing && state.physicsWasPlaying) {
+                state.physicsWorld.Clear();
+                state.physicsBindings.clear();
+                state.physicsWasPlaying = false;
+            }
+
+            if (state.editor.playing && !state.editor.paused && frameTime.deltaSeconds > 0.0 &&
+                state.physicsWorld.BodyCount() > 0) {
+                state.physicsWorld.Step(static_cast<float>(std::min(frameTime.deltaSeconds, 0.25)));
+                const auto& bodies = state.physicsWorld.Bodies();
+                for (const auto& [entity, bodyIndex] : state.physicsBindings) {
+                    if (bodyIndex >= bodies.size()) continue;
+                    if (auto* transform = state.world.Entities().Get<gmc::scene::TransformComponent>(entity))
+                        transform->value.position = bodies[bodyIndex].position;
+                }
+            }
+
             SyncSceneAudio(state);
             for(auto it=state.skeletalPreviews.begin();it!=state.skeletalPreviews.end();){
                 if(!state.world.Entities().Valid(it->entity) ||
