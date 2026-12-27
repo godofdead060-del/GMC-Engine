@@ -73,6 +73,10 @@ struct EditorState {
     float animationAuthoringTime{0.0f};
     float animationPlaybackSpeed{1.0f};
     bool animationLoop{true};
+    bool requestSkeletalAnimationPreview{false};
+    bool requestStopSkeletalAnimationPreview{false};
+    std::size_t skeletalAnimationClipIndex{0};
+    bool skeletalAnimationLoop{true};
 };
 void DrawEditor(::gmc::scene::World& world, EditorState& state, const std::string& scenePath, const std::string& projectPath);
 }
