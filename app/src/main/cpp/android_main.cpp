@@ -836,6 +836,8 @@ void android_main(android_app* app) {
                 gmc::Log::Write(gmc::LogLevel::Error,"Asset import/reload failed; editor loop recovered without terminating.");
             }
             const auto frameTime=state.engine->Tick();
+            if (frameTime.deltaSeconds > 0.0 && state.editor.animationPlayer.IsPlaying())
+                state.editor.animationPlayer.Update(state.world, static_cast<float>(std::min(frameTime.deltaSeconds, 0.1)));
 
             // Build the physics world once when Play begins, preserving body
             // velocities across frames. Scene components remain the source of
