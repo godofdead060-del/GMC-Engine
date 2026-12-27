@@ -53,8 +53,15 @@ void DrawAudioSourceInspector(scene::AudioSourceComponent* audio) {
     ImGui::SliderFloat("Audio Pitch", &audio->pitch, 0.25f, 2.0f, "%.2f");
     ImGui::Checkbox("Loop Audio", &audio->loop);
     ImGui::Checkbox("Play On Start", &audio->playOnStart);
+    ImGui::Checkbox("Spatial Audio", &audio->spatial);
+    if (audio->spatial) {
+        ImGui::DragFloat("Min Distance", &audio->minDistance, 0.1f, 0.01f, 1000.0f, "%.2f");
+        ImGui::DragFloat("Max Distance", &audio->maxDistance, 0.5f, 0.02f, 5000.0f, "%.2f");
+        if (audio->maxDistance <= audio->minDistance)
+            audio->maxDistance = audio->minDistance + 0.1f;
+    }
     ImGui::EndDisabled();
-    ImGui::TextDisabled("Current runtime: WAV playback. 3D listener, distance attenuation and waveform timeline are still pending.");
+    ImGui::TextDisabled("Spatial audio follows the primary camera, or the editor viewport camera when no primary camera exists. WAV only; waveform timeline is pending.");
 }
 
 void SetEditorStyle() {
