@@ -39,6 +39,111 @@ std::shared_ptr<graphics::TextureData> LoadRgbaTextureAsset(const std::string& p
     return texture;
 }
 
+const char* GraphNodeTypeName(scripting::NodeType type) {
+    switch(type) {
+        case scripting::NodeType::Constant:return "Constant";
+        case scripting::NodeType::Add:return "Add";
+        case scripting::NodeType::Subtract:return "Subtract";
+        case scripting::NodeType::Multiply:return "Multiply";
+        case scripting::NodeType::Divide:return "Divide";
+        case scripting::NodeType::Sine:return "Sine";
+        case scripting::NodeType::Clamp01:return "Clamp 0-1";
+        case scripting::NodeType::Minimum:return "Minimum";
+        case scripting::NodeType::Maximum:return "Maximum";
+        case scripting::NodeType::Absolute:return "Absolute";
+        case scripting::NodeType::Negate:return "Negate";
+        case scripting::NodeType::Greater:return "Greater";
+        case scripting::NodeType::Less:return "Less";
+        case scripting::NodeType::Equal:return "Equal";
+        case scripting::NodeType::And:return "And";
+        case scripting::NodeType::Or:return "Or";
+        case scripting::NodeType::Not:return "Not";
+    }
+    return "Unknown";
+}
+void ApplyVisualGraphBinding(scene::World& world, EditorState& state) {
+    if(!state.applyVisualGraph || !world.Entities().Valid(state.selected))return;
+    auto* transform=world.Entities().Get<scene::TransformComponent>(state.selected);
+    if(!transform)return;
+    float value=0.0f;
+    if(!state.visualGraph.Evaluate(state.graphOutputNode,value))return;
+    switch(state.graphTargetChannel) {
+        case 0:transform->value.position.x=value;break;
+        case 1:transform->value.position.y=value;break;
+        case 2:transform->value.position.z=value;break;
+        case 3:transform->value.scale.x=std::max(0.01f,value);break;
+        case 4:transform->value.scale.y=std::max(0.01f,value);break;
+        case 5:transform->value.scale.z=std::max(0.01f,value);break;
+        default:break;
+    }
+}
+void DrawVisualScriptingWindow(scene::World& world, EditorState& state) {
+    if(!state.showVisualScripting)return;
+    ImGui::SetNextWindowSize(ImVec2(760.0f,560.0f),ImGuiCond_FirstUseEver);
+    if(!ImGui::Begin("Visual Scripting",&state.showVisualScripting)) { ImGui::End(); return; }
+    ImGui::TextDisabled("NUMERIC NODE GRAPH | Connect node IDs, select an output, and bind it to the selected object's transform.");
+    if(ImGui::Button("Add Constant")) {
+        const auto id=state.nextGraphNodeId++;
+        state.visualGraph.AddNode({id,scripting::NodeType::Constant,1.0f,0,0});
+        state.graphOutputNode=id;
+    }
+    ImGui::SameLine();
+    if(ImGui::Button("Add Add Node"))state.visualGraph.AddNode({state.nextGraphNodeId++,scripting::NodeType::Add,0.0f,0,0});
+    ImGui::SameLine();
+    if(ImGui::Button("Add Multiply"))state.visualGraph.AddNode({state.nextGraphNodeId++,scripting::NodeType::Multiply,0.0f,0,0});
+    ImGui::SameLine();
+    if(ImGui::Button("Add Sine"))state.visualGraph.AddNode({state.nextGraphNodeId++,scripting::NodeType::Sine,0.0f,0,0});
+    ImGui::Separator();
+    std::vector<std::uint32_t> ids;
+    ids.reserve(state.visualGraph.Size());
+    for(const auto& [id,node]:state.visualGraph.Nodes()){(void)node;ids.push_back(id);}
+    std::sort(ids.begin(),ids.end());
+    ImGui::BeginChild("VisualGraphNodeList",ImVec2(0,ImGui::GetContentRegionAvail().y-130.0f),true);
+    for(const auto id:ids) {
+        const auto* node=state.visualGraph.FindNode(id);
+        if(!node)continue;
+        ImGui::PushID(static_cast<int>(id));
+        ImGui::Text("Node %u | %s",id,GraphNodeTypeName(node->type));
+        if(node->type==scripting::NodeType::Constant) {
+            float value=node->value;
+            if(ImGui::DragFloat("Value",&value,0.01f))state.visualGraph.SetConstant(id,value);
+        } else {
+            int inputA=static_cast<int>(node->inputA),inputB=static_cast<int>(node->inputB);
+            if(ImGui::InputInt("Input A",&inputA)&&inputA>0)
+                state.visualGraph.Connect(static_cast<std::uint32_t>(inputA),id,false);
+            const bool binary=node->type==scripting::NodeType::Add||node->type==scripting::NodeType::Subtract||
+                node->type==scripting::NodeType::Multiply||node->type==scripting::NodeType::Divide||
+                node->type==scripting::NodeType::Minimum||node->type==scripting::NodeType::Maximum||
+                node->type==scripting::NodeType::Greater||node->type==scripting::NodeType::Less||
+                node->type==scripting::NodeType::Equal||node->type==scripting::NodeType::And||
+                node->type==scripting::NodeType::Or;
+            if(binary&&ImGui::InputInt("Input B",&inputB)&&inputB>0)
+                state.visualGraph.Connect(static_cast<std::uint32_t>(inputB),id,true);
+        }
+        if(ImGui::SmallButton("Use as Output"))state.graphOutputNode=id;
+        ImGui::SameLine();
+        if(ImGui::SmallButton("Remove")) {
+            state.visualGraph.RemoveNode(id);
+            if(state.graphOutputNode==id)state.graphOutputNode=0;
+            ImGui::PopID();
+            break;
+        }
+        ImGui::Separator();
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+    ImGui::Checkbox("Apply graph to selected object",&state.applyVisualGraph);
+    const char* channels[]={"Position X","Position Y","Position Z","Scale X","Scale Y","Scale Z"};
+    ImGui::Combo("Target channel",&state.graphTargetChannel,channels,IM_ARRAYSIZE(channels));
+    int output=static_cast<int>(state.graphOutputNode);
+    if(ImGui::InputInt("Output node ID",&output)&&output>=0)state.graphOutputNode=static_cast<std::uint32_t>(output);
+    float preview=0.0f;
+    if(state.visualGraph.Evaluate(state.graphOutputNode,preview))ImGui::Text("Output preview: %.4f",preview);
+    else ImGui::TextDisabled("Output is not connected or contains an invalid/cyclic path.");
+    if(!world.Entities().Valid(state.selected))ImGui::TextDisabled("Select an object to bind the graph.");
+    ImGui::End();
+}
+
 void DrawCameraInspector(scene::CameraComponent* camera) {
     if (!camera) return;
     ImGui::Separator();
@@ -342,6 +447,7 @@ void DrawMainMenu(::gmc::scene::World& world,EditorState& state,const std::strin
             ImGui::MenuItem("Details",nullptr,&state.showDetails);
             ImGui::MenuItem("World Outliner",nullptr,&state.showWorldOutliner);
             ImGui::MenuItem("Content Browser",nullptr,&state.showContentBrowser);
+            ImGui::MenuItem("Visual Scripting",nullptr,&state.showVisualScripting);
             ImGui::EndMenu();
         }
         if(ImGui::BeginMenu("Help")){
@@ -1364,6 +1470,8 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
 
         DrawWorkspaceSplitters(state,layout);
         DrawTransformGizmo(world,state,d.x,d.y);
+        ApplyVisualGraphBinding(world,state);
+        DrawVisualScriptingWindow(world,state);
         return;
     }
 
@@ -1667,6 +1775,8 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
     }
     DrawTransformGizmo(world,state,d.x,d.y);
     DrawHierarchy(world,state,d.y);DrawInspector(world,state,d.x,d.y);DrawBottomPanel(world,state,d.x,d.y);DrawViewportControls(world,state,d.x,d.y);DrawProfilerPanel();
+    ApplyVisualGraphBinding(world,state);
+    DrawVisualScriptingWindow(world,state);
 }
 
 } // namespace gmc::editor::android
