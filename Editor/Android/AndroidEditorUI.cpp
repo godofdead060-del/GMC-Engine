@@ -351,7 +351,7 @@ void DrawCameraInspector(scene::CameraComponent* camera) {
     ImGui::TextDisabled("The primary camera is used as the 3D audio listener.");
 }
 
-void DrawAudioSourceInspector(scene::AudioSourceComponent* audio) {
+void DrawAudioSourceInspector(EditorState& state,scene::AudioSourceComponent* audio) {
     if (!audio) return;
     ImGui::Separator();
     ImGui::Text("Audio Source");
@@ -361,6 +361,12 @@ void DrawAudioSourceInspector(scene::AudioSourceComponent* audio) {
     std::snprintf(assetPath, sizeof(assetPath), "%s", audio->assetPath.c_str());
     if (ImGui::InputText("WAV Asset Path", assetPath, sizeof(assetPath)))
         audio->assetPath = assetPath;
+    if(ImGui::Button("Preview Audio Once")) {
+        state.requestAudioPreview=true;
+        state.requestStopAudioPreview=false;
+    }
+    ImGui::SameLine();
+    if(ImGui::Button("Stop Preview"))state.requestStopAudioPreview=true;
     ImGui::SliderFloat("Audio Volume", &audio->volume, 0.0f, 2.0f, "%.2f");
     ImGui::SliderFloat("Audio Pitch", &audio->pitch, 0.25f, 2.0f, "%.2f");
     ImGui::Checkbox("Loop Audio", &audio->loop);
@@ -828,7 +834,7 @@ void DrawInspector(::gmc::scene::World& world,EditorState& state,float w,float h
     else ImGui::TextDisabled("No Mesh Renderer component");
     DrawSkeletalAnimationInspector(state,mesh);
     DrawCameraInspector(world.Entities().Get<scene::CameraComponent>(state.selected));
-    DrawAudioSourceInspector(world.Entities().Get<scene::AudioSourceComponent>(state.selected));
+    DrawAudioSourceInspector(state,world.Entities().Get<scene::AudioSourceComponent>(state.selected));
             DrawPhysicsBodyInspector(world.Entities().Get<scene::PhysicsBodyComponent>(state.selected));
     auto* sprite=world.Entities().Get<scene::SpriteRendererComponent>(state.selected);
     if(sprite){
@@ -1383,7 +1389,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
             }
             DrawCameraInspector(world.Entities().Get<scene::CameraComponent>(state.selected));
             DrawCameraInspector(world.Entities().Get<scene::CameraComponent>(state.selected));
-            DrawAudioSourceInspector(world.Entities().Get<scene::AudioSourceComponent>(state.selected));
+            DrawAudioSourceInspector(state,world.Entities().Get<scene::AudioSourceComponent>(state.selected));
             DrawPhysicsBodyInspector(world.Entities().Get<scene::PhysicsBodyComponent>(state.selected));
             if(mesh&&ImGui::Button("ADD VEHICLE HEADLIGHT PAIR",ImVec2(-1.0f,42.0f))){
                 auto addHeadlight=[&](const char* name,float x){
@@ -1408,7 +1414,7 @@ void DrawEditor(::gmc::scene::World& world,EditorState& state,const std::string&
                 addHeadlight("Right Vehicle Headlight",0.72f);
                 state.status="Two adjustable spotlights added as children of the selected vehicle. Check their direction and placement in the viewport.";
             }
-            DrawAudioSourceInspector(world.Entities().Get<scene::AudioSourceComponent>(state.selected));
+            DrawAudioSourceInspector(state,world.Entities().Get<scene::AudioSourceComponent>(state.selected));
             DrawPhysicsBodyInspector(world.Entities().Get<scene::PhysicsBodyComponent>(state.selected));
             if(auto* light=world.Entities().Get<scene::SpotLightComponent>(state.selected)){
                 ImGui::Separator();ImGui::Text("Spot Light");
