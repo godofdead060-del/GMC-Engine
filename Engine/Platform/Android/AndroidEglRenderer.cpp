@@ -426,9 +426,15 @@ bool AndroidEglRenderer::Initialize(void* nativeWindow) {
     if (deviceRenderer) Log::Write(LogLevel::Info, "GPU renderer: " + std::string(reinterpret_cast<const char*>(deviceRenderer)));
     Log::Write(LogLevel::Info, "Android window format: " + std::to_string(ANativeWindow_getFormat(window)) +
         ", EGL native visual: " + std::to_string(nativeVisualId));
-    if (!CreateSkyPipeline()) { Log::Write(LogLevel::Error, "Procedural sky pipeline creation failed."); Shutdown(); return false; }
-    if (!CreateScenePipeline()) { Log::Write(LogLevel::Error, "3D renderer pipeline creation failed."); Shutdown(); return false; }
-    if (!CreateSpritePipeline()) { Log::Write(LogLevel::Error, "2D sprite renderer pipeline creation failed."); Shutdown(); return false; }
+    // EGL surface creation is the critical startup requirement. Optional draw
+    // pipelines must not tear down a valid native window: a shader compile/link
+    // failure previously converted a recoverable renderer issue into a black app.
+    if (!CreateSkyPipeline())
+        Log::Write(LogLevel::Error, "Procedural sky pipeline unavailable; using clear-color fallback.");
+    if (!CreateScenePipeline())
+        Log::Write(LogLevel::Error, "3D renderer pipeline unavailable; editor will start in fallback mode.");
+    if (!CreateSpritePipeline())
+        Log::Write(LogLevel::Warning, "2D sprite pipeline unavailable; 3D/editor startup will continue.");
 
     // Present a known, non-black startup frame immediately. This verifies the
     // newly-created EGL window surface before ImGui/project loading begins.
@@ -452,6 +458,11 @@ bool AndroidEglRenderer::Initialize(void* nativeWindow) {
 void AndroidEglRenderer::BeginFrame(const graphics::ClearColor& color) {
     submitted_.clear();
     submittedSprites_.clear();
+    // Restore a known full-window state before clearing; stale scissor/viewport
+    // state must never restrict the startup/editor background clear.
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glViewport(0, 0, width_ > 0 ? width_ : 1, height_ > 0 ? height_ : 1);
     glClearColor(color.r, color.g, color.b, color.a);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
@@ -551,8 +562,9 @@ AndroidEglRenderer::GpuMesh* AndroidEglRenderer::UploadMesh(const graphics::Mesh
 
 void AndroidEglRenderer::DrawScene() {
     gmc::core::Profiler::Scope profile("Android.RenderScene");
-    if(!program_||!vao_)return;
+    // Keep the background visible even when the optional 3D pipeline failed.
     DrawSky();
+    if(!program_||!vao_)return;
     if(submitted_.empty())return;
     using namespace gmc::math;
     const Mat4 view=Mat4::lookAt(cameraPosition_,cameraTarget_,{0,1,0});
