@@ -445,16 +445,18 @@ void HandleCommand(android_app* app, int32_t command) {
                 const bool glBackend = ImGui_ImplOpenGL3_Init("#version 300 es");
                 state->uiReady = androidBackend && glBackend;
                 if (!state->uiReady) {
-                    gmc::Log::Write(gmc::LogLevel::Error, "Android editor UI backend initialization failed; releasing EGL renderer so startup retry can run.");
+                    gmc::Log::Write(gmc::LogLevel::Error,
+                        "Android editor UI backend initialization failed; keeping the EGL renderer alive for a visible fallback frame.");
                     ShowStartupDiagnostic(app, *state,
-                        "GMC: editor UI startup failed. Graphics initialized, UI did not.");
+                        "GMC: editor UI failed to start. Graphics fallback is active.");
+                    // EGL has already initialized and presented a verified
+                    // startup frame. Keep it alive if ImGui initialization
+                    // fails so the main loop can still draw and present the
+                    // scene/sky instead of leaving the app surface black.
                     if (glBackend) ImGui_ImplOpenGL3_Shutdown();
                     if (androidBackend) ImGui_ImplAndroid_Shutdown();
                     ImGui::DestroyContext();
-                    // Do not leave ready=true with no UI: that state skips the
-                    // renderer retry path and presents an untouched black frame.
-                    state->renderer.Shutdown();
-                    state->ready = false;
+                    state->uiReady = false;
                 }
                 state->engine->ResetClock();
             }
