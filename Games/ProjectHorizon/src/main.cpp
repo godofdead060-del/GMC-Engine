@@ -16,7 +16,7 @@ struct GameState {
     Entity player{};
     Entity vehicle{};
     Vector3 playerPosition{0.0f, 1.0f, 4.0f};
-    Vector3 vehiclePosition{4.0f, 0.75f, 4.0f};
+    Vector3 vehiclePosition{3.0f, 0.75f, 4.0f};
     Vector3 objective{0.0f, 0.0f, -24.0f};
     float playerYaw{0.0f};
     float cameraYaw{0.0f};
