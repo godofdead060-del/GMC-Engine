@@ -17,7 +17,7 @@ Project Horizon is an original scalable-realistic open-world action-adventure ga
 - E: enter / exit the prototype vehicle
 - Escape: release mouse / close window
 
-The prototype includes a blockout coastal-city district, a controllable player, an arcade prototype vehicle, simple collision boundaries, a follow camera, a destination marker, and a minimal objective. Art is deliberately blockout geometry until the gameplay loop is verified.
+The prototype includes a blockout coastal-city district, a controllable player, an arcade prototype vehicle, play-area boundary constraints, a follow camera, a destination marker, and a minimal objective. Art is deliberately blockout geometry until the gameplay loop is verified.
 
 ## Build
 
