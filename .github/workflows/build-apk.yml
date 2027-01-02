@@ -4,7 +4,7 @@ name: GMC Engine Build and Test
 on:
   workflow_dispatch:
   push:
-    branches: [main, master, "feature/**"]
+    branches: [main, master, "feature/**", "project-horizon/**"]
   pull_request:
     branches: [main, master]
 
