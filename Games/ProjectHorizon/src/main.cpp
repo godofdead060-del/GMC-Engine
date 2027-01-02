@@ -37,11 +37,11 @@ Entity AddBlock(World& world, const char* name, Vector3 position,
                 Vector3 scale, gmc::math::Vec3 color) {
     const Entity e = world.CreateEntity(name);
     auto* transform = world.Entities().Get<gmc::scene::TransformComponent>(e);
-    auto* mesh = world.Entities().Add<gmc::scene::MeshRendererComponent>(e);
+    auto& mesh = world.Entities().Add<gmc::scene::MeshRendererComponent>(e);
     transform->value.position = {position.x, position.y, position.z};
     transform->value.scale = {scale.x, scale.y, scale.z};
-    mesh->color = color;
-    mesh->roughness = 0.78f;
+    mesh.color = color;
+    mesh.roughness = 0.78f;
     return e;
 }
 
@@ -82,12 +82,12 @@ void BuildDistrict(GameState& game) {
     game.player = game.world.CreateEntity("Player");
     game.world.Entities().Get<gmc::scene::TransformComponent>(game.player)->value.position =
         {game.playerPosition.x, game.playerPosition.y, game.playerPosition.z};
-    game.world.Entities().Add<gmc::scene::CameraComponent>(game.player)->primary = true;
+    game.world.Entities().Add<gmc::scene::CameraComponent>(game.player).primary = true;
 
     game.vehicle = game.world.CreateEntity("Prototype vehicle");
     game.world.Entities().Get<gmc::scene::TransformComponent>(game.vehicle)->value.position =
         {game.vehiclePosition.x, game.vehiclePosition.y, game.vehiclePosition.z};
-    game.world.Entities().Add<gmc::scene::MeshRendererComponent>(game.vehicle)->color =
+    game.world.Entities().Add<gmc::scene::MeshRendererComponent>(game.vehicle).color =
         {0.72f, 0.16f, 0.10f};
 }
 
